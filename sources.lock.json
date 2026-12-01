@@ -5040,7 +5040,7 @@
       "executable": false
     },
     "src/ui/revenue.tsx": {
-      "sha256": "efacfc23a006e5515d723cb867a799b7f1282e04e88bcf551adacd87ff45ba35",
+      "sha256": "64aeb5ddd6ca395e533960646e1bb6a40bfcf9090c443244ab536b65073d5f97",
       "executable": false
     },
     "src/ui/saved-conflicts.tsx": {
@@ -5412,7 +5412,7 @@
       "executable": false
     },
     "tests/satchel/invoice-payer-split.test.mjs": {
-      "sha256": "0069fc19c1f9e28a7654b384b1a21e2a67b735439690742cbc0ae92b7d055551",
+      "sha256": "2eb314e76fd09a8613295fcfabadac41a6d0d7903a56899dbda867b2af848ef6",
       "executable": false
     },
     "tests/satchel/invoice-qr-scan.swift": {

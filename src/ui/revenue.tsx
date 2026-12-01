@@ -86,7 +86,7 @@ export function ReceiptDetails({receiptId,billId,tick,run,summary='Receipt detai
     const saved=await api('/offline-payments/'+encodeURIComponent(receiptId)+'/actions',{requestKey,kind:b.kind,reason:b.reason,billId});
     setReceipt(saved);setRequestKey(crypto.randomUUID());
    },'Receipt correction recorded; collected revenue refreshed')}>
-    <Field label="Receipt correction" name="kind"><select name="kind" aria-label="Receipt correction">{canCredit&&<option value="credit">Move this invoice’s receipt allocation to client credit</option>}{canReturn&&<option value="bounce">Record returned or bounced receipt</option>}</select></Field>
+    <Field label="Receipt correction" name="kind"><select name="kind" aria-label="Receipt correction">{canCredit&&<option value="credit">Move this invoice’s receipt allocation to payer credit</option>}{canReturn&&<option value="bounce">Record returned or bounced receipt</option>}</select></Field>
     <Field label="Receipt correction reason" name="reason"/>
     <p>Moving to credit releases this invoice’s allocation. A return releases all invoice allocations from this receipt. Related revenue reversals remain in the history.</p>
    </Form>}

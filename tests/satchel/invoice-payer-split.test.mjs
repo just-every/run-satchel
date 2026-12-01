@@ -256,7 +256,10 @@ test('BILL-003 billing staff approve percentages, issue and manage a payer check
   await shares.getByText('Approved payer shares',{exact:true}).click();
   const retained=shares.locator('details',{hasText:'Insurer check 467'});
   await retained.locator('summary').first().click();
-  await retained.getByLabel('Receipt correction',{exact:true}).selectOption('bounce');
+  const correction=retained.getByLabel('Receipt correction',{exact:true});
+  await correction.locator('option[value="credit"]').waitFor({state:'attached'});
+  assert.match(await correction.locator('option[value="credit"]').innerText(),/payer credit/);
+  await correction.selectOption('bounce');
   await retained.getByLabel('Receipt correction reason').fill('The operating bank returned this check');
   await retained.getByRole('button',{name:'Record receipt correction',exact:true}).click();
   await notice('Receipt correction recorded; collected revenue refreshed');
