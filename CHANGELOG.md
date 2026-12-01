@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 — 2026-12-02
+
+- **Long company names wrap on a phone.** The workspace, client portal and sign-in wordmark lets the company name shrink within its flex item and break inside an unusually long word, so "Marlow & Pike Advisory" and "Northern Rivers Community Legal Centre" no longer scroll the page sideways at 390 px. The logo keeps its size and the name is never truncated.
+- **Platform and migrations unchanged.** It stays on rer 0.2.143 and adds no migrations.
+
 ## 0.1.0 — 2026-11-27
 
 The first release. Satchel is practice management for a 1–10 lawyer US firm, and it runs in your own Cloudflare account.
