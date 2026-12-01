@@ -639,7 +639,7 @@ Every capability claim in br’s approved homepage register (17 October 2026, 60
 | 22 | "tells the client" (Client notified in portal) | `CLIENT-008`, `CLIENT-001` | done |
 | 23 | Docket card: court, deadlines with the scheduling-order paragraph they come from | `SAT-008`, `MATTER-001` | done |
 | 24 | "reminder to Marcus Lee 7 days before" | `CAL-007`, `CAL-011` | partial |
-| 25 | "The matter agent checks the file against the claim" | `AGENT-001` | missing |
+| 25 | "The matter agent checks the file against the claim" | `AGENT-001` | partial |
 | 26 | "asks the client for what is missing" (portal request, bank request) | `AGENT-002`, `CLIENT-003` | partial |
 | 27 | "drafts with every source cited" (demand draft with [1]–[3]) | `AGENT-004` | missing |
 | 28 | "Prepared by the matter agent" / "Approve and send" by a lawyer | `SAT-009`, `AGENT-010` | partial |
@@ -690,8 +690,8 @@ DOC-003 builder assessment: judged from the implementation and sanity journeys a
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 14 | 0 | 0 | 14 |
-| Target and push further | 62 | 38 | 41 | 141 |
-| All | 76 | 38 | 41 | 155 |
+| Target and push further | 62 | 39 | 40 | 141 |
+| All | 76 | 39 | 40 | 155 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -827,7 +827,7 @@ DOC-003 builder assessment: judged from the implementation and sanity journeys a
 | `MOVE-006` | Migrate Filevine completely | target | missing |  | Map Filevine projects, project types, custom sections/collections, contacts, roles, activity, calendar and finance from Data Connector report CSVs or authorized DataBridge/Snowflake extracts, plus separately downloaded Doc Zipping archives. Retain source metadata and identify uncovered fields; buyer-provided access or vendor-assisted extraction fills them. |
 | `MOVE-007` | Migrate Eve work and source references | target | missing |  | Bring Eve Word exports with citations, medical overviews and PDF/separate-file demand packages into the correct matters, retaining source references and review state. Obtain available structured history through approved vendor export/API or assisted retrieval, alongside the underlying practice-system move; track unresolved evidence links before cutover. |
 | `MOVE-008` | Prove finance and authority at cutover | target | partial | `src/satchel/migration.ts`; `src/satchel/payment-plans.ts`; `src/satchel/payment-plan-runner.ts`; `tests/satchel/matter-import.test.mjs` invokes `tests/satchel/migration-flow.mjs` for source-count/balance refusals and signed final-delta cutover. `tests/satchel/providers.test.mjs` — “Exact client mandates dispatch each installment once and stop imported, revoked, failed, disputed and uncertain plans for human review”, invoking `tests/satchel/payment-plan-flow.mjs`, proves credential-free source-referenced plans stay paused with a due owner task until fresh hosted client consent. | Aggregate migration reconciliation and individually entered source-referenced payment-plan reauthorization ship. Complete WIP/AR/credit/trust reconciliation per client, matter and bank, the source-plan inventory and two-client Clio Payments re-consent campaign with authorized link delivery, all-provider reauthorization and the source-traced $12.50 mismatch/repair cutover journey remain missing. |
-| `AGENT-001` | Build evidence-closed matter plans | push-further | missing |  | The matter agent reads permitted engagement terms, orders, correspondence, records and workflow dependencies to maintain an editable obligations map with milestone, evidence needed, owner, next due action and completion criteria. Counsel approves legal interpretation; no milestone closes because a job merely ran. |
+| `AGENT-001` | Build evidence-closed matter plans | push-further | partial | `src/satchel/matter-evidence.ts`; `src/ui/matter-evidence.tsx`; `tests/satchel/matter-evidence.test.mjs` exercises missing witness and bank evidence, unrelated uploads, page suggestions and counsel acceptance pinned to the reviewed original | Counsel defines claim elements and search phrases. The plan needs broader obligations mapping from engagement terms and workflow dependencies, assigned owners and due actions. |
 | `AGENT-002` | Chase authorized evidence to acceptance | push-further | missing |  | Within a delegated recipient/channel/time/contact budget, the agent requests missing client/provider records, handles replies and routine calls through contracted Twilio/voice services, files returned originals and asks staff to accept sufficiency. Expired authority, failed contact, legal uncertainty or a limit stops and escalates. |
 | `AGENT-003` | Explain deadline changes before propagation | push-further | partial | `src/satchel/deadlines.ts`; `src/satchel/proposals.ts`; `tests/satchel/flows.test.mjs` | Source-linked proposals and supersession exist; extraction, provider comparison, dependent scheduling and acknowledgment are missing. |
 | `AGENT-004` | Draft substantive work with verified sources | push-further | missing |  | Using authorized matter evidence, approved templates and licensed research access such as Westlaw, LexisNexis or vLex, the agent drafts demands, complaints, discovery, deposition outlines and responses. Each factual/legal proposition links to source version/page or licensed authority; unsupported assertions remain flagged and lawyers approve all external work. |

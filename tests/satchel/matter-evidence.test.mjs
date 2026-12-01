@@ -109,7 +109,7 @@ test('AGENT-001 counsel can add, review and close an evidence item from the matt
    name:'Interview exhibit.pdf',mime:'application/pdf',visibility:'matter',
    contentBase64:(await readablePdf(['Interview cover','The signed witness statement confirms delivery.'])).toString('base64'),
   },h.owner);
-  browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox']});
+  browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox','--use-mock-keychain','--password-store=basic']});
   const context=await browser.newContext({ignoreHTTPSErrors:true});
   await context.addCookies(h.owner.split('; ').map(pair=>{
    const i=pair.indexOf('=');
@@ -118,6 +118,12 @@ test('AGENT-001 counsel can add, review and close an evidence item from the matt
   const page=await context.newPage();
   page.setDefaultTimeout(15000);
   await page.goto(h.origin+'/app');
+  if(new URL(page.url()).pathname==='/setup'){
+   await page.getByLabel('Your name').fill('Reviewing principal');
+   await page.getByRole('checkbox').check();
+   await page.getByRole('button',{name:'Finish setup'}).click();
+   await page.waitForURL(/\/app$/);
+  }
   await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();
   const plan=page.getByRole('region',{name:'Claim evidence plan'});
   await plan.getByText('Add claim element',{exact:true}).click();

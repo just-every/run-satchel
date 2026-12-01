@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8af2c472d2a9e5ca09e1d88b7740f291bcc7848651fd15f97635f892de04c4b3",
+      "sha256": "51e1e5fa10196843929156616a069dc801a43ed997a450cfc4126b5e91c93f8e",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fd03cc85b0953a2b26fc867b6ec3875f2628b858b68aa737ab6bc4ea789694b9",
+      "sha256": "fe0954b2f20dec2c2132c354fd25303ebc516509e8d92a9844dcee174a75bccc",
       "executable": false
     },
     "DEMO.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "fb360cd33692ac1c5e4ba8bffcf8d754acf539544884707743c4c7ee3838235e",
+      "sha256": "dace2d7baf35f6358720d6e123757b97fd37f154e4d3a632de8e1215ce760964",
       "executable": false
     },
     "docs/client-portal.md": {
@@ -5456,7 +5456,7 @@
       "executable": false
     },
     "tests/satchel/matter-evidence.test.mjs": {
-      "sha256": "58248fddc34e4b33f8cdcab4f3b978d7699039c61ea0632a5c150e7a1e42f8de",
+      "sha256": "cffd0e46435391585442129c2426954f4bcac657d6129a828ec78fdb4e555146",
       "executable": false
     },
     "tests/satchel/matter-import.test.mjs": {
