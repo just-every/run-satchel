@@ -12,6 +12,8 @@ The principal shares a matter from **Team & safety → Client portal sharing**, 
 
 To replace a delegate's access, open **Replace delegate access**, choose the client they will represent, and record the reason. Review the recorded terms and choose **Grant replacement**. Satchel withdraws the former grant immediately. The delegate can reopen their portal to get document links under the replacement.
 
+Anyone using a document link saved before Satchel started binding links to individual grants should reopen the portal and use the link shown there.
+
 Counsel then shares exact records: **Matters → Shared with the client** shares a task, event, confirmed deadline or document. The client can acknowledge each and mark a shared task done; that never completes the firm's task or changes a date. **Document requests** ask for a specific record with instructions and acceptance criteria; the client uploads, counsel accepts exactly one upload (filing it as the matter's original) or explains what is missing. **Client messages** keep two-way threads with attachments, read states and an unread queue; the notification email says only that a message is waiting.
 
 Threads are assigned only to active staff who can currently see the matter. If the assigned person loses access, later client messages stay in the retained thread and no notification is sent to that person; counsel can assign a current reader to take over the unread work.

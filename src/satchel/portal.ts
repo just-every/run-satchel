@@ -9,6 +9,8 @@ export const readerKinds=['client','co_client','delegate'];
 const representedKinds=['client','co_client'];
 const activeClient="EXISTS(SELECT 1 FROM s_members WHERE email=? AND role='client' AND active=1)";
 const activeDelegate="EXISTS(SELECT 1 FROM s_portal_grants WHERE id=? AND kind='delegate' AND revoked_at IS NULL)";
+const latestReplacement=(formerGrant:string)=>`FROM s_portal_replacements r WHERE r.former_grant_id=${formerGrant}
+ ORDER BY r.revision DESC,r.recorded_at DESC,r.id DESC LIMIT 1`;
 
 function eligibleGrant(fromMatter:string,kinds:readonly string[],exactGrant=false){
  return `FROM s_portal_grants g JOIN s_matters m ON m.id=g.matter_id
@@ -42,7 +44,7 @@ export async function matterPortal(db:D1Database,actor:Actor,matterId:string){
  const grants=await rows(db,`SELECT id,email,kind,delegate_of delegateOf,granted_by grantedBy,granted_at grantedAt,reason,
   revoked_by revokedBy,revoked_at revokedAt,revoke_reason revokeReason,
   CASE WHEN revoked_at IS NULL THEN (SELECT json_object('id',r.id,'delegateOf',r.delegate_of,'reason',r.reason)
-   FROM s_portal_replacements r WHERE r.former_grant_id=g.id ORDER BY r.recorded_at DESC,r.id DESC LIMIT 1) END replacement
+   ${latestReplacement('g.id')}) END replacement
   FROM s_portal_grants g WHERE matter_id=? ORDER BY granted_at,id`,matterId);
  return {grants:grants.map(g=>({...g,replacement:g.replacement?JSON.parse(g.replacement):null}))};
 }
@@ -71,8 +73,9 @@ export async function recordPortalReplacement(db:D1Database,actor:Actor,grantId:
  await atomic(db,actor,[
   ...matterGuard(db,actor,m.id),guard(db,activeDelegate,grantId),guard(db,activeClient,former.email),
   guard(db,portalAccess('?',representedKinds),delegateOf,m.id),
-  stmt(db,'INSERT INTO s_portal_replacements(id,former_grant_id,delegate_of,reason,recorded_by,recorded_at) VALUES(?,?,?,?,?,?)',
-   replacementId,grantId,delegateOf,reason,actor.email,now()),
+  stmt(db,`INSERT INTO s_portal_replacements(id,former_grant_id,delegate_of,reason,recorded_by,recorded_at,revision)
+   SELECT ?,?,?,?,?,?,COALESCE(MAX(revision),0)+1 FROM s_portal_replacements WHERE former_grant_id=?`,
+   replacementId,grantId,delegateOf,reason,actor.email,now(),grantId),
   audit(db,actor,'portal.replacement_recorded',grantId,JSON.stringify({replacementId,delegateOf,reason}),{matterId:m.id}),
  ]);
  return matterPortal(db,actor,m.id);
@@ -91,7 +94,7 @@ export async function grantPortalReplacement(db:D1Database,actor:Actor,replaceme
  await atomic(db,actor,[
   ...matterGuard(db,actor,m.id),guard(db,activeDelegate,formerId),guard(db,activeClient,reviewed.email),
   guard(db,portalAccess('?',representedKinds),reviewed.delegate_of,m.id),
-  guard(db,'?=(SELECT id FROM s_portal_replacements WHERE former_grant_id=? ORDER BY recorded_at DESC,id DESC LIMIT 1)',replacementId,formerId),
+  guard(db,`?=(SELECT r.id ${latestReplacement('?')})`,replacementId,formerId),
   stmt(db,'UPDATE s_portal_grants SET revoked_by=?,revoked_at=?,revoke_reason=? WHERE id=?',
    actor.email,at,'Replaced by a reviewed delegate grant',formerId),
   stmt(db,"INSERT INTO s_portal_grants(id,email,matter_id,granted_by,granted_at,reason,kind,delegate_of) VALUES(?,?,?,?,?,?,'delegate',?)",

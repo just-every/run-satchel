@@ -784,6 +784,18 @@
       "name": "0134_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0135_portal_replacements.sql",
+      "sha256": "72b308f1db8fcb9f146204a9d0171cae6a76c135b5cea15fe073c4f28080c2ba",
+      "sql": "CREATE TABLE s_portal_replacements(\n id TEXT PRIMARY KEY,\n former_grant_id TEXT NOT NULL REFERENCES s_portal_grants(id),\n delegate_of TEXT NOT NULL,\n reason TEXT NOT NULL,\n recorded_by TEXT NOT NULL,\n recorded_at TEXT NOT NULL\n);\nCREATE INDEX s_portal_replacements_former ON s_portal_replacements(former_grant_id,recorded_at DESC,id DESC);\nCREATE TRIGGER s_portal_replacements_no_update BEFORE UPDATE ON s_portal_replacements\nBEGIN SELECT RAISE(ABORT,'portal replacements are history'); END;\nCREATE TRIGGER s_portal_replacements_no_delete BEFORE DELETE ON s_portal_replacements\nBEGIN SELECT RAISE(ABORT,'portal replacements are history'); END;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0136_portal_replacement_revisions.sql",
+      "sha256": "61048c6787e276881f54b94d12726acb3ef1019bdfb224f7f012cf1a5edb415f",
+      "sql": "ALTER TABLE s_portal_replacements ADD COLUMN revision INTEGER NOT NULL DEFAULT 0 CHECK(revision>=0);\nDROP INDEX s_portal_replacements_former;\nCREATE INDEX s_portal_replacements_former ON s_portal_replacements(former_grant_id,revision DESC,recorded_at DESC,id DESC);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

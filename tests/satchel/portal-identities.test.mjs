@@ -129,8 +129,10 @@ test('CLIENT-011 a reviewed delegate replacement revokes its old download links 
    const doc=await h.json(base+'/documents',{name,mime:'text/plain',visibility:'matter',contentBase64:Buffer.from(content).toString('base64')},h.owner);
    await h.json(base+'/client-shares',{kind:'document',recordId:doc.id,instructions:'Review this release.'},h.owner);
   }
-  const download=async name=>(await h.json('/portal'+base+'/shares',undefined,delegate)).items.find(i=>i.title===name).fileUrl;
+  const items=async()=>(await h.json('/portal'+base+'/shares',undefined,delegate)).items;
+  const download=async name=>(await items()).find(i=>i.title===name).fileUrl;
   const oldUrl=await download(files[0][0]);
+  const shareId=(await items()).find(i=>i.title===files[0][0]).id;
   const checkBytes=async(url,content)=>{
    const response=await h.request(url,undefined,delegate);
    assert.equal(response.status,200);
@@ -180,6 +182,9 @@ test('CLIENT-011 a reviewed delegate replacement revokes its old download links 
   assert.equal(refused.headers.get('content-disposition'),null);
   assert.deepEqual(await refused.json(),{error:'Item not found'});
   assert.deepEqual(await snapshot(),beforeRefusal,'A refused former link changes no portal, document, share or audit state');
+  await h.json('/portal'+base+'/shares?grant='+former.id,undefined,delegate,404);
+  await h.json('/portal/shares/'+shareId+'/acknowledge?grant='+former.id,{},delegate,404);
+  assert.deepEqual(await snapshot(),beforeRefusal,'A stale portal view cannot record an acknowledgment under the successor');
   assert.equal((await h.request(oldUrl.split('?')[0],undefined,delegate)).status,404,'A legacy link without a grant is refused');
   for(const action of ['portal.granted','portal.revoked']){
    const records=beforeRefusal.audit.records.filter(r=>r.action===action&&r.detail.replacementId===reviewed.id);
@@ -191,9 +196,46 @@ test('CLIENT-011 a reviewed delegate replacement revokes its old download links 
   assert.equal(new URL(newUrl,h.origin).searchParams.get('grant'),grantId);
   await checkBytes(newUrl,files[1][1]);
   await checkBytes(await download(files[0][0]),files[0][1]);
+  const acknowledged=await h.json('/portal/shares/'+shareId+'/acknowledge?grant='+grantId,{},delegate);
+  assert.ok(acknowledged.items.find(i=>i.id===shareId).acknowledgedAt);
+  assert.ok(acknowledged.items.every(i=>new URL(i.fileUrl,h.origin).searchParams.get('grant')===grantId));
 
-  const next=(await h.json('/portal-grants/'+grantId+'/replacements',{delegateOf:original,reason:'Another reviewed change'},h.owner))
+  const recordNext=async reason=>(await h.json('/portal-grants/'+grantId+'/replacements',{delegateOf:original,reason},h.owner))
    .grants.find(g=>g.id===grantId).replacement;
+  const superseded=await recordNext('Superseded change');
+  const next=await recordNext('Another reviewed change');
+  const backup=async firm=>{
+   const response=await firm.request('/api/satchel/backup',undefined,firm.owner);
+   assert.equal(response.status,200);
+   return response.text();
+  };
+  const portalRows=archive=>archive.trim().split('\n').map(JSON.parse).filter(r=>r.kind==='part')
+   .flatMap(p=>p.items).filter(i=>i.kind==='row'&&['s_portal_grants','s_portal_replacements'].includes(i.table));
+  const archive=await backup(h),archived=portalRows(archive);
+  const revisions=archived.filter(i=>i.table==='s_portal_replacements'&&i.row.former_grant_id===grantId).map(i=>i.row);
+  assert.equal(revisions.find(r=>r.id===superseded.id).revision,1);
+  assert.equal(revisions.find(r=>r.id===next.id).revision,2);
+  const target=await harness();
+  try{
+   const grantNext='/portal-replacements/'+next.id+'/grant';
+   await target.json(grantNext,{confirmed:true},target.owner,404);
+   assert.equal((await target.request(newUrl,undefined,delegate)).status,401,'A session from another firm is refused');
+   assert.equal((await target.json('/restore',{archive,confirm:'RESTORE'},target.owner)).phase,'complete');
+   assert.deepEqual(portalRows(await backup(target)),archived,'Every field of the grants and replacement history survives restore');
+   assert.deepEqual((await target.json(base+'/portal',undefined,target.owner)).grants.find(g=>g.id===grantId).replacement,next);
+   assert.equal((await target.request(newUrl,undefined,delegate)).status,401,'Restore never copies native sessions');
+   const restoredDelegate=await target.login(email);
+   assert.equal((await target.request(oldUrl,undefined,restoredDelegate)).status,404);
+   assert.equal(await (await target.request(newUrl,undefined,restoredDelegate)).text(),files[1][1]);
+   const other=await open(target,'Separate matter','Other firm client','Other adverse party');
+   const otherGrant=(await target.json('/matters/'+other.id+'/portal',{email,kind:'client',reason:'Separate matter access'},target.owner)).grants[0];
+   const wrongMatter=new URL(newUrl,target.origin);wrongMatter.searchParams.set('grant',otherGrant.id);
+   assert.equal((await target.request(wrongMatter.pathname+wrongMatter.search,undefined,restoredDelegate)).status,404);
+   await target.json('/portal-replacements/'+superseded.id+'/grant',{confirmed:true},target.owner,409);
+   await target.json(grantNext,{confirmed:true},target.owner);
+   assert.equal((await target.request(newUrl,undefined,restoredDelegate)).status,404);
+   await checkBytes(newUrl,files[1][1]);
+  }finally{await target.close();}
   const [grantDecision,withdrawal]=await Promise.all([
    h.request('/api/satchel/portal-replacements/'+next.id+'/grant',{confirmed:true},h.owner),
    h.request('/api/satchel/portal-grants/'+grantId+'/revoke',{reason:'Withdraw current authority'},h.owner),
