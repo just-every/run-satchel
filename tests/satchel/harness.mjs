@@ -18,7 +18,16 @@ export async function harness(options={}){
   compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,
   assets:{directory:resolve('dist/client'),routerConfig:{has_user_worker:true}},d1Databases:{DB:'satchel-test'},r2Buckets:{ORIGINALS:'satchel-originals-test'},bindings:vars,
   // Only paid/network boundaries are fake; the built application is unchanged.
-  outboundService:async request=>{if(options.microsoftResponse&&['login.microsoftonline.com','graph.microsoft.com'].includes(new URL(request.url).hostname))return options.microsoftResponse(request);if(options.stripeResponse&&new URL(request.url).hostname==='api.stripe.com')return options.stripeResponse(request);if(options.sendgridResponse&&new URL(request.url).hostname==='api.sendgrid.com'){const wire=await request.clone().json();mails.push({to:wire.personalizations.flatMap(p=>p.to.map(a=>a.email)),subject:wire.subject,text:wire.content?.find(c=>c.type==='text/plain')?.value});return options.sendgridResponse(request);}if(options.webhookResponse&&request.url==='https://receiver.example.com/events')return options.webhookResponse(request);if(options.mailReadback&&request.method==='GET'&&request.url.startsWith('https://api.resend.com/emails/'))return options.mailReadback(request);assert.equal(request.url,'https://api.resend.com/emails');const message=await request.json();mails.push(message);return options.mailResponse?options.mailResponse(message,request):Response.json({id:'test-mail-'+mails.length});},
+  outboundService:async request=>{
+   if(options.scannerResponse&&request.url===vars.DOCUMENT_SCANNER_URL)return options.scannerResponse(request);
+   if(options.microsoftResponse&&['login.microsoftonline.com','graph.microsoft.com'].includes(new URL(request.url).hostname))return options.microsoftResponse(request);
+   if(options.stripeResponse&&new URL(request.url).hostname==='api.stripe.com')return options.stripeResponse(request);
+   if(options.sendgridResponse&&new URL(request.url).hostname==='api.sendgrid.com'){const wire=await request.clone().json();mails.push({to:wire.personalizations.flatMap(p=>p.to.map(a=>a.email)),subject:wire.subject,text:wire.content?.find(c=>c.type==='text/plain')?.value});return options.sendgridResponse(request);}
+   if(options.webhookResponse&&request.url==='https://receiver.example.com/events')return options.webhookResponse(request);
+   if(options.mailReadback&&request.method==='GET'&&request.url.startsWith('https://api.resend.com/emails/'))return options.mailReadback(request);
+   assert.equal(request.url,'https://api.resend.com/emails');
+   const message=await request.json();mails.push(message);return options.mailResponse?options.mailResponse(message,request):Response.json({id:'test-mail-'+mails.length});
+  },
  }),resourcePersistencePath:join(directory,'state')});
  let configOptions=await build();
  let mf=new Miniflare(configOptions);

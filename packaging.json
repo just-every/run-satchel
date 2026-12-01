@@ -52,7 +52,9 @@
       "optionalSecretNames": [
         "INSTALLATION_KEY_PREVIOUS",
         "STRIPE_SECRET_KEY",
-        "SENDGRID_EVENT_PUBLIC_KEY"
+        "SENDGRID_EVENT_PUBLIC_KEY",
+        "DOCUMENT_SCANNER_URL",
+        "DOCUMENT_SCANNER_KEY"
       ],
       "providerEffects": [
         "outbound-mail",

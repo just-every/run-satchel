@@ -18,6 +18,8 @@ export interface Bindings {
  ENTRA_CLIENT_SECRET?: string
  DB: D1Database
  ORIGINALS: R2Bucket
+ DOCUMENT_SCANNER_URL?: string
+ DOCUMENT_SCANNER_KEY?: string
  /** Built browser files; hosted deploys run the Worker first (staticAssetResponse). */
  ASSETS?: Fetcher
  RER_DEMO?: string

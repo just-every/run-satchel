@@ -20,7 +20,7 @@ export async function exerciseDocumentUploads(page,h,width){
  await panel.getByRole('button',{name:'Resume Resumable-record.pdf',exact:true}).waitFor();
  await panel.getByLabel('Files to transfer').setInputFiles(original);
  await panel.getByRole('button',{name:'Resume Resumable-record.pdf',exact:true}).click();
- await panel.getByText(/16 MiB · Quarantined/).waitFor();
+ await panel.getByText(/16 MiB · Retained/).waitFor();
  if(width===1440){
   assert.equal(await panel.getByRole('button',{name:'Resume Resumable-record.pdf',exact:true}).count(),0);
   const doc=page.locator('.document-originals .record').filter({has:page.getByText('Resumable-record.pdf',{exact:true})});

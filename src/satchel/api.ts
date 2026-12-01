@@ -110,6 +110,7 @@ import {createWorkflow,editWorkflow,listWorkflows,rollout,rolloutPreview} from '
 import {approveWorkflow,matterWorkflows,previewWorkflow,receiveDocumentRequest,restartRun,stopRun} from './workflow-runs';
 import {addEntry,listBilling,prepareBill,approveBill,exportBill,voidBill,correctBill} from './billing';
 import {listDocuments,saveDocument,documentFile} from './documents';
+import {scanDocumentVersion} from './document-scans';
 import {listDeadlines,proposeDeadline,confirmDeadline,completeDeadline} from './deadlines';
 import {propose,decideProposal} from './proposals';
 import {agentControls,approveAgentAgreement,createDelegation,revokeDelegation,withdrawAgreement} from './agent-authority';
@@ -443,7 +444,8 @@ api.get('/api/satchel/matters/:id/document-sets',as((a,c)=>documentSetState(db(c
 api.post('/api/satchel/matters/:id/document-sets/:op',as(async(a,c)=>documentSetAction(db(c),a,param(c),param(c,'op'),await body(c))));
 api.post('/api/satchel/matters/:id/documents',as(async(a,c)=>saveDocument(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/documents/:id/text',as((a,c)=>documentTextCitation(db(c),a,param(c),Number(c.req.query('version')),c.req.query('sha256')??'',Number(c.req.query('page')),c.req.query('format')==='json')));
-api.get('/api/satchel/documents/:id/file',as((a,c)=>documentFile(db(c),a,param(c),c.req.query('version')?Number(c.req.query('version')):undefined,c.req.query('sha256'))));
+api.post('/api/satchel/documents/:id/scan',as(async(a,c)=>scanDocumentVersion(runtimeBindings(c.env),a,param(c),(await body(c)).version)));
+api.get('/api/satchel/documents/:id/file',as((a,c)=>documentFile(db(c),a,param(c),c.req.query('version')?Number(c.req.query('version')):undefined,c.req.query('sha256'),c.env.ORIGINALS)));
 api.get('/api/satchel/documents/:id/review',as((a,c)=>documentReview(db(c),a,param(c))));
 api.post('/api/satchel/documents/:id/annotations',as(async(a,c)=>annotateDocument(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/documents/:id/conflicts/:conflictId/file',as((a,c)=>conflictFile(db(c),a,param(c),c.req.param('conflictId')!)));

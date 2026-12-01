@@ -1,4 +1,5 @@
-import {matterStorageGuard} from './document-uploads';
+import {matterStorageGuard,readOriginalIntegrity} from './document-uploads';
+import {scanReceiptJoin} from './document-scans';
 import {matterScope} from './matter-scope';
 /* Adapted from just-every/run-chest access.ts, documents.ts and blobs.ts,
  * commit 7bf6e3eff153323fedfdd2ef6abb7bfd0222419a.
@@ -56,7 +57,7 @@ export function mediaType(bytes: Uint8Array) {
 }
 
 function versionJson(v: Data) {
- return { version: v.version, name: v.name, mime: v.mime, declaredMime: v.declared_mime, size: v.size, sha256: v.sha256, createdBy: v.created_by, channel: v.created_channel, createdAt: v.created_at, scanStatus:v.scan_status??'legacy', path:v.relative_path??v.name };
+ return { version: v.version, name: v.name, mime: v.mime, declaredMime: v.declared_mime, size: v.size, sha256: v.sha256, createdBy: v.created_by, channel: v.created_channel, createdAt: v.created_at, scanStatus:v.effective_scan_status??'legacy', path:v.relative_path??v.name };
 }
 
 function documentJson(d: Data, versions: Data[], duplicates: Data[] = []) {
@@ -68,7 +69,7 @@ export async function listDocuments(db: D1Database, actor: Actor, matterId: stri
  const access = documentAccess(actor);
  const documents = await rows(db, `SELECT d.*,(SELECT matter_number FROM s_matters WHERE id=d.matter_id) AS matter_number FROM s_documents d WHERE d.matter_id=? AND ${access.sql} ORDER BY d.updated_at DESC,d.id`, matterId, ...access.params);
  const versions = await rows(db, `SELECT ${metadata.split(',').map(c => `v.${c}`).join(',')} FROM s_document_versions v JOIN s_documents d ON d.id=v.document_id WHERE d.matter_id=? AND ${access.sql} ORDER BY v.version`, matterId, ...access.params);
- const large=await rows(db, `SELECT v.* FROM s_document_r2_versions v JOIN s_documents d ON d.id=v.document_id WHERE d.matter_id=? AND ${access.sql} ORDER BY v.version`,matterId,...access.params);
+ const large=await rows(db, `SELECT v.*,COALESCE(s.verdict,v.scan_status) AS effective_scan_status FROM s_document_r2_versions v JOIN s_documents d ON d.id=v.document_id ${scanReceiptJoin} WHERE d.matter_id=? AND ${access.sql} ORDER BY v.version`,matterId,...access.params);
  versions.push(...large);versions.sort((a,b)=>a.version-b.version);
  const duplicates=duplicateIndex(documents,versions);
  return documents.map(d => documentJson(d, versions, duplicates.get(d.id)??[]));
@@ -138,17 +139,51 @@ export async function saveDocument(db: D1Database, actor: Actor, matterId: strin
  return {...document,saveOutcome:conflict?'conflict':'published',conflictId:conflict?attemptId:null};
 }
 
-export async function documentFile(db: D1Database, actor: Actor, documentId: string, version?: number, expectedDigest?:string): Promise<Response> {
+export async function documentFile(db: D1Database, actor: Actor, documentId: string, version?: number, expectedDigest?:string, originals?:R2Bucket): Promise<Response> {
  if (version !== undefined) integer(version, 'Version', 1);
  const access = documentAccess(actor);
- const quarantined=await stmt(db,`SELECT 1 FROM s_document_r2_versions v JOIN s_documents d ON d.id=v.document_id WHERE d.id=? AND d.erased_at IS NULL AND v.object_key IS NOT NULL AND v.version=COALESCE(?,d.current_version) AND ${access.sql}`,documentId,version??null,...access.params).first();
- insist(!quarantined,'This original is quarantined pending a malware scanner verdict. Downloads and previews are unavailable.',423);
+ const large=await stmt(db,`SELECT v.*,s.verdict FROM s_document_r2_versions v JOIN s_documents d ON d.id=v.document_id ${scanReceiptJoin}
+  WHERE d.id=? AND d.erased_at IS NULL AND v.object_key IS NOT NULL AND v.version=COALESCE(?,d.current_version) AND ${access.sql}`,documentId,version??null,...access.params).first<Data>();
+ if(large){
+  insist(large.verdict!=='flagged','The firm’s malware scanner flagged this original. Download is blocked.',423);
+  insist(large.verdict!=='failed','The malware scan failed. This original remains quarantined.',423);
+  insist(large.verdict==='clean','This original is quarantined pending a malware scanner verdict. Downloads and previews are unavailable.',423);
+  insist(originals,'Large originals can be downloaded in the staff workspace.',404);
+  insist(!expectedDigest||large.sha256===expectedDigest,'This original does not match the cited hash',409);
+  return largeDocumentFile(db,actor,originals,large,version===undefined);
+ }
  const stored = await stmt(db, `SELECT v.* FROM s_document_versions v JOIN s_documents d ON d.id=v.document_id WHERE d.id=? AND d.erased_at IS NULL AND v.content_base64 IS NOT NULL AND v.version=COALESCE(?,d.current_version) AND ${access.sql}`, documentId, version ?? null, ...access.params).first<Data>();
  insist(stored, 'Document version not found', 404);
  insist(!expectedDigest||stored.sha256===expectedDigest,'This original does not match the cited hash',409);
  const bytes = decode(stored.content_base64);
  insist(bytes.length === stored.size && await digest(bytes) === stored.sha256, 'Stored original failed its integrity check', 503);
  const fence=id();await atomic(db,actor,[stmt(db,`INSERT INTO s_guard(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM s_document_versions v JOIN s_documents d ON d.id=v.document_id WHERE d.id=? AND d.erased_at IS NULL AND v.version=? AND v.sha256=? AND v.content_base64 IS NOT NULL AND ${access.sql}) THEN 1 ELSE 0 END`,fence,documentId,stored.version,stored.sha256,...access.params),audit(db,actor,'document.downloaded',documentId,JSON.stringify({version:stored.version,sha256:stored.sha256,bytes:stored.size})),stmt(db,'DELETE FROM s_guard WHERE id=?',fence)]);
- const filename = encodeURIComponent(stored.name).replace(/['()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
- return new Response(bytes, { headers: { 'content-type': stored.mime, 'content-length': String(bytes.length), 'content-disposition': `attachment; filename*=UTF-8''${filename}`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'; base-uri 'none'", 'referrer-policy': 'no-referrer' } });
+ return attachment(stored,bytes);
+}
+
+async function largeDocumentFile(db:D1Database,actor:Actor,originals:R2Bucket,stored:Data,current:boolean){
+ const object=await originals.get(stored.object_key);
+ insist(object,'Stored original is unavailable',503);
+ const checked=await readOriginalIntegrity(object);
+ insist(checked.size===stored.size&&checked.sha256===stored.sha256,'Stored original failed its integrity check',503);
+ // Verify the entire original before releasing bytes. The second read must be
+ // the same R2 object generation, even if an overwrite reused its ETag.
+ const download=await originals.get(stored.object_key,{onlyIf:{etagMatches:object.etag}});
+ insist(download&&'body' in download,'Stored original changed during verification',503);
+ try{
+  insist(download.version===object.version&&download.size===stored.size,'Stored original changed during verification',503);
+  const access=documentAccess(actor),fence=id();
+  await atomic(db,actor,[stmt(db,`INSERT INTO s_guard(id,ok) SELECT ?,CASE WHEN EXISTS(
+   SELECT 1 FROM s_document_r2_versions v JOIN s_documents d ON d.id=v.document_id ${scanReceiptJoin}
+   WHERE d.id=? AND d.erased_at IS NULL AND v.version=? AND v.object_key=? AND v.sha256=? AND s.verdict='clean'
+   AND (?=0 OR d.current_version=v.version) AND ${access.sql}) THEN 1 ELSE 0 END`,fence,stored.document_id,stored.version,stored.object_key,stored.sha256,current?1:0,...access.params),
+   audit(db,actor,'document.downloaded',stored.document_id,JSON.stringify({version:stored.version,sha256:stored.sha256,bytes:stored.size,scanStatus:'clean'})),
+   stmt(db,'DELETE FROM s_guard WHERE id=?',fence)]);
+  return attachment(stored,download.body);
+ }catch(error){await download.body.cancel();throw error;}
+}
+
+function attachment(stored:Data,body:BodyInit){
+ const filename=encodeURIComponent(stored.name).replace(/['()*]/g,c=>`%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+ return new Response(body,{headers:{'content-type':stored.mime,'content-length':String(stored.size),'content-disposition':`attachment; filename*=UTF-8''${filename}`,'cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"sandbox; default-src 'none'; base-uri 'none'",'referrer-policy':'no-referrer'}});
 }

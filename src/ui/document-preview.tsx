@@ -66,8 +66,14 @@ export function DocumentVersions({document,run,tick}:{document:Row;run:Run;tick:
   <button type="button" className="quiet" aria-expanded={opened} onClick={()=>setOpened(v=>!v)}>{opened?'Close preview':'Preview and compare versions'}</button>
   {opened&&<><div className="inline"><label>Preview version<select aria-label="Preview version" value={left} onChange={e=>{const next=Number(e.target.value);setLeft(next);if(right===next)setRight(0);}}>{document.versions.map((v:Row)=><option key={v.version} value={v.version}>Version {v.version}</option>)}</select></label><label>Compare with version<select aria-label="Compare with version" value={right} onChange={e=>setRight(Number(e.target.value))}><option value={0}>No comparison</option>{document.versions.filter((v:Row)=>v.version!==left).map((v:Row)=><option key={v.version} value={v.version}>Version {v.version}</option>)}</select></label></div>
    {first&&second&&<p role="status">{first.sha256===second.sha256?'Identical original bytes':'Different original bytes'} · Version {first.version} compared with version {second.version}. Source citations keep their recorded version.</p>}
-   <div className="document-comparison">{first&&<DocumentPreview key={'left-'+left} documentId={document.id} version={first}/>}{second&&<DocumentPreview key={'right-'+right} documentId={document.id} version={second}/>}</div>
-   <DocumentReview document={document} version={left} run={run} tick={tick}/>
+   <div className="document-comparison">{first&&<VersionPreview key={'left-'+left} documentId={document.id} version={first}/>}{second&&<VersionPreview key={'right-'+right} documentId={document.id} version={second}/>}</div>
+   {first?.scanStatus==='legacy'&&<DocumentReview document={document} version={left} run={run} tick={tick}/>}
   </>}
  </div>;
+}
+
+function VersionPreview({documentId,version}:{documentId:string;version:Row}){
+ if(version.scanStatus==='legacy')return <DocumentPreview documentId={documentId} version={version}/>;
+ if(version.scanStatus==='clean')return <p>Version {version.version} is available as an original download.</p>;
+ return <p role="alert">{version.scanStatus==='quarantined'?'This original is quarantined pending a malware scanner verdict.':version.scanStatus==='flagged'?'The firm’s malware scanner flagged this original.':'The malware scan failed. This original remains quarantined.'}</p>;
 }

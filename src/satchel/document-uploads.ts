@@ -8,6 +8,19 @@ type Store={DB:D1Database;ORIGINALS:R2Bucket};
 export const uploadLimits={fileBytes:500*1024*1024,partBytes:8*1024*1024,files:100,matterBytes:10*1024*1024*1024,expiresHours:24};
 const live="state IN ('active','completing')";
 const hex=(value:unknown)=>{const v=text(value,'SHA-256',64);insist(/^[a-f0-9]{64}$/.test(v),'Supply a lowercase SHA-256 digest');return v;};
+
+export async function readOriginalIntegrity(object:R2ObjectBody,prefixBytes=0){
+ const reader=object.body.getReader(),hash=createHash('sha256'),prefix=new Uint8Array(Math.min(object.size,prefixBytes));
+ let size=0;
+ try{
+  while(true){
+   const {done,value}=await reader.read();if(done)break;
+   if(size<prefix.length)prefix.set(value.subarray(0,prefix.length-size),size);
+   size+=value.byteLength;hash.update(value);
+  }
+ }finally{await reader.cancel();}
+ return {size,sha256:hash.digest('hex'),prefix};
+}
 const usageSql=`SELECT
  COALESCE((SELECT SUM(v.size) FROM s_document_versions v JOIN s_documents d ON d.id=v.document_id WHERE d.matter_id=? AND v.content_base64 IS NOT NULL),0)
  +COALESCE((SELECT SUM(v.size) FROM s_document_r2_versions v JOIN s_documents d ON d.id=v.document_id WHERE d.matter_id=? AND v.object_key IS NOT NULL),0)
@@ -146,9 +159,8 @@ export async function completeUpload(env:Store,actor:Actor,uploadId:string){
   // never start a second original or a second quota charge on retry.
   if(!await env.ORIGINALS.head(u.object_key))await env.ORIGINALS.resumeMultipartUpload(u.object_key,u.multipart_id).complete(parts.map(p=>({partNumber:p.part_number,etag:p.etag})));
   const object=await env.ORIGINALS.get(u.object_key);insist(object,'Completed original is unavailable',503);
-  const reader=object.body.getReader(),hash=createHash('sha256');let size=0,prefix=new Uint8Array();
-  while(true){const next=await reader.read();if(next.done)break;if(!prefix.length)prefix=next.value.slice(0,1024);size+=next.value.length;hash.update(next.value);}
-  if(size!==u.size||hash.digest('hex')!==u.sha256){
+  const {size,sha256,prefix}=await readOriginalIntegrity(object,1024);
+  if(size!==u.size||sha256!==u.sha256){
    await stmt(env.DB,"UPDATE s_document_uploads SET state='invalid' WHERE id=? AND lease=?",u.id,lease).run();
    await env.ORIGINALS.delete(u.object_key);insist(false,'The assembled original failed its size or SHA-256 check. Start a new manifest.',409);
   }
@@ -208,4 +220,4 @@ export async function recoverDocumentUploads(env:Store,at=now()){
 }
 // Erasure removes the storage reference transactionally; a later cleanup can
 // retry physical deletion without giving a reader or old upload a new door.
-export function eraseR2Versions(db:D1Database,documentId:string){return [stmt(db,"UPDATE s_document_uploads SET state='cancelled' WHERE target_document_id=? AND state IN ('active','completing')",documentId),stmt(db,'INSERT OR IGNORE INTO s_document_upload_gc SELECT object_key FROM s_document_r2_versions WHERE document_id=? AND object_key IS NOT NULL',documentId),stmt(db,'UPDATE s_document_r2_versions SET object_key=NULL WHERE document_id=?',documentId)];}
+export function eraseR2Versions(db:D1Database,documentId:string){return [stmt(db,"UPDATE s_document_uploads SET state='cancelled' WHERE target_document_id=? AND state IN ('active','completing')",documentId),stmt(db,'INSERT OR IGNORE INTO s_document_upload_gc SELECT object_key FROM s_document_r2_versions WHERE document_id=? AND object_key IS NOT NULL',documentId),stmt(db,'DELETE FROM s_document_scan_receipts WHERE document_id=?',documentId),stmt(db,'UPDATE s_document_r2_versions SET object_key=NULL WHERE document_id=?',documentId)];}

@@ -33,7 +33,7 @@ export function DocumentUploads({matterId,run,tick,target,clearTarget}:{matterId
  };
  const perform=(job:()=>Promise<void>)=>{stop.current=false;setBusy(true);setError('');void (async()=>{try{await job();await run(async()=>{},'Upload manifest updated');}catch(reason){setError(reason instanceof Error?reason.message:String(reason));}finally{setBusy(false);try{await refresh();}catch(reason){setError(reason instanceof Error?reason.message:String(reason));}}})();};
  return <section className="panel" aria-label="Resumable uploads"><h2>Resumable uploads</h2>
-  <p>Originals transfer to your firm’s object storage in resumable parts. Completed files stay in quarantine until a malware scanner supplies a verdict. Downloads, previews and processing remain unavailable.</p>
+  <p>Originals transfer to your firm’s object storage in resumable parts. After transfer, use the scan action on each version. Staff with access can download the exact original after the firm’s malware scanner clears it.</p>
   {limits&&<p>Before transfer: maximum {mib(limits.fileBytes)} per file, {limits.files} files per manifest and {mib(limits.matterBytes)} retained or reserved per matter. {state.usedAndReservedBytes===null?'Current usage is available to the principal.':mib(state.usedAndReservedBytes)+' used or reserved.'} Unfinished transfers expire after {limits.expiresHours} hours.</p>}
   {target&&<p>Append a quarantined version to <strong>{target.title}</strong>. Its existing originals and visibility stay in place. <button type="button" className="quiet" disabled={busy} onClick={clearTarget}>Cancel version selection</button></p>}
   <label><input type="checkbox" disabled={busy||Boolean(target)} checked={folder} onChange={e=>{setFolder(e.target.checked);setFiles([]);requestId.current=undefined;}}/>Choose a folder</label>
@@ -50,7 +50,7 @@ export function DocumentUploads({matterId,run,tick,target,clearTarget}:{matterId
   })}>Reserve and upload files</button>
   {busy&&<button type="button" className="quiet" onClick={()=>{stop.current=true;setProgress('Pausing after the current part…');}}>Pause after part</button>}
   {error&&<p role="alert">{error}</p>}{progress&&<p role="status">{progress}</p>}
-  {state?.uploads.map((u:Row)=><article className="record" key={u.id} style={{overflowWrap:'anywhere'}}><strong>{u.path}</strong><p>{mib(u.size)} · {u.state==='complete'?'Quarantined':u.state} · {u.parts.reduce((n:number,p:Row)=>n+p.size,0).toLocaleString()} bytes received</p>
+  {state?.uploads.map((u:Row)=><article className="record" key={u.id} style={{overflowWrap:'anywhere'}}><strong>{u.path}</strong><p>{mib(u.size)} · {u.state==='complete'?'Retained':u.state} · {u.parts.reduce((n:number,p:Row)=>n+p.size,0).toLocaleString()} bytes received</p>
    {['active','completing'].includes(u.state)&&u.currentRevision&&u.currentRevision!==(u.reviewedRevision??u.baseRevision)&&<form onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);perform(async()=>{await api('/document-uploads/'+u.id+'/review',{revision:u.currentRevision,sha256:u.sha256,reason:data.get('reason'),confirmed:data.get('confirmed')==='on'});setProgress('Current document revision reviewed. Resume to retain this original in quarantine.');});}}>
     <p>The document now has version {u.currentVersion}. Review its retained versions before keeping this transfer as the next version. Existing originals remain unchanged.</p>
     <label>Reason for retaining this transferred version<input name="reason" required maxLength={2000} disabled={busy}/></label>

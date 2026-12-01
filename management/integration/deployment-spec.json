@@ -784,6 +784,12 @@
       "name": "0134_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0135_document_scan_receipts.sql",
+      "sha256": "27bf04947b1ff32834ad54968df9f7315cba833ab6d2952503ab57d575f5a25b",
+      "sql": "-- Scan receipts are local to the firm installation. Original provenance stays immutable.\nCREATE TABLE s_document_scan_receipts (\n document_id TEXT NOT NULL,\n version INTEGER NOT NULL,\n object_key TEXT NOT NULL,\n sha256 TEXT NOT NULL,\n attempt_id TEXT NOT NULL,\n lease_until TEXT NOT NULL,\n verdict TEXT CHECK(verdict IN ('clean','flagged','failed')),\n PRIMARY KEY(document_id,version),\n FOREIGN KEY(document_id,version) REFERENCES s_document_r2_versions(document_id,version)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
@@ -810,7 +816,9 @@
   "optionalSecretNames": [
     "INSTALLATION_KEY_PREVIOUS",
     "STRIPE_SECRET_KEY",
-    "SENDGRID_EVENT_PUBLIC_KEY"
+    "SENDGRID_EVENT_PUBLIC_KEY",
+    "DOCUMENT_SCANNER_URL",
+    "DOCUMENT_SCANNER_KEY"
   ],
   "schedules": [
     "*/15 * * * *"

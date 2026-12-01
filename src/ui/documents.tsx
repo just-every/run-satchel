@@ -23,7 +23,7 @@ export function Documents({matterId,actor,run,tick,citation,closeCitation}:{matt
   <strong>{d.title}</strong><small>Matter {d.matterNumber}</small><p><span className="badge">{d.visibility}</span> · {d.erasedAt?'Bytes erased':'Version '+d.currentVersion}</p>
   {(d.documentType||d.tags.length>0)&&<p>{[d.documentType,...d.tags].filter(Boolean).join(' · ')}</p>}
   {d.duplicates.length>0&&<p className="notice">Duplicate content: {d.duplicates.map((v:Row)=>v.title).join(', ')}. Each original and its version history are retained.</p>}
-  {d.versions.map((v:Row)=><p key={v.version}>{d.erasedAt?<span>Version {v.version} · {v.size} bytes</span>:v.scanStatus==='quarantined'?<span>Version {v.version} · {v.size} bytes · Quarantined — awaiting malware scanner verdict</span>:<a href={`/api/satchel/documents/${d.id}/file?version=${v.version}`}>Download version {v.version} · {v.size} bytes</a>}<br/><small>{v.createdBy} · {v.createdAt.slice(0,10)}</small></p>)}{!d.erasedAt&&<><button className="quiet" onClick={()=>setVersionFor(d)}>Append version</button><button className="quiet" onClick={()=>setUploadFor(d)}>Append resumable version</button><DocumentVersions key={d.revision} document={d} run={run} tick={tick}/></>}
+  {d.versions.map((v:Row)=><OriginalVersion key={v.version} document={d} version={v} canScan={actor.role==='owner'||d.createdBy===actor.email} run={run}/>)}{!d.erasedAt&&<><button className="quiet" onClick={()=>setVersionFor(d)}>Append version</button><button className="quiet" onClick={()=>setUploadFor(d)}>Append resumable version</button><DocumentVersions key={d.revision} document={d} run={run} tick={tick}/></>}
  </article>)}</section>}</DocumentSets>
  <DocumentUploads matterId={matterId} run={run} tick={tick} target={uploadFor} clearTarget={()=>setUploadFor(undefined)}/><section className="panel"><h2>{versionFor?'Append original':'Add a document'}</h2><p>Original bytes stay in your firm’s database. Maximum 1 MiB per file. Private documents are visible only to their uploader and the principal.</p>{versionFor&&<p>New version of <strong>{versionFor.title}</strong> <button className="quiet" onClick={()=>setVersionFor(undefined)}>Cancel</button></p>}
  <Form label="Save original" submit={d=>run(async()=>{
@@ -32,4 +32,25 @@ export function Documents({matterId,actor,run,tick,citation,closeCitation}:{matt
   setFiles([]);setVersionFor(undefined);if(conflicted)setConflictNotice('Conflicting save retained separately. Open Preview and compare versions to review the retained copy.');else setConflictNotice('');
  },'Original saved; version history retained')}><label>Original file<input type="file" required multiple={!versionFor} onChange={e=>setFiles(Array.from(e.target.files??[]))}/></label>{!versionFor&&<Field label="Who can read it" name="visibility"><select name="visibility"><option value="matter">Everyone assigned to this matter</option><option value="private">Uploader and principal only</option></select></Field>}</Form></section>
  {actor.role!=='assistant'&&<MatterRetention matterId={matterId} documents={items} run={run} tick={tick}/>}</div></>;
+}
+
+
+const scanLabels:Record<string,string>={
+ quarantined:'Quarantined — awaiting malware scanner verdict',
+ flagged:'Quarantined — flagged by the firm’s malware scanner',
+ failed:'Quarantined — malware scan failed',
+};
+function OriginalVersion({document,version,canScan,run}:{document:Row;version:Row;canScan:boolean;run:Run}){
+ const [scanning,setScanning]=useState(false);
+ const status=version.scanStatus,label=`Version ${version.version} · ${version.size} bytes`;
+ const downloadable=!document.erasedAt&&(status==='legacy'||status==='clean');
+ const scan=async()=>{
+  setScanning(true);
+  try{await run(()=>api(`/documents/${document.id}/scan`,{version:version.version}),'Malware scan finished');}
+  finally{setScanning(false);}
+ };
+ return <div><p>{downloadable?<><a href={`/api/satchel/documents/${document.id}/file?version=${version.version}&sha256=${version.sha256}`}>Download {label.replace('Version','version')}</a>{status==='clean'&&' · Malware scan cleared'}</>:<span>{label}{!document.erasedAt&&scanLabels[status]&&' · '+scanLabels[status]}</span>}
+  <br/><small>{version.createdBy} · {version.createdAt.slice(0,10)}</small></p>
+  {!document.erasedAt&&canScan&&(status==='quarantined'||status==='failed')&&<button type="button" className="quiet" disabled={scanning} onClick={()=>void scan()}>{scanning?'Scanning':status==='failed'?'Retry malware scan for':'Scan'} version {version.version}{!scanning&&status==='quarantined'?' for malware':''}</button>}
+ </div>;
 }

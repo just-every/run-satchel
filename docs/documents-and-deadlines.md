@@ -1,8 +1,10 @@
 # Documents and deadlines
 
-Choose **Current matter** before adding documents or deadlines. Each original file may be up to 1 MiB.
+Choose **Current matter** before adding documents or deadlines.
 
 ## Save an original
+
+Use **Add a document** for originals up to 1 MiB.
 
 1. Open **Documents**. Under **Add a document**, choose **Original file**.
 2. In **Who can read it**, select **Everyone assigned to this matter** or **Uploader and principal only**.
@@ -11,6 +13,39 @@ Choose **Current matter** before adding documents or deadlines. Each original fi
 The file appears under **Originals & versions**. Use **Download version 1** or the corresponding version link to retrieve its original bytes. A private document is available only to its uploader and the principal, subject to their current firm and matter access.
 
 The original uploader or principal can add a revision: choose **Append version** on the existing document, select the new **Original file**, then **Save original**. This retains the earlier versions and the document's visibility. Use **Cancel** to return to adding a separate document.
+
+## Transfer and scan large originals
+
+Use **Resumable uploads** for files or folders, or **Append resumable version**
+for an existing document. The transfer panel shows the per-file and matter
+limits before you start. It retains confirmed parts so you can pause and
+resume a transfer after reselecting the same file.
+
+After a transfer completes, the uploader or principal chooses the version’s
+malware scan action under **Originals & versions**. Staff with current access
+can download that exact version after the firm’s scanner clears it. A flagged
+version stays in quarantine. If a scan fails, choose **Retry malware scan**
+after the scanner is available. An archive restored into a new installation
+requires a fresh scan of each resumable original.
+
+### Connect the firm’s ClamAV scanner
+
+Run ClamAV’s `clamd` with current signatures and a Unix socket accessible to
+the bridge process. For 500 MiB originals, configure `StreamMaxLength 500M`,
+`MaxFileSize 500M` and a `MaxScanSize` large enough for supported containers.
+Enable `AlertExceedsMax yes` and `AlertEncrypted yes` so exceeded scan limits
+and encrypted contents surface as flags.
+
+Run `node scripts/document-scanner.mjs` on the firm’s scanner host. Set
+`CLAMD_SOCKET` to the socket path and supply a generated
+`DOCUMENT_SCANNER_KEY` through the firm’s secret manager. The bridge listens
+on loopback port 3311 by default. `DOCUMENT_SCANNER_PORT` overrides the port.
+Route an HTTPS `/scan` endpoint to the bridge and allow streaming request
+bodies up to 500 MiB and scan times up to five minutes. Set that HTTPS URL as
+`DOCUMENT_SCANNER_URL` in Satchel’s private runtime settings, alongside the
+same `DOCUMENT_SCANNER_KEY`. The firm endpoint receives original bytes, their
+size and SHA-256. The bridge streams them to ClamAV and checks the hash before
+returning a verdict.
 
 ## Search document contents
 

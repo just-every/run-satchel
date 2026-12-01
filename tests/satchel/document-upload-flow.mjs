@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {harness,open} from './harness.mjs';
+import {documentScanner,flaggedOriginal} from './document-scan-fixture.mjs';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const manifest=(bytes,name='Record.pdf',extra={})=>({name,mime:'application/pdf',size:bytes.length,sha256:hash(bytes),visibility:'private',...extra});
 export async function proveDocumentUploads(){
- const h=await harness();try{
+ const scanner=await documentScanner();let h;
+ try{
+  h=await harness(scanner);
   const colleagueAddress=['synthetic-satchel-3','example.test'].join('@');
   const m=await open(h,'Resumable original matter'),door='/matters/'+m.id+'/document-uploads';
   const bytes=Buffer.alloc(16*1024*1024,65);bytes.write('%PDF-1.7\nsynthetic-satchel-1\n');
@@ -16,7 +19,8 @@ export async function proveDocumentUploads(){
   };
   const complete=(u,cookie=h.owner,expected=200)=>h.json('/document-uploads/'+u.id+'/complete',{},cookie,expected);
   const cancel=u=>h.json('/document-uploads/'+u.id+'/cancel',{},h.owner);
-  const key=randomUUID(),files=[manifest(bytes,'Record.pdf',{path:'Matter folder/Record.pdf'}),manifest(Buffer.from('synthetic-satchel-2'),'Notes.txt',{mime:'text/plain',path:'Matter folder/Notes.txt'})];
+  const notesBytes=Buffer.from('synthetic-satchel-2');
+  const key=randomUUID(),files=[manifest(bytes,'Record.pdf',{path:'Matter folder/Record.pdf'}),manifest(notesBytes,'Notes.txt',{mime:'text/plain',path:'Matter folder/Notes.txt',visibility:'matter'})];
   const batch=await start(files,key),u=batch.uploads.find(f=>f.name==='Record.pdf'),notes=batch.uploads.find(f=>f.name==='Notes.txt'),limit=batch.limits;
   assert.equal((await state()).usedAndReservedBytes,bytes.length+files[1].size,'Every manifest original reserves bytes before storage');
   assert.deepEqual((await start(files,key)).uploads.map(f=>f.id),batch.uploads.map(f=>f.id),'Replayed manifests retain each original identity');
@@ -75,7 +79,44 @@ export async function proveDocumentUploads(){
   await h.json('/matters/'+m.id+'/documents',{name:'Quota-bypass.txt',mime:'text/plain',contentBase64:Buffer.from('synthetic-satchel-9').toString('base64'),visibility:'matter'},h.owner,409);
   assert.equal((await state()).usedAndReservedBytes,limit.matterBytes,'The legacy small-original door cannot bypass reserved quota');
   for(const file of [...winning.uploads,...filled.uploads])await cancel(file);
-  await part(notes,1,Buffer.from('synthetic-satchel-2'));await complete(notes);
+  await part(notes,1,notesBytes);const retainedNotes=await complete(notes);
+  const scan=(documentId,version,cookie=h.owner,expected=200)=>h.json('/documents/'+documentId+'/scan',{version},cookie,expected);
+  const onlineFile=(documentId,query='',cookie=h.owner)=>h.request('/api/satchel/documents/'+documentId+'/file'+query,undefined,cookie);
+  await scan(doc.id,1,'',401);
+  await scan(doc.id,1,activeColleague,404);
+  await scan(retainedNotes.documentId,1,activeColleague,403);
+  assert.equal(scanner.calls(),0,'Denied requests never reach the scanner');
+  await scanner.offline();
+  assert.equal((await scan(doc.id,1)).scanStatus,'failed');
+  assert.equal((await onlineFile(doc.id,'?version=1')).status,423);
+  await scanner.online();
+  assert.equal((await scan(doc.id,1)).scanStatus,'clean');
+  const callsAfterClearance=scanner.calls();
+  assert.equal((await scan(doc.id,1)).scanStatus,'clean');
+  assert.equal(scanner.calls(),callsAfterClearance,'A terminal scan is reused for this exact version');
+  const downloaded=await onlineFile(doc.id,'?version=1&sha256='+hash(bytes));
+  assert.equal(downloaded.status,200);
+  assert.equal(downloaded.headers.get('content-length'),String(bytes.length));
+  assert.match(downloaded.headers.get('content-disposition'),/^attachment;.*Record\.pdf$/);
+  assert.equal(downloaded.headers.get('cache-control'),'no-store');
+  assert.equal(hash(Buffer.from(await downloaded.arrayBuffer())),hash(bytes),'Cleared download retains the interrupted original’s SHA-256');
+  assert.equal((await onlineFile(doc.id,'?version=1&sha256='+'0'.repeat(64))).status,409);
+  assert.equal((await onlineFile(doc.id,'?version=1',activeColleague)).status,404,'Clearance preserves private visibility');
+
+  assert.equal((await scan(retainedNotes.documentId,1)).scanStatus,'clean');
+  const notesDoc=(await h.json('/matters/'+m.id+'/documents',undefined,h.owner)).find(d=>d.id===retainedNotes.documentId);
+  const flagged=(await start([manifest(flaggedOriginal,'Flagged.txt',{mime:'text/plain',visibility:'matter',documentId:notesDoc.id,revision:notesDoc.revision})])).uploads[0];
+  await part(flagged,1,flaggedOriginal);await complete(flagged);
+  assert.equal((await scan(notesDoc.id,2)).scanStatus,'flagged');
+  await h.restart();
+  assert.equal((await onlineFile(notesDoc.id)).status,423,'The latest flagged version blocks implicit downloads');
+  assert.equal((await onlineFile(notesDoc.id,'?version=2')).status,423);
+  const prior=await onlineFile(notesDoc.id,'?version=1&sha256='+hash(notesBytes),activeColleague);
+  assert.equal(prior.status,200);
+  assert.equal(hash(Buffer.from(await prior.arrayBuffer())),hash(notesBytes),'A flagged sibling version cannot override an exact clean receipt');
+  await h.json('/matters/'+m.id+'/access',{email:colleagueAddress,remove:true},h.owner);
+  assert.equal((await onlineFile(notesDoc.id,'?version=1',activeColleague)).status,404,'Revocation blocks a previously downloadable version');
+  console.log('PROBE DOC-001 scanned originals: '+(scanner.live?'real local ClamAV':'scanner boundary fixture')+'; exact original SHA-256, refused flagged, failed, private and revoked downloads');
   const backup=await h.request('/api/satchel/backup',undefined,h.owner);assert.equal(backup.status,200);
   const archive=await backup.text();assert.ok(JSON.parse(archive.split('\n')[0]).objects.some(o=>o.sha256===hash(bytes)),'Streamed archive retains the exact completed original');
   const target=await harness();try{
@@ -97,12 +138,12 @@ export async function proveDocumentUploads(){
   assert.equal((await h.request('/api/satchel/backup',undefined,h.owner)).status,409,'Active reservations block incomplete archives');
   await h.scheduled(Date.parse(abandoned.uploads[0].expiresAt)+1);
   const recovered=(await state()).uploads.find(f=>f.id===abandoned.uploads[0].id);assert.equal(recovered.state,'expired');await complete(recovered,h.owner,409);
-  assert.equal((await state()).usedAndReservedBytes,files[1].size,'Expired and disposed originals release quota without duplicating charges');
+  assert.equal((await state()).usedAndReservedBytes,notesBytes.length+flaggedOriginal.length,'Expired and disposed originals release quota while flagged originals stay counted');
   await proveResumableVersions(h);
   await proveReviewedVersionRecovery(h);
   await proveFolderFormats(h);
   console.log('PROBE DOC-001 native: 16 MiB interrupted and resumed in real local R2; altered parts and final hash refused; quota, revocation, replay, quarantine, archive, holds, disposal and expiry passed');
- }finally{await h.close();}
+ }finally{await h?.close();await scanner.close();}
 }
 
 async function proveResumableVersions(h){
