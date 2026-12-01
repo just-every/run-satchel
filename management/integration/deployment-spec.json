@@ -784,6 +784,12 @@
       "name": "0134_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0135_matter_evidence_plan.sql",
+      "sha256": "07abbac01f5768fd3952a71e7c06a8ca5e818c926713acead94e6448a776d60a",
+      "sql": "CREATE TABLE s_matter_evidence_items (\n id TEXT PRIMARY KEY,\n matter_id TEXT NOT NULL REFERENCES s_matters(id),\n title TEXT NOT NULL,\n evidence_needed TEXT NOT NULL,\n search_phrase TEXT NOT NULL,\n revision TEXT NOT NULL,\n created_at TEXT NOT NULL,\n accepted_by TEXT,\n accepted_at TEXT,\n source_document_id TEXT,\n source_version INTEGER,\n source_sha256 TEXT,\n source_page INTEGER CHECK(source_page > 0),\n source_unit TEXT CHECK(source_unit IN ('page','section')),\n FOREIGN KEY(source_document_id,source_version) REFERENCES s_document_versions(document_id,version),\n CHECK (\n  (accepted_at IS NULL AND accepted_by IS NULL AND source_document_id IS NULL\n   AND source_version IS NULL AND source_sha256 IS NULL AND source_page IS NULL AND source_unit IS NULL)\n  OR\n  (accepted_at IS NOT NULL AND accepted_by IS NOT NULL AND source_document_id IS NOT NULL\n   AND source_version IS NOT NULL AND source_sha256 IS NOT NULL AND source_page IS NOT NULL AND source_unit IS NOT NULL)\n )\n);\nCREATE INDEX s_matter_evidence_order ON s_matter_evidence_items(matter_id,created_at,id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
