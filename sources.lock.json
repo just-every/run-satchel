@@ -3660,7 +3660,7 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "00e4d90dcd3be44de2432a62f228f5192440aa1deafb7ff27273d69035440165",
+      "sha256": "3b4f9bd1f4ac4916df41d26f6a8aab320791c6c76f8513152b19e9364978170c",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -4179,6 +4179,10 @@
       "sha256": "eb47c10c9551ea821144693e05adb140639ec16d0d5e734e62c55651796f3aeb",
       "executable": false
     },
+    "src/satchel/order-comparison.ts": {
+      "sha256": "edfc612fc598d483613ffa5e46161e185cf91057b3e0a45d59c2871eca10d42a",
+      "executable": false
+    },
     "src/satchel/payer-statements.ts": {
       "sha256": "438ed2c2b6ac15b4760641887349ce7f848da18965fc24bced9ca6b9aa7cbb5c",
       "executable": false
@@ -4308,7 +4312,7 @@
       "executable": false
     },
     "src/satchel/role-areas.ts": {
-      "sha256": "6ec3bcbf842a387651753d3e0a9e454e0922e5c16b968f3d67b85fedac2160c2",
+      "sha256": "4f0e0d58fcfaecf5fb68a0d98417890624586386b8d60892289be1228516d263",
       "executable": false
     },
     "src/satchel/role-doors.ts": {
@@ -4792,7 +4796,7 @@
       "executable": false
     },
     "src/ui/deadlines.tsx": {
-      "sha256": "61956d0b2b0a48490a72cbde3febf1d25e6d8bd73c4f35065e806ef6df8b0702",
+      "sha256": "67d43a4ead373ac333c67474af84eb330a2bf5f791e895be7eb4a4d021235acb",
       "executable": false
     },
     "src/ui/document-chronologies.tsx": {
@@ -5181,6 +5185,10 @@
     },
     "tests/satchel/agent-fixture.mjs": {
       "sha256": "6d7ea02f3fabea756a6ef69c236e8aea32b28ba5ec415366ee8816fecc38712e",
+      "executable": false
+    },
+    "tests/satchel/amended-orders.test.mjs": {
+      "sha256": "1bed3c895bbd9b2e1f5932ee08c24b1a51fef5c8fe1deea8b56bfcb1eb71f451",
       "executable": false
     },
     "tests/satchel/assembly-fixture.mjs": {

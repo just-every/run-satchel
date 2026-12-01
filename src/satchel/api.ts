@@ -112,6 +112,7 @@ import {addEntry,listBilling,prepareBill,approveBill,exportBill,voidBill,correct
 import {listDocuments,saveDocument,documentFile} from './documents';
 import {listDeadlines,proposeDeadline,confirmDeadline,completeDeadline} from './deadlines';
 import {propose,decideProposal} from './proposals';
+import {compareOrders} from './order-comparison';
 import {agentControls,approveAgentAgreement,createDelegation,revokeDelegation,withdrawAgreement} from './agent-authority';
 import {agentContext,agentMatterContext,previewAgentContext} from './agent-context';
 import {prepareAgent} from './agent-preparations';
@@ -471,6 +472,7 @@ api.post('/api/satchel/absences',as(async(a,c)=>recordAbsence(db(c),a,await body
 api.post('/api/satchel/absences/:id/coverage',as(async(a,c)=>assignCoverage(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/deadlines/:id/owner',as(async(a,c)=>assignDeadlineOwner(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/availability',as((a,c)=>availability(db(c),a,{from:c.req.query('from'),to:c.req.query('to'),emails:c.req.query('emails')})));
+api.post('/api/satchel/matters/:id/order-comparison',as(async(a,c)=>compareOrders(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/matters/:id/deadlines',as((a,c)=>listDeadlines(db(c),a,param(c))));
 api.post('/api/satchel/matters/:id/deadlines',as(async(a,c)=>proposeDeadline(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/deadlines/:id/confirm',as(async(a,c)=>confirmDeadline(db(c),a,param(c),await body(c))));

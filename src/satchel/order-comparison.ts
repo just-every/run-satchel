@@ -1,0 +1,78 @@
+import {documentFile,documentGuard,visibleDocument} from './documents';
+import {readableText} from './document-readable-text';
+import {atomic,insist,integer,need,stmt,text,matter,human,type Actor,type Data} from './model';
+
+const months='Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+const monthDay='(?:'+months+')\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?';
+const dateExpression=new RegExp('\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}[./-]\\d{1,2}(?:[./-]\\d{2,4})?|'+monthDay+'|\\d{1,2}\\s+(?:'+months+')\\.?(?:\\s+\\d{4})?|(?:\\d+|one|two|three|four|five|seven|ten|fourteen|thirty|sixty|ninety)\\s+(?:(?:business|calendar|court)\\s+)?(?:days?|weeks?|months?)\\s+(?:after|before|from|of|following)\\b|to be (?:set|determined)|TBD)\\b','gi');
+const clean=(value:string)=>value.replace(/\s+/g,' ').trim().toLowerCase();
+const monthNames=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+
+function explicitDate(expression:string){
+ const iso=expression.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+ const named=expression.match(new RegExp('^('+months+')\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})$','i'));
+ const reverse=expression.match(new RegExp('^(\\d{1,2})\\s+('+months+')\\.?\\s+(\\d{4})$','i'));
+ const namedMonth=(name:string)=>monthNames.indexOf(name.toLowerCase().slice(0,3))+1;
+ const parts=iso?[+iso[1],+iso[2],+iso[3]]:named?[+named[3],namedMonth(named[1]),+named[2]]:reverse?[+reverse[3],namedMonth(reverse[2]),+reverse[1]]:null;
+ if(!parts)return null;
+ const date=parts.map((part,i)=>String(part).padStart(i===0?4:2,'0')).join('-'),parsed=new Date(date);
+ return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===date?date:null;
+}
+
+type Page={page:number;body:string};
+function passages(pages:Page[]){
+ return pages.flatMap(({page,body})=>body.split(/\r?\n|(?<=[.!?])\s+(?=[A-Z])/).flatMap(line=>{
+  const passage=line.trim(),dates=[...passage.matchAll(dateExpression)].map(match=>match[0]);
+  if(!dates.length)return [];
+  return [{page,passage,dates,key:clean(passage.replace(dateExpression,'{date}')),exact:clean(passage)}];
+ }));
+}
+
+async function orderVersion(db:D1Database,actor:Actor,matterId:string,input:Data,current:boolean){
+ const documentId=text(input?.documentId,'Order document',100),version=integer(input?.version,'Order version',1);
+ const document=await visibleDocument(db,actor,documentId);
+ insist(document.matter_id===matterId&&!document.erased_at,'Order file not found',404);
+ if(current)insist(version===document.current_version,'Choose the current amended order version',409);
+ const original=await stmt(db,'SELECT name,mime,declared_mime,sha256 FROM s_document_versions WHERE document_id=? AND version=? AND content_base64 IS NOT NULL',documentId,version).first<Data>();
+ insist(original,'Order file version not found',404);
+ const file=await documentFile(db,actor,documentId,version,original.sha256);
+ const extracted=await readableText(new Uint8Array(await file.arrayBuffer()),original.mime,{mime:original.mime,declaredMime:original.declared_mime,name:original.name}).catch(()=>null);
+ insist(extracted&&extracted.pages.some(page=>page.body.trim()),'Order text is unavailable. Choose a readable original.',422);
+ const citation={documentId,version,name:original.name as string,sha256:original.sha256 as string,unit:/^(text\/plain|application\/pdf|image\/)/.test(original.mime)?'page':'section'};
+ return {document,citation,passages:passages(extracted.pages),uncertain:Boolean(extracted.ocrPages||extracted.missing.length)};
+}
+
+export async function compareOrders(db:D1Database,actor:Actor,matterId:string,body:Data){
+ human(actor);need(actor,'owner','lawyer');
+ await matter(db,actor,matterId);
+ const [earlier,amended]=await Promise.all([
+  orderVersion(db,actor,matterId,body.earlier,false),
+  orderVersion(db,actor,matterId,body.amended,true)
+ ]);
+ insist(earlier.citation.sha256!==amended.citation.sha256,'Choose two different order versions');
+ const oldByKey=new Map<string,typeof earlier.passages>();
+ for(const passage of earlier.passages){
+  const matches=oldByKey.get(passage.key)??[];matches.push(passage);oldByKey.set(passage.key,matches);
+ }
+ const exactOld=new Set(earlier.passages.map(p=>p.exact));
+ const newKeyCounts=new Map<string,number>();
+ for(const passage of amended.passages)newKeyCounts.set(passage.key,(newKeyCounts.get(passage.key)??0)+1);
+ const rows=amended.passages.flatMap(passage=>{
+  if(exactOld.has(passage.exact))return [];
+  const matches=oldByKey.get(passage.key);
+  const before=matches?.length===1&&newKeyCounts.get(passage.key)===1?matches[0]:null;
+  return passage.dates.flatMap((expression,index)=>{
+   if(before&&clean(before.dates[index])===clean(expression))return [];
+   const suggestedDate=explicitDate(expression);
+   return [{
+    earlier:before?{...earlier.citation,page:before.page,text:before.passage}:null,
+    amended:{...amended.citation,page:passage.page,text:passage.passage},
+    expression,suggestedDate,
+    uncertain:!suggestedDate||!before||earlier.uncertain||amended.uncertain
+   }];
+  });
+ });
+ insist(rows.length<=40&&rows.every(row=>row.amended.text.length<=2000&&(row.earlier?.text.length??0)<=2000),'Orders exceed the review limit of 40 date changes and 2,000 characters per passage.',422);
+ await atomic(db,actor,[...documentGuard(db,actor,earlier.document,false,false),...documentGuard(db,actor,amended.document)]);
+ return {earlier:earlier.citation,amended:amended.citation,rows};
+}
