@@ -8,11 +8,19 @@ The principal manages firm archives and document erasure in **Team & safety**. S
 2. Under **Backup & restore**, choose **Download firm archive**.
 3. Keep the downloaded `.rer` archive in your firm's backup storage.
 
-The archive includes domain records, document originals and versions, R2 intake originals and their receipt/consent provenance, reviewed bills and approvals, import originals and journals. Sign-in credentials, sessions, agent keys and local outboxes are excluded.
+The `.rer` archive is the full portable export. It includes domain records,
+firm settings, custom categories, workflow versions and runs, team role and
+assignment records, document originals and versions, public intake originals
+and their receipt and consent, reviewed bills and approvals, and import journals
+and originals. Sign-in credentials, sessions, private configuration, agent and
+integration keys, and local outboxes are excluded. Keep custom source files at
+the Git commit used for the backup. For a spreadsheet handoff, export the
+relevant reports and reviewed bills separately.
 
-From the checkout, the same archive format is available through:
+For a local checkout, stop serving first and write to a new archive path:
 
 ```sh
+rer dev --stop
 rer export --output exports/firm.rer
 ```
 
@@ -27,14 +35,27 @@ Restore requires an empty destination; it does not merge two firms.
 
 The screen streams the selected file; native archive transport has no total-byte ceiling. An upload still in progress asks you to retry the archive after it finishes. Temporary intake tokens and network digests are excluded.
 
-You can also use the CLI in the empty destination checkout:
+For a CLI rehearsal, start in a separate checkout of the same or compatible
+newer Satchel version. Install its pinned dependencies before importing. Keep
+the source checkout and its original archive intact. Copy the archive into the
+destination's ignored `exports/` directory, then import before adding any data.
+An existing compatible UI archive can also be supplied as the input file.
 
 ```sh
+pnpm install --frozen-lockfile
+mkdir -p exports
+cp /path/to/private/backup/firm.rer exports/firm.rer
 rer import --input exports/firm.rer --yes
+rer setup --owner-email you@example.com
 rer dev
 ```
 
-After the move, re-enter private configuration, sign in again and create new agent preparation keys. Check restored matters, document versions, reviewed bill packages and import journals before resuming work.
+Use the same owner email when possible so email-based historical assignments
+still identify the same person. Re-enter private configuration and create new
+agent preparation keys as needed. Have staff sign in through the destination's
+mail flow and verify their restored grants. Check a known matter, its category
+and workflow, a downloaded original against its expected bytes or SHA-256, a
+reviewed bill package and an import journal before resuming work.
 
 ## Legal holds and retention
 

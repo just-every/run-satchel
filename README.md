@@ -88,11 +88,15 @@ and journals. Auth credentials, sessions, agent keys and local outboxes are excl
 The CLI uses the same Base archive format and policy:
 
 ```sh
+rer dev --stop
 rer export --output exports/firm.rer
-# On an empty checkout/installation:
+# In a fresh checkout with dependencies installed and the archive copied here:
 rer import --input exports/firm.rer --yes
+rer setup --owner-email you@example.com
 rer dev
 ```
+
+See [Backup and restore](docs/backup-and-restore.md) for the fresh-checkout drill and what travels with an archive.
 
 `rer reset --yes` deletes local data, settings and owner state. Export first.
 Restore never merges into a populated firm. After erasure, make a new archive and
@@ -148,3 +152,5 @@ through real HTTP routes; no provider account is needed. One GitHub **Verify**
 workflow runs per push. [SOURCES.md](SOURCES.md) records Base and sibling reuse.
 
 Company agents: see [native preparation jobs and authority](docs/agents.md) and the declared registry in `agent-surface.json`.
+
+For an adapted installation, follow [the upstream upgrade guide](docs/upgrading-an-adapted-copy.md) and rehearse recovery in a fresh checkout before upgrading the working copy.

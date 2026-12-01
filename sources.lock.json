@@ -136,7 +136,7 @@
       "executable": false
     },
     ".gitignore": {
-      "sha256": "a4e238ffc6e0269af81c2cbd893a26f49fabf4f43b40587e7c08725392a1e74f",
+      "sha256": "6b7f800d63fb7129ad8f72c9f1d09d074900c625442975ca842abef93a17d63d",
       "executable": false
     },
     ".node-version": {
@@ -200,7 +200,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "98d8d987f1c8f5f73355673d95f7744be6300d9447565845c780bdce6d8a56ce",
+      "sha256": "45cafec5efd9e00d5a7ad069ac38bf3c326ac33d73f3870272fb951d6c430606",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -273,6 +273,10 @@
     },
     "docs/time-and-bills.md": {
       "sha256": "e42e3e2f085393c96f9819d956f290b6489d681d42a4e9028bbcad608838cb8f",
+      "executable": false
+    },
+    "docs/upgrading-an-adapted-copy.md": {
+      "sha256": "649a93094aa468f6d44a029836920690c68642ffbabbdfc1fc53fb35d76f9587",
       "executable": false
     },
     "edition.json": {
@@ -1080,7 +1084,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "3f0e86261c877c7381b908857d28017943fb0910de38de119304a399cb06cd1e",
+      "sha256": "f662699c6c0402b7d7a017e74ee6d9d51ebfa01f5e356ce872d01937cd6bd769",
       "executable": false
     },
     "RELEASE.json": {
@@ -1276,7 +1280,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "c2995248c9501033a6f7b18d80c35cd68c237dccfc2f4b3f9a14ae8aac6c7f1d",
+      "sha256": "01fa99a4412b3e05664e815363546cb8cac4a3de857baa1203247b988b594284",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
