@@ -18,7 +18,7 @@ export function MatterImport({ run, tick }: { run: Run; tick: number }) {
   }
   return <section className="panel" style={{overflowWrap:'anywhere'}}>
     <h2>{panther ? 'PracticePanther matters' : 'Clio matters'}</h2>
-    <label>Matter CSV source<select value={source} onChange={event => {
+    <label><span id="matter-csv-source-label">Matter CSV source</span><select aria-labelledby="matter-csv-source-label" value={source} onChange={event => {
       setSource(event.target.value); change('', `${event.target.value}-matters.csv`);
     }}><option value="clio">Clio</option><option value="practicepanther">PracticePanther</option></select></label>
     <p>{panther ? 'Upload a CSV from the PracticePanther Matters grid, then enter the adverse party and review conflicts for each matter.' : 'Preserve each source matter number. Prepare the CSV columns described in IMPORTING.md, then review and open one matter at a time.'}</p>

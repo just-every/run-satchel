@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8af2c472d2a9e5ca09e1d88b7740f291bcc7848651fd15f97635f892de04c4b3",
+      "sha256": "ec14e38832e4b6387ec01611077aa9da1890006e77a87c118ec98e9c205e848f",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fd03cc85b0953a2b26fc867b6ec3875f2628b858b68aa737ab6bc4ea789694b9",
+      "sha256": "2c575c57351e0fc5209972b8e23dc2bc26f9326ccce054f8b9a838d5d1e751f2",
       "executable": false
     },
     "DEMO.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "fb360cd33692ac1c5e4ba8bffcf8d754acf539544884707743c4c7ee3838235e",
+      "sha256": "dca4b7b257b3a8cb93446d4039edfac08e4df8dc7ce236356ce5879c146aeac0",
       "executable": false
     },
     "docs/client-portal.md": {
@@ -256,7 +256,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "65dd492d2a5836ce2b738aa16e8749b056a3cede8d1cf9d63ec5cd4b82efe5af",
+      "sha256": "c3fdc40cea9edbf284aa0f9d99306360485540460eb75ec95c69acbe7ec8b12d",
       "executable": false
     },
     "docs/session-security.md": {
@@ -4584,7 +4584,7 @@
       "executable": false
     },
     "src/site/docs/source.ts": {
-      "sha256": "095509a3054c50018957c23fcaf65ead650383c591ae5578e5b6bd3e3c906406",
+      "sha256": "c2060669f7036d6262602d6217dd8997cbfa292cb1702384fa838a5613500df3",
       "executable": false
     },
     "src/site/landing/Landing.tsx": {
@@ -4916,7 +4916,7 @@
       "executable": false
     },
     "src/ui/matter-import.tsx": {
-      "sha256": "e1b3b1de8a2d03082256085e8d1634d4ad59dc7b7b35696e9521a183f1e99dca",
+      "sha256": "f53a98bba88424d78854733b49fb2be59952f4901e212b1ec7426c2025a5ed92",
       "executable": false
     },
     "src/ui/matter-invoice-template.tsx": {
@@ -5500,7 +5500,7 @@
       "executable": false
     },
     "tests/satchel/migration-journey.mjs": {
-      "sha256": "362e40410a94d0985ac4407de47bca01dbd7d4316ecd0c4533f10b734f1b2d9f",
+      "sha256": "3fe3841740f500dfffd38f578151f1d370605b8e510b58a84c9a22d9ef4a3994",
       "executable": false
     },
     "tests/satchel/mycase-migration-flow.mjs": {

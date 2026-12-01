@@ -1,6 +1,6 @@
-# Move Clio contacts into Satchel
+# Move data into Satchel
 
-The principal uses **Move in** to add contacts to the firm's conflict-search register. Imported contacts still need the normal [matter conflict review](matters.md) before a matter opens.
+The principal uses **Move in** to add Clio contacts to the firm's conflict-search register. Imported contacts still need the normal [matter conflict review](matters.md) before a matter opens.
 
 ## Prepare the contacts file
 
@@ -33,3 +33,11 @@ An identical replay reuses the source import. Changed content for an already imp
 Choose **Undo import** on the completed job. If its state remains `undoing`, repeat **Undo import** until processing finishes. Use **View journal** to inspect the **Journal and undo report**.
 
 Undo removes only unchanged contacts created by that job. Edited contacts and contacts linked to a matter remain, with their retention reasons in the journal. The originals and import journal are included in your [firm archive](backup-and-restore.md).
+
+## PracticePanther matters
+
+1. In PracticePanther, open **Matters**. Include **Contact**, **Status** and the matter name and number. You can also include **Open Date** and **Close Date**. If you export a single **Matter** column, set the matter display name to **Number - Matter name** in Company Settings. Choose **Export → CSV → View** for your selected columns, or **All** for the full grid. [PracticePanther export instructions](https://support.practicepanther.com/en/articles/8912775-the-modern-matters-grid) · [Display name settings](https://support.practicepanther.com/en/articles/479889-changing-how-names-display)
+2. In Satchel, open **Move in**, choose **PracticePanther** as the matter CSV source, upload the downloaded UTF-8 CSV, and choose **Preview matters**. The limit is 1,000 rows and 1 MB per file. Optional dates accept US month/day/year or ISO year-month-day. [Example export](../fixtures/practicepanther-matters.csv)
+3. For each valid row, enter the adverse party, search conflicts, and record your conclusion before importing. Satchel preserves the number, title, client, open or closed status, and any opening date. The journal retains the original CSV, closing dates and extra columns. Identical rows are skipped, and the preview gives line numbers for conflicting duplicates, invalid values, and statuses that need separate handling.
+
+This export covers open and closed matters. Full client profiles, related records, documents, time, billing and trust history require separate migration work.

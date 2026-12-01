@@ -9,7 +9,8 @@ const tab=async(page,name)=>{await page.getByRole('navigation',{name:'Workspace'
 
 export async function provePracticePantherMoveInUi(h, page, shot) {
   await tab(page, 'Move in');
-  await page.getByLabel('Matter CSV source', { exact: true }).selectOption('practicepanther');
+  const source = page.getByRole('combobox', { name: 'Matter CSV source', exact: true });
+  await source.selectOption('practicepanther');
   const panel = page.locator('section.panel').filter({ has: page.getByRole('heading', { name: 'PracticePanther matters', exact: true }) });
   const fixture = await readFile(new URL('../../fixtures/practicepanther-matters.csv', import.meta.url));
   await panel.getByLabel('Matters CSV', { exact: true }).setInputFiles({ name: 'practicepanther-matters.csv', mimeType: 'text/csv', buffer: fixture });
@@ -25,9 +26,11 @@ export async function provePracticePantherMoveInUi(h, page, shot) {
   await review.getByRole('checkbox').check();
   await review.getByRole('button', { name: 'Import reviewed matter PP-0041', exact: true }).click();
   await panel.getByText('1 already imported · 11 pending · 18 source rows', { exact: true }).waitFor();
-  const item = panel.locator('article.record').filter({ has: panel.getByText('practicepanther-matters.csv', { exact: true }) });
+  await source.selectOption('clio');
+  const item = page.locator('article.record').filter({ has: page.getByText('practicepanther-matters.csv', { exact: true }) });
   await item.getByRole('button', { name: 'Resume from original CSV', exact: true }).click();
   await page.getByRole('status').getByText('Original CSV loaded.', { exact: false }).waitFor();
+  assert.equal(await source.inputValue(), 'practicepanther');
   await panel.getByRole('button', { name: 'Verify existing import', exact: true }).click();
   await page.getByRole('status').getByText('Existing matter retained', { exact: false }).waitFor();
   const imported = (await h.json('/state', undefined, h.owner)).matters.filter(matter => matter.matter_number === 'PP-0041');
