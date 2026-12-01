@@ -116,9 +116,10 @@ test('TIME-002 reviews filed activity on a phone and bills only the accepted ove
   };
   await merge(/^Deposition dates\.eml/);
   await merge(/^Discovery meeting/);
+  await doc.getByLabel('Work description').fill('Discovery work');
+  await doc.getByRole('button',{name:'Save suggestion'}).click();await done('Suggestion saved');
   await doc.getByLabel('Suggested minutes').fill('20');
   await doc.getByLabel('Work description').fill('Reviewed discovery work');
-  await doc.getByRole('button',{name:'Save suggestion'}).click();await done('Suggestion saved');
   await doc.getByRole('button',{name:'Accept to timesheet'}).click();await done('Suggestion added to timesheet');
   const personal=queue.getByRole('article').filter({has:page.getByRole('link',{name:'Document · Personal reminder.txt',exact:true})});
   await personal.getByRole('button',{name:'Accept to timesheet'}).click();

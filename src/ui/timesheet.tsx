@@ -37,7 +37,7 @@ function ActivityQueue({sheet,run,setSheet}:{sheet:Row;run:Run;setSheet:(sheet:R
  const act=(path:string,body:Row,message:string)=>run(async()=>setSheet(await api('/time/activity/'+path,{week:sheet.week.start,...body})),message);
  return <section aria-label="Activity suggestions">
   <h3>Activity suggestions</h3>
-  {enabled?<><p>Review your filed emails, document saves and completed appointments for the selected week. Filing and saving times give estimates. Add reviewed time to the timesheet before posting it.</p>
+  {enabled?<><p>Review your filed emails, available document originals and past appointments for the selected week. Filing and saving times give estimates. Add reviewed time to the timesheet before posting it.</p>
    <div className="inline"><button type="button" onClick={()=>act('collect',{},'Activity checked')}>Check for activity</button>
     <button type="button" className="quiet" onClick={()=>act('preference',{enabled:false},'Activity suggestions turned off')}>Turn off activity suggestions</button></div>
    {!pending.length&&<p>No activity to review for this week.</p>}
@@ -51,23 +51,29 @@ function ActivityQueue({sheet,run,setSheet}:{sheet:Row;run:Run;setSheet:(sheet:R
      <strong>{s.matterNumber} · {s.description}</strong>
      <p>{s.date} · {time(s.start,sheet.timezone)}–{time(new Date(end).toISOString(),sheet.timezone)} · {s.minutes} min</p>
      <ActivitySources sources={s.sources} matterId={s.matterId}/>
-     {available&&<><Form key={s.revision} label="Save suggestion" submit={b=>review({action:'edit',start:b.start,minutes:Number(b.minutes),description:b.description,billable:b.billable==='on'},'Suggestion saved')}>
+     {available&&<><form key={s.revision} onSubmit={e=>{
+      e.preventDefault();
+      const data=new FormData(e.currentTarget,(e.nativeEvent as SubmitEvent).submitter);
+      const accept=data.get('action')==='accept';
+      return review({action:accept?'accept':'edit',start:data.get('start'),minutes:Number(data.get('minutes')),
+       description:data.get('description'),billable:data.get('billable')==='on'},accept?'Suggestion added to timesheet':'Suggestion saved');
+     }}>
       <Field label="Work description" name="description" value={s.description}/>
       <div className="inline"><Field label="Start time" name="start" type="time" value={inputTime(s.start,sheet.timezone)}/><Field label="Suggested minutes" name="minutes" type="number" value={s.minutes}/></div>
       <label className="check"><input type="checkbox" name="billable" defaultChecked={s.billable}/>Billable work</label>
-     </Form>
+      <div className="inline"><button type="submit">Save suggestion</button><button type="submit" name="action" value="accept">Accept to timesheet</button></div>
+     </form>
      {overlaps.length>0&&<p>{overlaps.length} other {overlaps.length===1?'suggestion overlaps':'suggestions overlap'} this time.</p>}
      {mergeable.length>0&&<Form label="Merge overlapping time" submit={b=>{
       const other=mergeable.find(item=>item.id===b.otherId);
       return review({action:'merge',otherId:other?.id,otherRevision:other?.revision},'Overlapping time merged');
      }}><Field label="Merge with" name="otherId"><select name="otherId" required defaultValue="">
       <option value="">Choose a suggestion</option>{mergeable.map(other=><option key={other.id} value={other.id}>{other.sources.map((r:Row)=>r.name).join(', ')} · {other.minutes} min</option>)}
-     </select></Field></Form>}
-     <button type="button" onClick={()=>review({action:'accept'},'Suggestion added to timesheet')}>Accept to timesheet</button> </>}
+     </select></Field></Form>}</>}
      <button type="button" className="quiet" onClick={()=>review({action:'discard'},'Suggestion discarded')}>Discard suggestion</button>
     </article>;
    })}
-  </>:<><p>Build a private review queue from your filed emails, document saves and completed appointments.</p>
+  </>:<><p>Build a private review queue from your filed emails, available document originals and past appointments.</p>
    <button type="button" onClick={()=>act('preference',{enabled:true},'Activity suggestions turned on')}>Turn on activity suggestions</button></>}
  </section>;
 }

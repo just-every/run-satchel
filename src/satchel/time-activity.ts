@@ -59,7 +59,13 @@ export async function collectActivity(db:D1Database,actor:Actor,start:string,end
   SELECT j.value->>'id',?,j.value->>'matterId',j.value->>'date',j.value->>'start',j.value->>'minutes',j.value->>'description',
          1,j.value->>'kind',j.value->>'sourceId',j.value->>'part',j.value->>'change',j.value->>'revision'
   FROM json_each(?) j WHERE ${matterScope("j.value->>'matterId'")}
-  ON CONFLICT(owner_email,source_kind,source_id,source_part) DO NOTHING`,actor.email,JSON.stringify(selected),actor.role,actor.email)]);
+  AND NOT EXISTS(SELECT 1 FROM s_time_activity previous
+   JOIN s_time_activity root ON root.id=COALESCE(previous.merged_into,previous.id)
+   JOIN s_time_drafts draft ON draft.id=root.draft_id
+   WHERE previous.owner_email=? AND previous.source_kind=j.value->>'kind' AND previous.source_id=j.value->>'sourceId'
+   AND previous.source_part=j.value->>'part' AND draft.status<>'rejected')
+  ON CONFLICT(owner_email,source_kind,source_id,source_part,COALESCE(source_change,'')) DO NOTHING`,
+  actor.email,JSON.stringify(selected),actor.role,actor.email,actor.email)]);
 }
 
 // Resolve the current original on each read. A changed appointment and an
@@ -178,21 +184,28 @@ export async function reviewActivity(db:D1Database,actor:Actor,suggestionId:stri
   writes.push(revisionGuard(other),await checkSources(db,actor,other.id),
    stmt(db,"UPDATE s_time_activity SET status='merged',merged_into=?,revision=? WHERE id=? OR merged_into=?",s.id,id(),other.id,other.id),
    stmt(db,'UPDATE s_time_activity SET start_minute=?,minutes=?,billable=?,revision=? WHERE id=?',start,minutes,Number(s.billable&&other.billable),id(),s.id));
- }else if(op==='edit'){
-  const {timezone}=await firmClock(db),start=clock(body.start,'Start time'),at=asIso(s.start_minute);
-  const previous=new Intl.DateTimeFormat('en-GB',{timeZone:timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(at));
-  const first=start===previous?s.start_minute:localInstant(s.date,start,timezone)/minuteMs;
-  const minutes=integer(body.minutes,'Minutes',1,1440);
-  insist((first+minutes)*minuteMs<=Date.now(),'Review time that has already elapsed');
-  insist(typeof body.billable==='boolean','Say whether the work is billable');
-  writes.push(stmt(db,'UPDATE s_time_activity SET start_minute=?,minutes=?,description=?,billable=?,revision=? WHERE id=?',
-   first,minutes,text(body.description,'Work description',2000),Number(body.billable),id(),s.id));
  }else{
-  const {rateCents}=await firmClock(db),at=now(),draftId=id();
-  writes.push(await nonoverlap(db,actor,s.start_minute,s.start_minute+s.minutes,null,true),
-   stmt(db,`INSERT INTO s_time_drafts(id,owner_email,matter_id,date,minutes,rate_cents,description,billable,source,status,revision,created_at,updated_at)
-    VALUES(?,?,?,?,?,?,?,?,'timesheet','draft',?,?,?)`,draftId,actor.email,s.matter_id,s.date,s.minutes,rateCents,s.description,s.billable,id(),at,at),
-   stmt(db,"UPDATE s_time_activity SET status='accepted',draft_id=?,revision=? WHERE id=?",draftId,id(),s.id));
+  const {timezone,rateCents}=await firmClock(db);
+  let {start_minute:first,minutes,description,billable}=s;
+  if(op==='edit'||['start','minutes','description','billable'].some(field=>Object.hasOwn(body,field))){
+   const start=clock(body.start,'Start time');
+   const previous=new Intl.DateTimeFormat('en-GB',{timeZone:timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(asIso(first)));
+   if(start!==previous)first=localInstant(s.date,start,timezone)/minuteMs;
+   minutes=integer(body.minutes,'Minutes',1,1440);
+   description=text(body.description,'Work description',2000);
+   insist(typeof body.billable==='boolean','Say whether the work is billable');
+   billable=Number(body.billable);
+  }
+  insist((first+minutes)*minuteMs<=Date.now(),'Review time that has already elapsed');
+  writes.push(stmt(db,'UPDATE s_time_activity SET start_minute=?,minutes=?,description=?,billable=?,revision=? WHERE id=?',
+   first,minutes,description,billable,id(),s.id));
+  if(op==='accept'){
+   const at=now(),draftId=id();
+   writes.push(await nonoverlap(db,actor,first,first+minutes,null,true),
+    stmt(db,`INSERT INTO s_time_drafts(id,owner_email,matter_id,date,minutes,rate_cents,description,billable,source,status,revision,created_at,updated_at)
+     VALUES(?,?,?,?,?,?,?,?,'timesheet','draft',?,?,?)`,draftId,actor.email,s.matter_id,s.date,minutes,rateCents,description,billable,id(),at,at),
+    stmt(db,"UPDATE s_time_activity SET status='accepted',draft_id=? WHERE id=?",draftId,s.id));
+  }
  }
  await atomic(db,actor,writes);
  return s.date as string;

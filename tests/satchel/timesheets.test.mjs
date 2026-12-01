@@ -233,6 +233,36 @@ test('TIME-002 activity queue is opt-in and private, guards overlapping time, an
   assert.deepEqual((await billing(b)).entries,[]);
   assert.deepEqual((await collect()).activity.pending,[]);
 
+  // A posted occurrence stays used after a move. A stale draft from a different
+  // occurrence blocks posting until rejected, then its rescheduled time can be reviewed.
+  const move=async(a,at)=>{
+   const iso=new Date(at).toISOString();
+   await h.json(`/appointments/${a.id}/occurrences/0/move`,{date:iso.slice(0,10),time:iso.slice(11,16),reason:'Calendar correction'},h.owner);
+  };
+  await move(meeting,anchor-110*minute);
+  sheet=await collect();
+  assert.equal(pending(meeting.id),undefined);
+  const rescheduled=await appointment(a,'Rescheduled review',anchor-100*minute,15);
+  sheet=await collect();
+  sheet=await edit(pending(rescheduled.id),{action:'accept'});
+  const stale=sheet.days.find(d=>d.date===day).drafts.find(d=>d.sources?.some(s=>s.recordId===rescheduled.id));
+  await move(rescheduled,anchor-150*minute);
+  sheet=await collect();
+  assert.equal(pending(rescheduled.id),undefined);
+  await post(h.owner,409);
+  await h.json('/time/drafts/'+stale.id,{revision:stale.revision,reject:true},h.owner);
+  sheet=await collect();
+  const moved=pending(rescheduled.id);
+  assert.equal(Date.parse(moved.start),anchor-150*minute);
+  assert.deepEqual((await collect()).activity,sheet.activity);
+  const movedStart=new Intl.DateTimeFormat('en-GB',{timeZone:timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(moved.start));
+  sheet=await edit(moved,{action:'accept',start:movedStart,minutes:12,description:'Reviewed internal meeting',billable:false});
+  assert.equal((await post()).posted,1);
+  assert.equal((await post()).posted,0);
+  const entries=(await billing(a)).entries;
+  assert.deepEqual(entries.map(e=>[e.minutes,e.amountCents,e.billable]).sort(),[[12,6000,false],[20,10000,true]]);
+  await h.json('/matters/'+a.id+'/bills',{title:'Internal time',date:day,entryIds:[entries.find(e=>!e.billable).id]},h.owner,409);
+
   // If an accepted appointment is cancelled before posting, its draft can
   // be rejected, and the changed occurrence stays out of later collections.
   const later=await appointment(a,'Follow-up review',anchor-70*minute,15);
@@ -248,8 +278,15 @@ test('TIME-002 activity queue is opt-in and private, guards overlapping time, an
   assert.deepEqual((await h.json('/time/activity/preference',{enabled:false,week:day},h.owner)).activity,{enabled:false,pending:[]});
   await h.json('/time/activity/collect',{week:day},h.owner,409);
   await h.json('/time/activity/preference',{enabled:true,week:day},h.owner);
-  const archived=await(await h.request('/api/satchel/backup',undefined,h.owner)).text();
-  restored=await harness();await restored.json('/restore',{archive:archived,confirm:'RESTORE'},restored.owner);
+  const archive=async app=>(await app.request('/api/satchel/backup',undefined,app.owner)).text();
+  const activityRows=archive=>archive.trim().split('\n').map(line=>JSON.parse(line)).filter(record=>record.kind==='part')
+   .flatMap(part=>part.items).filter(item=>item.kind==='row'&&['s_time_activity','s_time_activity_preferences','s_time_drafts'].includes(item.table))
+   .map(item=>JSON.stringify({table:item.table,row:item.row})).sort();
+  const archived=await archive(h);
+  restored=await harness();
+  assert.deepEqual((await restored.json('/time?week='+day,undefined,restored.owner)).activity,{enabled:false,pending:[]});
+  await restored.json('/restore',{archive:archived,confirm:'RESTORE'},restored.owner);
+  assert.deepEqual(activityRows(await archive(restored)),activityRows(archived));
   assert.deepEqual(await restored.json('/time?week='+day,undefined,restored.owner),await h.json('/time?week='+day,undefined,h.owner));
   assert.deepEqual((await restored.json('/time/activity/collect',{week:day},restored.owner)).activity.pending,[]);
  }finally{await restored?.close();await h.close();}

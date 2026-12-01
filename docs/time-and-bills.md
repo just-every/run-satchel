@@ -13,9 +13,9 @@ Amounts and rates use whole USD cents: a $250 hourly rate is `25000`; a $42.50 d
 
 ## Draft time from matter activity
 
-In **Weekly timesheet**, choose a week, turn on **Activity suggestions**, then choose **Check for activity**. The queue is private to your account. It includes emails you filed as originals, document versions you saved and completed appointments you organized or attended.
+In **Weekly timesheet**, choose a week, turn on **Activity suggestions**, then choose **Check for activity**. The queue is private to your account. It includes available email originals and document versions you saved, plus elapsed, uncancelled appointments you organized or were invited to. Quarantined uploads remain outside the queue. An email filing suggests five minutes, a document save suggests 15 minutes and an appointment uses its scheduled duration.
 
-Open the source, check the estimated start and duration, and edit the work description and billability. Merge overlapping suggestions for the same matter and day, or adjust their times. Use **Discard suggestion** to exclude an item. Checking again keeps previous decisions.
+Open the source, check the estimated start and duration, and edit the work description and billability. Merge overlapping suggestions for the same matter and day, or adjust their times. Use **Discard suggestion** to exclude an item. Checking again keeps decisions for unchanged sources. If an unposted appointment moves after acceptance, reject the stale draft and check again to review the new time.
 
 Use **Accept to timesheet** to add the reviewed suggestion as a draft. **Post day** or **Submit week** records it for billing. You can turn off suggestions at any time and continue reviewing drafts you already accepted.
 
