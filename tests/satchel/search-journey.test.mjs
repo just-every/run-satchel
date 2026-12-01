@@ -21,6 +21,11 @@ test('MATTER-009 one search box: grouped keyboard results, matter and case numbe
   await signIn(page,h,'owner@example.test','Avery Barton');
   const box=page.getByRole('combobox',{name:'Search the firm'}),results=page.getByRole('listbox',{name:'Search results'}),status=page.locator('.firm-search [role=status]');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  // Long company wordmarks wrap inside the header brand flex item at 390 px and 1440 px without horizontal overflow.
+  for(const wordmark of ['Marlow & Pike Advisory','Northern Rivers Community Legal Centre','NorthernRiversCommunityLegalAdvisoryGroup']){
+   const fit=await page.evaluate(name=>{const b=document.querySelector('.workspace .brand'),s=b?.querySelector('[data-rer-name]');const prev=s?.textContent??'';if(s)s.textContent=name;const r=b?.getBoundingClientRect();const cs=b?getComputedStyle(b):null,scs=s?getComputedStyle(s):null;const ok=document.documentElement.scrollWidth<=window.innerWidth&&!!r&&r.right<=window.innerWidth+1&&cs?.minWidth==='0px'&&['anywhere','break-word'].includes(scs?.overflowWrap??'');if(s)s.textContent=prev;return{ok,scrollWidth:document.documentElement.scrollWidth,innerWidth:window.innerWidth,right:r?.right,minWidth:cs?.minWidth,overflowWrap:scs?.overflowWrap};},wordmark);
+   assert.ok(fit.ok,`Wordmark "${wordmark}" wraps without horizontal overflow at ${width}px: ${JSON.stringify(fit)}`);
+  }
   await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).waitFor({state:'visible'});await page.waitForFunction(()=>![...document.querySelectorAll('nav[aria-label=Workspace] button')].some(b=>b.disabled));
   // The shortcut is a window listener that exists once the workspace has hydrated; press until it takes.
   for(let attempt=0;attempt<40&&(await page.evaluate(()=>document.activeElement?.getAttribute('role')))!=='combobox';attempt++){await page.locator('body').click({position:{x:2,y:2}});await page.keyboard.press('/');await page.waitForTimeout(250);}

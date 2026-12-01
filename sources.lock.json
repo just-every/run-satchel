@@ -892,7 +892,7 @@
       "executable": false
     },
     "public/brand/workspace.css": {
-      "sha256": "55df167943b01383e21e3c79bf22421d06175bfaf9f52685e9b57a10c77cc399",
+      "sha256": "6e09e40c2772ce3b32e6ac6b07717aa14afe6b004d5301a2b8affdfc3c8aeca6",
       "executable": false
     },
     "public/favicon.ico": {
@@ -912,7 +912,7 @@
       "executable": false
     },
     "public/fonts/fonts.css": {
-      "sha256": "6974804186edbf3a04899c11cae7a1ded380bc6f3a076775bccbc0392226c928",
+      "sha256": "5aa3c3e9447b4ce54005f13ee33de88fb92dec4ffc363a33d2ecdc3271d914dd",
       "executable": false
     },
     "public/fonts/jetbrains-mono/jetbrains-mono-latin-wght-normal.woff2": {
@@ -5604,7 +5604,7 @@
       "executable": false
     },
     "tests/satchel/search-journey.test.mjs": {
-      "sha256": "0a0908ff724bdce1ff98f6cbe4b42e8eed97388050dea50f89202aa6697b689e",
+      "sha256": "b9db3c7b1f46046e970b24806221a400c0b11fd7a6aadf77d4c66adbf6d7e40d",
       "executable": false
     },
     "tests/satchel/security-flow.mjs": {
