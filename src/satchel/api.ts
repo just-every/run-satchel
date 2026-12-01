@@ -114,7 +114,7 @@ import {listDeadlines,proposeDeadline,confirmDeadline,completeDeadline} from './
 import {propose,decideProposal} from './proposals';
 import {agentControls,approveAgentAgreement,createDelegation,revokeDelegation,withdrawAgreement} from './agent-authority';
 import {agentContext,agentMatterContext,previewAgentContext} from './agent-context';
-import {agentDemandSource,prepareAgent} from './agent-preparations';
+import {prepareAgent} from './agent-preparations';
 import {queueAgentJob,runAgentJobAsOwner} from './agent-jobs';
 import {importAction,importState} from './imports';
 import {backup,restore,restoreStream,eraseDocument} from './archive';
@@ -516,10 +516,13 @@ api.post('/api/satchel/agent-delegations',as(async(a,c)=>createDelegation(db(c),
 api.post('/api/satchel/agent-delegations/:id/revoke',as(async(a,c)=>revokeDelegation(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/agent-jobs/:id/run',as((a,c)=>runAgentJobAsOwner(db(c),a,param(c))));
 api.get('/api/satchel/agent/matters/:id',asAgent((a,c)=>agentMatterContext(db(c),a,param(c),c.req.header('x-satchel-delegation'))));
-api.get('/api/satchel/agent/matters/:id/demand-source',asAgent((a,c)=>agentDemandSource(db(c),a,c.req.header('x-satchel-delegation')??'',param(c),{documentId:c.req.query('documentId'),version:Number(c.req.query('version')),page:Number(c.req.query('page'))})));
 api.get('/api/satchel/agent/context',asAgent((a,c)=>agentContext(db(c),a)));
 api.post('/api/satchel/agent/jobs',asAgent(async(a,c)=>queueAgentJob(db(c),a,c.req.header('x-satchel-delegation')??'',await body(c))));
-api.post('/api/satchel/agent/:command',asAgent(async(a,c)=>prepareAgent(db(c),a,c.req.header('x-satchel-delegation')??'',param(c,'command'),await body(c))));
+api.post('/api/satchel/agent/:command',asAgent(async(a,c)=>{
+ const command=param(c,'command');
+ insist(command!=='prepare-demand','Settlement demand preparation is available through the MCP door',404);
+ return prepareAgent(db(c),a,c.req.header('x-satchel-delegation')??'',command,await body(c));
+}));
 api.get('/api/satchel/migration',as((a,c)=>migrationState(db(c),a)));
 api.post('/api/satchel/migration/:op',as(async(a,c)=>migrationAction(db(c),a,param(c,'op'),await body(c))));
 api.get('/api/satchel/matters/:id/migration',as((a,c)=>matterMigration(db(c),a,param(c))));

@@ -1,5 +1,5 @@
 import {atomic,audit,insist,stmt,text,type Actor,type Data} from './model';
-import {authorizedDelegation,guard,liveAgentArgs,liveAgentSql} from './agent-authority';
+import {authorizedDelegation,guard,liveAgentGuards} from './agent-authority';
 import {prepareDemand} from './assembly';
 import {demandLocation,demandSourceFence,readDemandPage} from './demand-sources';
 import {propose} from './proposals';
@@ -39,7 +39,7 @@ export async function agentDemandSource(db:D1Database,actor:Actor,delegationId:s
  insist(d.matter_id===matterId,'Matter outside this delegation',403);
  const {citation,body}=await readDemandPage(db,actor,d.id,matterId,demandLocation(b));
  const access=demandSourceFence(actor,d.id,matterId);
- await atomic(db,actor,[...guard(db,liveAgentSql,...liveAgentArgs(d)),...guard(db,access.sql,...access.values),
+ await atomic(db,actor,[...liveAgentGuards(db,actor,d),...guard(db,access.sql,...access.values),
   audit(db,actor,'demand.agent_source_read',citation.documentId,JSON.stringify(citation),{matterId,delegationId:d.id,agreementId:d.agreement_id})]);
  return {citation,text:body,trust:'untrusted_content'};
 }

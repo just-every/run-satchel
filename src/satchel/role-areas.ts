@@ -45,7 +45,7 @@ export const areaRules:[RegExp,string[]][]=[
  rule('/audit(/export)?',['settings:read','contacts:read','documents:read','billing:read','rates:all','bank:full']),
  rule('/(health|me|state|search|portal|notifications|calendar|availability|agenda|agenda/export|absences|handoffs|workload|matter-board|stages|workflows|ethical-walls|conflict-referrals|matter-types)',open),
  rule('/(notifications/'+seg+'/read|proposals/'+seg+'/decide|absences/'+seg+'/coverage|handoffs/'+seg+'/acknowledge|workflows/'+seg+'/(rollout|versions)|ethical-walls/'+seg+'/(dissolve|requests|take-custody)|wall-requests/'+seg+'/decide|wall-emergencies/'+seg+'/revoke|conflict-referrals/'+seg+'/decide|tasks/'+seg+'/(assign|complete)|deadlines/'+seg+'/(complete|confirm|owner|reminders)|reminders/'+seg+'/(acknowledge|resolve)|reminders/rules/'+seg+'/cancel|appointments/'+seg+'/occurrences/'+seg+'/'+seg+'|workflow-runs/'+seg+'/(stop|restart)|intake/public/'+seg+'|conflict-waivers/'+seg+'/dispose|agent/context|agent/'+seg+')',open),
- rule('/(matters/'+seg+'/demands(?:/'+any+')?|agent/matters/'+seg+'/demand-source)',['documents']),
+ rule('/matters/'+seg+'/demands(?:/'+any+')?',['documents']),
  rule('/matters',open),rule('/matters/'+seg,open),
  rule('/matters/'+seg+'/(requests|threads|notes|timeline|client-shares|portal-preview|access|wall|restrictions/remove|stage|stage-profile|stage-transition|tasks|tasks/bulk|calendar|appointments|deadlines|workflows|workflow-preview|workflow-runs)',open),
  rule('/(saved-reports|saved-reports/'+seg+'/export|leads/report|reports|reports/export|report-schedules|report-schedules/'+seg+'/recipients/remove|report-exceptions/'+seg+'/resolve|report-summaries)',['reports']),

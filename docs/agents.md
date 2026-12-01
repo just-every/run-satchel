@@ -10,7 +10,8 @@ trust, with Business subjects bound by signed Business settings to native people
 The identity read shows the signed company display name when paired. The declared jobs are reading an admitted identity, listing approved preparation
 delegations, reading selected matter evidence, and preparing pending matter, bill
 and deadline proposals. For a settlement demand, use `satchel.demand.read_source`
-and `satchel.demand.prepare` with the explicit `prepare-demand` delegation action.
+and `satchel.demand.prepare` through `/mcp` with the explicit `prepare-demand`
+delegation action. The installation's agent policy governs both tools.
 Submit each factual statement with its exact page, or leave it uncited for counsel
 to resolve. Counsel opens the draft under **Documents → Settlement demands**.
 `agent-surface.json` is the executable registry and

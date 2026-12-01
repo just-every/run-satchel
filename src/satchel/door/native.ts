@@ -2,7 +2,7 @@ import { ToolRefusal, type ToolContext } from '../../modules/agent-door/index.ts
 import { agentForKey } from '../session.ts'
 import { authorizedDelegation } from '../agent-authority.ts'
 import { Fault, stmt, type Actor, type Data } from '../model.ts'
-import { gateGrants } from '../role-areas.ts'
+import { gateGrants, requireArea } from '../role-areas.ts'
 
 export async function native<T>(run:()=>Promise<T>):Promise<T> {
  try{return await run()}catch(error){if(error instanceof Fault)throw new ToolRefusal(error.status===404?'resource_unavailable':error.status===409?'native_conflict':'native_authority_required');throw error}
@@ -20,16 +20,17 @@ export async function actor(ctx:NativePrincipalContext):Promise<Actor & {label:s
   return {...who,label:attribution.label,agentAttribution:attribution,agentApprovers:(ctx.approvers??[]).map(p=>({...p})),...(!local?{doorAgentId:ctx.agent.id}:{})}
  })
 }
-export async function delegation(args:Data,ctx:ToolContext,action:string){
+export async function delegation(args:Data,ctx:ToolContext,action:string,demandAccess?:'read'|'write'){
  const who=await actor(ctx)
  const path=action==='context'?'/api/satchel/agent/matters/'+args.matterId:'/api/satchel/agent/'+action
  await native(async()=>gateGrants(who,action==='context'?'GET':'POST',path))
+ if(demandAccess)await native(async()=>requireArea(who,'documents',demandAccess))
  const grant=await native(()=>authorizedDelegation(ctx.db,who,String(args.delegationId),action))
  return {who,grant}
 }
 export const standard=()=>[{class:'standard' as const,facts:{measure:1}}]
-export async function classes(args:Data,ctx:ToolContext,action:string){
- const {grant}=await delegation(args,ctx,action)
+export async function classes(args:Data,ctx:ToolContext,action:string,demandAccess?:'read'|'write'){
+ const {grant}=await delegation(args,ctx,action,demandAccess)
  const health=await stmt(ctx.db,"SELECT count(*) n FROM s_agent_sources WHERE delegation_id=? AND kind='health'",grant.id).first<{n:number}>()
  return [...standard(),...(health?.n?[{class:'sensitive' as const,facts:{measure:health.n,kind:'health'}}]:[])]
 }

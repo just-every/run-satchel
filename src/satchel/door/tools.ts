@@ -36,9 +36,9 @@ export const tools:ToolDefinition[]=[{
  scope:'satchel:context',readOnly:true,untrusted:true,classes:['standard','sensitive'],clauses:demandClauses,
  inputSchema:object({delegationId:string,matterId:string,source}),
  outputSchema:object({citation:object({...source.properties,name:string,sha256:string}),text:{type:'string'},trust:{type:'string',enum:['untrusted_content']}}),
- classify:(a,c)=>classes(a,c,'prepare-demand'),
+ classify:(a,c)=>classes(a,c,'prepare-demand','read'),
  async run(a,c){
-  const {who,grant}=await delegation(a,c,'prepare-demand');
+  const {who,grant}=await delegation(a,c,'prepare-demand','read');
   return {result:await native(()=>agentDemandSource(c.db,who,grant.id,String(a.matterId),a.source as Record<string,unknown>))};
  },
 },{
@@ -48,11 +48,11 @@ export const tools:ToolDefinition[]=[{
  inputSchema:object({delegationId:string,payload:object({matterId:string,amountCents:{...positive,maximum:100000000000},claims:{type:'array',minItems:1,maxItems:12,
   items:object({text:{type:'string',minLength:1,maxLength:600},source},['text'])}})}),
  outputSchema:object({draftId:string,revisionId:string,number:positive,sha256:string,unsupportedClaims:{type:'integer',minimum:0},missingAuthority:{type:'boolean'}}),
- classify:(a,c)=>classes(a,c,'prepare-demand'),
- async target(a,c){const {grant}=await delegation(a,c,'prepare-demand');return {kind:'delegation',id:grant.id}},
- async summary(a,c){const {grant}=await delegation(a,c,'prepare-demand');return {target:{id:grant.matter_id},recipients:[c.person.email],items:['Factual settlement demand']}},
+ classify:(a,c)=>classes(a,c,'prepare-demand','write'),
+ async target(a,c){const {grant}=await delegation(a,c,'prepare-demand','write');return {kind:'delegation',id:grant.id}},
+ async summary(a,c){const {grant}=await delegation(a,c,'prepare-demand','write');return {target:{id:grant.matter_id},recipients:[c.person.email],items:['Factual settlement demand']}},
  async run(a,c){
-  const {who,grant}=await delegation(a,c,'prepare-demand');
+  const {who,grant}=await delegation(a,c,'prepare-demand','write');
   return {result:await native(()=>prepareAgent(c.db,who,grant.id,'prepare-demand',a.payload as Record<string,unknown>))};
  },
 }]

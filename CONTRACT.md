@@ -641,7 +641,7 @@ Every capability claim in br’s approved homepage register (17 October 2026, 60
 | 24 | "reminder to Marcus Lee 7 days before" | `CAL-007`, `CAL-011` | partial |
 | 25 | "The matter agent checks the file against the claim" | `AGENT-001` | missing |
 | 26 | "asks the client for what is missing" (portal request, bank request) | `AGENT-002`, `CLIENT-003` | partial |
-| 27 | "drafts with every source cited" (demand draft with [1]–[3]) | `AGENT-004` | missing |
+| 27 | "drafts with every source cited" (demand draft with [1]–[3]) | `AGENT-004` | partial |
 | 28 | "Prepared by the matter agent" / "Approve and send" by a lawyer | `SAT-009`, `AGENT-010` | partial |
 | 29 | "5 of 5 deadlines met · 14 exhibits filed" | `SAT-008`, `CAL-009`, `DOC-013` | partial |
 | 30 | "Email files itself to the matter from Outlook or Gmail" | `DOC-008`, `DOC-009` | missing |

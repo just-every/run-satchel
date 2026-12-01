@@ -60,6 +60,10 @@ export async function withdrawAgreement(db:D1Database,actor:Actor,agreementId:st
 
 export const liveAgentSql=`EXISTS(SELECT 1 FROM s_agent_delegations d JOIN s_agent_keys k ON k.id=d.key_id JOIN s_agent_agreements a ON a.id=d.agreement_id JOIN oa_operators sponsor ON sponsor.id=d.sponsor_id JOIN oa_operators approver ON approver.email=d.approved_by WHERE d.id=? AND k.id=? AND k.revoked=0 AND sponsor.status='active' AND approver.status='active' AND approver.role='owner' AND d.revoked_at IS NULL AND a.withdrawn_at IS NULL AND a.expires_at>? AND d.expires_at>? AND d.spend_cents=0 AND NOT EXISTS(SELECT 1 FROM s_agent_sources s LEFT JOIN s_documents doc ON doc.id=s.document_id LEFT JOIN s_document_versions v ON v.document_id=s.document_id AND v.version=s.version WHERE s.delegation_id=d.id AND (doc.id IS NULL OR doc.erased_at IS NOT NULL OR v.content_base64 IS NULL OR v.sha256<>s.sha256 OR (s.kind='research' AND s.license_expires_at<=?))))`;
 export function liveAgentArgs(d:Data,at=now()){return [d.id,d.key_id,at,at,at];}
+export function liveAgentGuards(db:D1Database,actor:Actor,d:Data){
+ return [...(actor.doorAgentId?guard(db,'EXISTS(SELECT 1 FROM s_agent_keys WHERE id=? AND owner_id=? AND business_agent_id=? AND revoked=0)',d.key_id,actor.id,actor.doorAgentId):[]),
+  ...guard(db,liveAgentSql,...liveAgentArgs(d))];
+}
 export async function authorizedDelegation(db:D1Database,actor:Actor,delegationId:string,action:string,at=now()){
  const d=await stmt(db,'SELECT * FROM s_agent_delegations WHERE id=? AND key_id=? AND sponsor_id=?',delegationId,actor.agentKeyId??'',actor.id).first<Data>();insist(d,'Delegation not found',404);
  await matter(db,actor,d.matter_id);insist(JSON.parse(d.actions).includes(action),'Action outside this delegation',403);
@@ -73,7 +77,7 @@ export async function activeDelegations(db:D1Database,actor:Actor){
 
 export async function preparationWrites(db:D1Database,actor:Actor,proposalId:string){
  const execution=actor.agentExecution;insist(!actor.agentKeyId||execution,'Explicit delegation required',403);if(!execution)return [];
- const d=execution.delegation,writes=[...(actor.doorAgentId?guard(db,'EXISTS(SELECT 1 FROM s_agent_keys WHERE id=? AND owner_id=? AND business_agent_id=? AND revoked=0)',actor.agentKeyId,actor.id,actor.doorAgentId):[]),...guard(db,liveAgentSql,...liveAgentArgs(d)),...matterGuard(db,actor,d.matter_id)];
+ const d=execution.delegation,writes=[...liveAgentGuards(db,actor,d),...matterGuard(db,actor,d.matter_id)];
  for(const s of await rows(db,'SELECT * FROM s_agent_sources WHERE delegation_id=?',d.id))writes.push(...documentGuard(db,actor,await visibleDocument(db,actor,s.document_id)));
  if(execution.jobId)writes.push(...guard(db,"EXISTS(SELECT 1 FROM s_agent_jobs WHERE id=? AND status='queued' AND delegation_id=?)",execution.jobId,d.id),stmt(db,"UPDATE s_agent_jobs SET status='prepared',outcome='human_review_required',proposal_id=?,finished_at=? WHERE id=? AND status='queued'",proposalId,now(),execution.jobId),audit(db,actor,'agent.job_prepared',execution.jobId,'Proposal only; no external effect',{matterId:d.matter_id}));
  else writes.push(...guard(db,'EXISTS(SELECT 1 FROM s_agent_delegations WHERE id=? AND used_jobs<max_jobs)',d.id),stmt(db,'UPDATE s_agent_delegations SET used_jobs=used_jobs+1 WHERE id=?',d.id));
