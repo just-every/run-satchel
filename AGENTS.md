@@ -14,6 +14,8 @@ rer dev
   minutes. If the tool times out, run the same `rer dev` again: it resumes.
 - Never run install, setup, reset or deploy for this, and never ask for an
   email, port, password or answers file.
+- If RER fails to download pinned Node or pnpm, use the README's user-local
+  toolchain fallback, then retry `rer dev` from the checkout root.
 - Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
   nothing. `RER_OPEN` is a credential: share it only with the owner, in this
   chat. A seed without dev identity prints `RER_SIGN_IN` (its local outbox)

@@ -152,7 +152,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "ee479bc560c86ac09e5e218843397524089692508d298c08a7176615c422d626",
+      "sha256": "f8b708ae7ac4a9c09250df2cb2f7d07c7b5af7f09af89f5ddbb80b6a133be78e",
       "executable": false
     },
     "API.md": {
@@ -1080,7 +1080,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "3f0e86261c877c7381b908857d28017943fb0910de38de119304a399cb06cd1e",
+      "sha256": "dabf0adb18917862cc0b323dae19cdb59e99620ce1208b55d91aad55d79e8666",
       "executable": false
     },
     "RELEASE.json": {

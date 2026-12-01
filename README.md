@@ -28,6 +28,21 @@ command. Open the `RER_OPEN` link printed in your terminal, confirm the owner on
 **Finish setup**, then enter the workspace. The link is a local credential;
 keep it private. Local mail stays in the development outbox and sends no email.
 
+If you already cloned the repository, run `rer dev` from the checkout root.
+Use the installed launcher on your PATH when working across fresh shells.
+If RER cannot download its pinned Node or pnpm but your npm registry works,
+install the exact project versions in a user-owned directory and retry
+`rer dev` in the same shell:
+
+```sh
+npm install --prefix "$HOME/.rer/satchel-toolchain" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$HOME/.rer/satchel-toolchain/node_modules/.bin:$HOME/.local/bin:$PATH"
+rer dev
+```
+
+Use that PATH for later commands in a fresh shell too. The startup command
+can resume a partial installation. Wait for `RER_READY` before opening the app.
+
 For a real local owner installation, run `npx -y @runeditrun/rer install just-every/run-satchel` and then, from the checkout, before first launch:
 
 ```sh
