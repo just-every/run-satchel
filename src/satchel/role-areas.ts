@@ -8,6 +8,7 @@ const seg='[^/]+',any='.*';
 const rule=(pattern:string,areas:string[]):[RegExp,string[]]=>[new RegExp('^'+pattern+'$'),areas];
 const open:string[]=[];
 export const areaRules:[RegExp,string[]][]=[
+ rule('/matters/'+seg+'/overdue-charges(?:/profile|/decisions)?',['billing','bank:full']),
  rule('/(matters/'+seg+'/collections|collections/'+seg+'/(actions|run))',['billing','contacts','documents','bank:full']),
  rule('/matters/'+seg+'/migration',['documents','contacts','billing','rates:all']),
  rule('/security/mfa(?:/enroll|/verify)?',open),

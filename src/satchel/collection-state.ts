@@ -47,3 +47,20 @@ export async function collectionSendGuards(db:D1Database,actor:Actor,attempt:Dat
  const u=await stmt(db,'SELECT * FROM s_client_reminder_authorizations WHERE id=?',s.authorization_id).first<Data>();
  return [accessGuard(db,actor,s.matter_id),guard(db,'EXISTS(SELECT 1 FROM s_matter_stage_profiles WHERE matter_id=? AND lawyer_email=?)',s.matter_id,actor.email),guard(db,'(SELECT COUNT(*) FROM s_collection_events WHERE collection_id=?)=?',s.id,view.events.length),guard(db,'EXISTS(SELECT 1 FROM s_client_reminder_authorizations WHERE id=? AND enabled=1 AND sequence=(SELECT MAX(sequence) FROM s_client_reminder_authorizations WHERE matter_id=?))',s.authorization_id,s.matter_id),updateContactCapGuard(db,s.recipient,u!.max_contacts,atMs),...(s.bill_id?[invoiceAvailableGuard(db,s.bill_id,view.funds.reservable_cents)]:[guard(db,'(SELECT COUNT(*) FROM s_trust_entries WHERE ledger_id=?)=?',s.ledger_id,view.entryCount),guard(db,'EXISTS(SELECT 1 FROM s_retainer_requests WHERE id=?)',s.replenishment_id)])];
 }
+
+// Only an explicit clear resolves a recorded collection dispute.
+export function invoiceDisputedSql(bill: string) {
+ return `(COALESCE((SELECT e.kind FROM s_collection_events e JOIN s_collection_sequences s ON s.id=e.collection_id
+  WHERE s.bill_id=${bill} AND e.kind IN ('dispute','clear') ORDER BY e.sequence DESC LIMIT 1),'')='dispute'
+  OR EXISTS(SELECT 1 FROM s_payment_plans p
+  WHERE p.bill_id=${bill} AND p.status='stopped' AND p.stop_reason LIKE 'dispute:%'))`;
+}
+
+export function currentInstallmentsSql(bill: string, asOf: string) {
+ return `COALESCE((SELECT SUM(i.cents) FROM s_payment_plans p
+  JOIN s_payment_plan_installments i ON i.plan_id=p.id AND i.revision=p.revision
+  LEFT JOIN s_payment_plan_attempts a ON a.installment_id=i.id
+  LEFT JOIN s_stripe_checkouts c ON c.id=a.checkout_id
+  WHERE p.bill_id=${bill} AND p.status IN ('active','paused') AND i.due_date>=${asOf}
+   AND (c.status IS NULL OR c.status<>'paid')),0)`;
+}

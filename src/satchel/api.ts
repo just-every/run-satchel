@@ -108,7 +108,7 @@ import {intakeFile} from './intake-files';
 import {leadPipeline,leadReport} from './lead-report';
 import {createWorkflow,editWorkflow,listWorkflows,rollout,rolloutPreview} from './workflows';
 import {approveWorkflow,matterWorkflows,previewWorkflow,receiveDocumentRequest,restartRun,stopRun} from './workflow-runs';
-import {addEntry,listBilling,prepareBill,approveBill,exportBill,voidBill,correctBill} from './billing';
+import {addEntry,listBilling,prepareBill,approveBill,exportBill,voidBill,correctBill,overdueCharges,savePaymentProfile,decideOverdueCharge} from './billing';
 import {listDocuments,saveDocument,documentFile} from './documents';
 import {listDeadlines,proposeDeadline,confirmDeadline,completeDeadline} from './deadlines';
 import {propose,decideProposal} from './proposals';
@@ -358,6 +358,9 @@ api.post('/api/satchel/matters',as(async(a,c)=>openMatter(db(c),a,await body(c))
 api.get('/api/satchel/matters/:id',as((a,c)=>matterDetail(db(c),a,param(c))));
 api.post('/api/satchel/matters/:id/access',as(async(a,c)=>grantMatter(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/matters/:id/billing',as((a,c)=>listBilling(db(c),a,param(c))));
+api.get('/api/satchel/matters/:id/overdue-charges',as((a,c)=>overdueCharges(db(c),a,param(c),c.req.query('asOf'))));
+api.post('/api/satchel/matters/:id/overdue-charges/profile',as(async(a,c)=>savePaymentProfile(db(c),a,param(c),await body(c))));
+api.post('/api/satchel/matters/:id/overdue-charges/decisions',as(async(a,c)=>decideOverdueCharge(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/entries/:id/edit',as(async(a,c)=>editReleasedEntry(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/matters/:id/entries',as(async(a,c)=>addEntry(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/intake/forms',as((a,c)=>listIntakeForms(db(c),a)));

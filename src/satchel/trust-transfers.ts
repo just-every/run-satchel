@@ -1,3 +1,4 @@
+import {overduePostedSql} from './overdue-balances';
 import {offlinePaidSql,offlineCountSql,writeoffSql} from './offline-balances';
 import {requireArea} from './role-areas';
 import {matterScope,wallAllows} from './matter-scope';
@@ -20,7 +21,23 @@ const paidSql=`(SELECT COALESCE((SELECT paid_cents FROM s_move_invoice_balances 
 const componentPaid=(kind:string)=>`COALESCE((SELECT SUM(CASE WHEN EXISTS(SELECT 1 FROM s_operating_payment_reversals r WHERE r.payment_id=p.id) THEN 0 ELSE ${kind==='tax'?'COALESCE(a.tax_cents,0)':'COALESCE(a.earned_cents,p.cents)'} END) FROM s_operating_payments p LEFT JOIN s_tax_trust_allocations a ON a.transfer_id=p.transfer_id WHERE p.bill_id=?),0)`;
 const componentReserved=(kind:string)=>`COALESCE((SELECT SUM(${kind==='tax'?'COALESCE(a.tax_cents,0)':'COALESCE(a.earned_cents,t.cents)'}) FROM s_trust_transfers t LEFT JOIN s_tax_trust_allocations a ON a.transfer_id=t.id WHERE t.bill_id=? AND t.id<>? AND NOT EXISTS(SELECT 1 FROM s_trust_transfer_actions x WHERE x.transfer_id=t.id AND x.kind IN('declined','cleared','not_executed'))),0)`;
 const allocationColumns=`(SELECT earned_cents FROM s_tax_trust_allocations WHERE transfer_id=t.id) allocation_earned,(SELECT tax_cents FROM s_tax_trust_allocations WHERE transfer_id=t.id) allocation_tax,(SELECT reference FROM s_tax_trust_allocations WHERE transfer_id=t.id) allocation_reference`;
-export async function invoiceFunds(db:D1Database,billId:string):Promise<Data>{const r=await stmt(db,`SELECT ${earnedSql} earned_cents,${taxSql} tax_cents,${paidSql} paid_cents,${reservedSql} reserved_cents,(SELECT (SELECT COUNT(*) FROM s_operating_payments WHERE bill_id=invoice.id)+${stripeApplicationCountSql('invoice.id')}+${offlineCountSql('invoice.id')} FROM (SELECT ? id) invoice) application_count,(SELECT status FROM s_bills WHERE id=?) bill_status`,billId,billId,billId,billId,'',billId,billId).first<Data>();const writtenOff=Number((await stmt(db,`SELECT ${writeoffSql('invoice.id')} cents FROM (SELECT ? id) invoice`,billId).first<Data>())!.cents);const balance=r!.earned_cents+r!.tax_cents-r!.paid_cents-writtenOff;return {...r,written_off_cents:writtenOff,due_cents:Math.max(0,balance),credit_cents:Math.max(0,-balance),reservable_cents:balance-r!.reserved_cents,status:r!.bill_status==='void'?'void':balance<=0?'paid':r!.paid_cents>0?'partially_paid':'unpaid'};}
+const writeoffTotalSql = `(SELECT ${writeoffSql('invoice.id')} FROM (SELECT ? id) invoice)`;
+const postedTotalSql = `(SELECT ${overduePostedSql('invoice.id')} FROM (SELECT ? id) invoice)`;
+const principalSql = `${earnedSql}+${taxSql}-${paidSql}-${writeoffTotalSql}`;
+export async function invoiceFunds(db:D1Database,billId:string):Promise<Data>{
+ const funds=(await stmt(db,`SELECT ${earnedSql} earned_cents,${taxSql} tax_cents,${paidSql} paid_cents,
+  ${writeoffTotalSql} written_off_cents,${postedTotalSql} overdue_charge_cents,${reservedSql} reserved_cents,
+  (SELECT (SELECT COUNT(*) FROM s_operating_payments WHERE bill_id=invoice.id)+${stripeApplicationCountSql('invoice.id')}+${offlineCountSql('invoice.id')} FROM (SELECT ? id) invoice) application_count,
+  (SELECT status FROM s_bills WHERE id=?) bill_status`,billId,billId,billId,billId,billId,billId,'',billId,billId).first<Data>())!;
+ const principal=funds.earned_cents+funds.tax_cents-funds.paid_cents-funds.written_off_cents;
+ const balance=principal+funds.overdue_charge_cents;
+ return {...funds,principal_cents:principal,due_cents:Math.max(0,balance),credit_cents:Math.max(0,-balance),
+  reservable_cents:balance-funds.reserved_cents,status:funds.bill_status==='void'?'void':balance<=0?'paid':funds.paid_cents>0?'partially_paid':'unpaid'};
+}
+
+export function invoicePrincipalGuard(db:D1Database,billId:string,expected:number){
+ return guard(db,`${principalSql}=?`,billId,billId,billId,billId,expected);
+}
 export async function transferPolicy(db:D1Database,actor:Actor,b?:Data){human(actor);need(actor,'owner');if(b){insist(typeof b.dualAuthorization==='boolean','Choose dual authorization');await atomic(db,actor,[guard(db,'EXISTS(SELECT 1 FROM s_trust_transfer_policy WHERE id=1 AND revision=?)',b.revision),stmt(db,'UPDATE s_trust_transfer_policy SET dual_authorization=?,revision=? WHERE id=1',b.dualAuthorization?1:0,id()),audit(db,actor,'trust.transfer_policy_changed','1',JSON.stringify({dualAuthorization:b.dualAuthorization}))]);}return stmt(db,'SELECT * FROM s_trust_transfer_policy WHERE id=1').first<Data>();}
 export async function transferState(db:D1Database,actor:Actor){await trustReconciler(db,actor);const transfers=await rows(db,`SELECT t.*,${allocationColumns},b.matter_id,json_extract(b.snapshot,'$.title') bill_title,m.matter_number,m.client FROM s_trust_transfers t JOIN s_bills b ON b.id=t.bill_id JOIN s_matters m ON m.id=b.matter_id WHERE ${matterScope('m.id', actor.channel === 'agent' ? "'agent'" : "'person'")} ORDER BY t.created_at,t.id`,actor.role,actor.email);for(const t of transfers){t.actions=await rows(db,'SELECT * FROM s_trust_transfer_actions WHERE transfer_id=? ORDER BY at,id',t.id);t.approvals=t.actions.filter((a:Data)=>a.kind==='approved').length;t.status=t.actions.some((a:Data)=>a.kind==='cleared')?'cleared':t.actions.some((a:Data)=>a.kind==='not_executed')?'not_executed':t.actions.some((a:Data)=>a.kind==='declined')?'declined':t.actions.some((a:Data)=>a.kind==='submitted')?'awaiting_bank_reconciliation':t.approvals>=t.required_approvals?'authorized':'needs_review';t.invoice=await invoiceFunds(db,t.bill_id);t.reversal=t.status==='cleared'?await reversalState(db,actor,t.id):null;}return transfers;}
 function liveGuard(db:D1Database,transferId:string){return guard(db,"NOT EXISTS(SELECT 1 FROM s_trust_transfer_actions WHERE transfer_id=? AND kind IN('declined','cleared','not_executed'))",transferId);}
@@ -101,4 +118,4 @@ export async function invoiceIssuePayment(db:D1Database,billId:string){
 // Invoice presentation binds the observed cleared payments without requiring a new trust action.
 export function invoicePaidGuard(db:D1Database,billId:string,paidCents:number,writtenOffCents=0){return guard(db,`${paidSql}=? AND (SELECT ${writeoffSql('invoice.id')} FROM (SELECT ? id) invoice)=?`,billId,paidCents,billId,writtenOffCents);}
 
-export function invoiceAvailableGuard(db:D1Database,billId:string,expected:number){return guard(db,`${earnedSql}+${taxSql}-${paidSql}-${reservedSql}-(SELECT ${writeoffSql('invoice.id')} FROM (SELECT ? id) invoice)=?`,billId,billId,billId,billId,'',billId,expected);}
+export function invoiceAvailableGuard(db:D1Database,billId:string,expected:number){return guard(db,`${principalSql}+${postedTotalSql}-${reservedSql}=?`,billId,billId,billId,billId,billId,billId,'',expected);}

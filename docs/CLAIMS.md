@@ -105,7 +105,7 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | BILL-011 | Consolidate multi-matter billing | done |
 | BILL-012 | Record offline payments against invoices | partial |
 | BILL-013 | Brand versioned invoice templates | done |
-| BILL-014 | Charge interest and late fees by agreement | missing |
+| BILL-014 | Charge interest and late fees by agreement | done |
 | BILL-015 | Number invoices by firm scheme | partial |
 | BILL-016 | Void issued invoices and rebill their entries | partial |
 | TRUST-001 | Keep built-in IOLTA client ledgers | done |

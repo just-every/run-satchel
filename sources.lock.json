@@ -116,7 +116,7 @@
   ],
   "files": {
     ".github/satchel-shards.json": {
-      "sha256": "0daae8419b924dce1f64d39a4f769330121bb162d4138ec0c33742554ffd8a5e",
+      "sha256": "f26b87b2f89c93d1b11156c75baa29d796d449acf12bfe3db6507d432c3412c6",
       "executable": false
     },
     ".github/workflows/rer-managed.yml": {
@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8af2c472d2a9e5ca09e1d88b7740f291bcc7848651fd15f97635f892de04c4b3",
+      "sha256": "9915c92d21ea6778509a551ed21fcb0d5bf445a297fdf4b6208220d3c4ad0cf5",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fd03cc85b0953a2b26fc867b6ec3875f2628b858b68aa737ab6bc4ea789694b9",
+      "sha256": "bdf58f2f541451a33e47c7e28e1e3152356bf8346f182bf3c56e54b7ba0969e5",
       "executable": false
     },
     "DEMO.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "fb360cd33692ac1c5e4ba8bffcf8d754acf539544884707743c4c7ee3838235e",
+      "sha256": "bb520c234c72c194878bb9145a5a33ffc7898cbe3035a1fc60eaf69d45fab9f7",
       "executable": false
     },
     "docs/client-portal.md": {
@@ -817,6 +817,10 @@
     },
     "migrations/core/0134_business_retired.sql": {
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
+    "migrations/core/0135_overdue_charges.sql": {
+      "sha256": "3a90b7459d793a6a9da5a9e840ca6c1e1085fa0fe5f8e76ba6e13b9c223ecd83",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3660,7 +3664,7 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "00e4d90dcd3be44de2432a62f228f5192440aa1deafb7ff27273d69035440165",
+      "sha256": "2b349d2444ff323dd2151cd864914125e573f54d104ceb197408fad198ba6da0",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -3716,7 +3720,7 @@
       "executable": false
     },
     "src/satchel/billing.ts": {
-      "sha256": "a7683315d311d5d1e40d16a5007ffd8aff314dae157480a4c581ce725afbfd3e",
+      "sha256": "ca3e1b78ac061126e1104343910edeecb367e90c8ad1885316629c64d39834e7",
       "executable": false
     },
     "src/satchel/bulk-work.ts": {
@@ -3744,7 +3748,7 @@
       "executable": false
     },
     "src/satchel/collection-state.ts": {
-      "sha256": "a0d645ffb74c93671989a15e3eb836de9bcceea5f8c2242e5b56bc8dbe3af56d",
+      "sha256": "be6156c43d303a60c94b60f92ebbda192de5aa49a4382c0e880b3e03650253be",
       "executable": false
     },
     "src/satchel/collections.ts": {
@@ -3996,7 +4000,7 @@
       "executable": false
     },
     "src/satchel/invoice-issue.ts": {
-      "sha256": "c76f9181d94da310ce07461e46261869aa4f53f72c284794f3379d5e5f25f7db",
+      "sha256": "8acedbc8152fbb5099a6d9c616e738e5636128724ec754b0e158765dfa454164",
       "executable": false
     },
     "src/satchel/invoice-notifications.ts": {
@@ -4004,7 +4008,7 @@
       "executable": false
     },
     "src/satchel/invoice-payment.ts": {
-      "sha256": "d033cd886f3a7f0510758fb8844ff2eabd9e936d325fa73cdd63e8430baea6ca",
+      "sha256": "aa6caa9909cc1fec88bf1ebe324f3788c3bf9b9df896f4bd2a790094e0b49e37",
       "executable": false
     },
     "src/satchel/invoice-pdf.ts": {
@@ -4179,6 +4183,14 @@
       "sha256": "eb47c10c9551ea821144693e05adb140639ec16d0d5e734e62c55651796f3aeb",
       "executable": false
     },
+    "src/satchel/overdue-balances.ts": {
+      "sha256": "65bc93c3ddef3d38ff542680594bb38086157ca7afeba5dd934ec39201922e31",
+      "executable": false
+    },
+    "src/satchel/overdue-charges.ts": {
+      "sha256": "1097d7adc3ece4d3a754fa2c9c65b04ae7e6b7f9a73614418be08d0304e71be8",
+      "executable": false
+    },
     "src/satchel/payer-statements.ts": {
       "sha256": "438ed2c2b6ac15b4760641887349ce7f848da18965fc24bced9ca6b9aa7cbb5c",
       "executable": false
@@ -4308,11 +4320,11 @@
       "executable": false
     },
     "src/satchel/role-areas.ts": {
-      "sha256": "6ec3bcbf842a387651753d3e0a9e454e0922e5c16b968f3d67b85fedac2160c2",
+      "sha256": "c584720a4fa69581df39b09bc80866afdfebb3af7480024fcd43d0f229cfa6ad",
       "executable": false
     },
     "src/satchel/role-doors.ts": {
-      "sha256": "116a002cfccb1b33e71dfc3f552ba81e18d551ccc03c3d6add24a3c98369bb05",
+      "sha256": "cd96f46c1285e2bb545d669c7ad0dd236654aee2e64f26668a0f5f389c24a33d",
       "executable": false
     },
     "src/satchel/role-redaction.ts": {
@@ -4492,7 +4504,7 @@
       "executable": false
     },
     "src/satchel/trust-transfers.ts": {
-      "sha256": "0d149954125934e092b79450affd4334905faf4770626885a732287e37ef45a4",
+      "sha256": "51cb23505cc6bf9d8d36614c35e4b4199332fe20e383efa1e72106b77f88eaf3",
       "executable": false
     },
     "src/satchel/trust-wall-scope.ts": {
@@ -4708,7 +4720,7 @@
       "executable": false
     },
     "src/ui/billing.tsx": {
-      "sha256": "41c76f4c51d9bbc7f31f0494fd070eb3b60b6a1584da36cde1e09b8cfa269c18",
+      "sha256": "4ad35f350d95466d660555de1f6b4cbfe35b058b53d05b2f4f5fc87b59d0c426",
       "executable": false
     },
     "src/ui/booking-public.tsx": {
@@ -4872,7 +4884,7 @@
       "executable": false
     },
     "src/ui/invoice-payment.tsx": {
-      "sha256": "1eefeca03e884180addfe60eb12b82357879b881901a99f4e85d63286f8ae535",
+      "sha256": "91394b20ec3e92562d18f44d0c6e3d5c3567af5703e653f3176870df3067bcb2",
       "executable": false
     },
     "src/ui/invoice-void.tsx": {
@@ -4941,6 +4953,10 @@
     },
     "src/ui/office-preview.tsx": {
       "sha256": "b4266b578351faedd4b26692283f1e5f1b798d6a55b89416d6df2155406234b0",
+      "executable": false
+    },
+    "src/ui/overdue-charges.tsx": {
+      "sha256": "f2c3b8b7570d37c02c8d853dccf615fb74a2bf95d1820616d8c9cd4c2d9138a9",
       "executable": false
     },
     "src/ui/payment-plans.tsx": {
@@ -5505,6 +5521,10 @@
     },
     "tests/satchel/office-fixture.mjs": {
       "sha256": "8d3533590722912f7d288d4a52625651751b719abd9466cf5eb955102513770c",
+      "executable": false
+    },
+    "tests/satchel/overdue-charges.test.mjs": {
+      "sha256": "da176d42c4afb22a7a16de0f1862770666624d9142c6e9d83b2d81930eb583a8",
       "executable": false
     },
     "tests/satchel/payment-money-browser.mjs": {

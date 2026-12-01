@@ -7,6 +7,7 @@
     "document-sets.test.mjs",
     "followups.test.mjs",
     "lifecycle-journey.test.mjs",
+    "overdue-charges.test.mjs",
     "portal-identities-journey.test.mjs",
     "reminders.test.mjs",
     "report-schedules.test.mjs",
