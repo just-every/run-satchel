@@ -1300,7 +1300,7 @@
       "executable": false
     },
     "scripts/test-satchel-shard.mjs": {
-      "sha256": "11802bfc92e0c36ebab062df0d5df71ecec27eb96de1c6b1dcc4c18b17279ed7",
+      "sha256": "416145485ff2e36330182af4a973235ebd980f5af7ca97867698352b3d6b6d37",
       "executable": false
     },
     "SEED-COMMAND-CONTRACT.md": {
@@ -5140,7 +5140,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "8ce239223e24ca472868140b2453e54f97579dfcafcb6b3f50dfc3712383e377",
+      "sha256": "c3d80fff9cb0066569b282d488648db3d7f0d25ac56bc2d5a15ce0f7ed995382",
       "executable": false
     },
     "tests/agent-door/initialize-agent.mjs": {
@@ -5164,7 +5164,7 @@
       "executable": false
     },
     "tests/satchel/agenda-journey.test.mjs": {
-      "sha256": "7add68ddd91bf9ea4e5c18183c6d891f44f4162f490743d2b99dc376d4bd48ed",
+      "sha256": "4162ce5828242cfc307aee4436af0a09f86c7063dd9e87c24286300342b21850",
       "executable": false
     },
     "tests/satchel/agenda.test.mjs": {
@@ -5200,7 +5200,7 @@
       "executable": false
     },
     "tests/satchel/audit-journey.test.mjs": {
-      "sha256": "1ccdc16b6ac0f14710dff0e98d7ef262c2cc92d8f98f8070db9c8933c59d635e",
+      "sha256": "3e67473029f9496e60595f254c06d357dfdc54096b90610c01cc8a602eee2b34",
       "executable": false
     },
     "tests/satchel/audit.test.mjs": {
@@ -5208,7 +5208,7 @@
       "executable": false
     },
     "tests/satchel/browser-shots.mjs": {
-      "sha256": "3e671b75cce35c66bad518243e4adf911e137d19360192a0854bfe15bf60a0a3",
+      "sha256": "f7691256aea08b6b12e31d6138379b23f458883b773c84cb9c97188eabdaaa8c",
       "executable": false
     },
     "tests/satchel/bulk-revenue-journey.mjs": {
@@ -5564,7 +5564,7 @@
       "executable": false
     },
     "tests/satchel/reminder-journey.test.mjs": {
-      "sha256": "db2b0ac0415072d94061d32f1f5a822f0aa644927b278e5e3301ba1fdf880eb8",
+      "sha256": "05747ece214fbaec09322bb64db835391b53227c4dae4a274225af956491dfab",
       "executable": false
     },
     "tests/satchel/reminders.test.mjs": {
@@ -5576,7 +5576,7 @@
       "executable": false
     },
     "tests/satchel/report-schedules-journey.test.mjs": {
-      "sha256": "53465d2fef439b9e54e3b9e510ea66322b891c4a8b1ae99f3411a93c292cbe3b",
+      "sha256": "c49f5eba98447ef3675ea33b2fcbf9184dffb0f62374a2d06e21f2a452094f69",
       "executable": false
     },
     "tests/satchel/report-schedules.test.mjs": {
@@ -5684,7 +5684,7 @@
       "executable": false
     },
     "tests/satchel/timeline-journey.test.mjs": {
-      "sha256": "75050597714f970f4b8695966585c77b417ef49151aa7acf4b2cc0eb8fc534ac",
+      "sha256": "95c3bd306fa85f47e03c2b7cc8f031cc8ae2d222a9fa7202067ccad936d7f2ce",
       "executable": false
     },
     "tests/satchel/timeline.test.mjs": {
@@ -5764,7 +5764,7 @@
       "executable": false
     },
     "tests/satchel/workload-journey.test.mjs": {
-      "sha256": "3a58668e825d87618d2af11ebfb99efa1c8e77ebfd6c3ebd5d1b040866c3f347",
+      "sha256": "96a78806330f0dc957290b330ff64f62144baab085317db51f8024a0e0e9f6e4",
       "executable": false
     },
     "tests/satchel/workload.test.mjs": {

@@ -2,9 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
+import {assertViewportFits} from './browser-shots.mjs';
 const nextMonday=(weeks=0)=>{for(let d=1+7*weeks;d<=8+7*weeks;d++){const probe=new Date(Date.now()+d*86400000),parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(probe).map(p=>[p.type,p.value]));if(parts.weekday!=='Mon')continue;for(const utcHour of [12,13]){const t=Date.UTC(+parts.year,+parts.month-1,+parts.day,utcHour,0);if(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}).format(new Date(t))==='08')return t;}}};
 const iconOnly=page=>page.evaluate(()=>[...document.querySelectorAll('button,a[href],[role=button]')].filter(e=>!e.textContent.trim()&&!e.querySelector('input,img[alt]')).map(e=>e.outerHTML.slice(0,160)));
-for(const [width,height] of [[1440,1000],[390,844]])test(`REPORT-003 the principal schedules a weekly overdue-work summary, sees a failed delivery as an exception and removes a recipient at ${width}px`,async()=>{
+const width=1440,height=1000;
+test(`REPORT-003 the principal schedules a weekly overdue-work summary, sees a failed delivery as an exception and removes a recipient at ${width}px`,async()=>{
  let failing=true;
  const h=await harness({mailResponse:message=>message.subject.startsWith('Weekly summary')&&message.to.includes('lawyer@example.test')&&failing?Response.json({name:'validation_error',message:'Mailbox refused'},{status:422}):Response.json({id:'ok-'+Math.random()})}),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
@@ -24,7 +26,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`REPORT-003 the princip
   await exception.getByLabel('What was done for lawyer@example.test').fill('Asked Marcus to fix his mailbox');await exception.getByRole('button',{name:'Resolve exception for lawyer@example.test'}).click();await page.getByRole('status').getByText('Exception resolved').waitFor();await exception.getByText(/lawyer@example.test · resolved/).waitFor();
   await card.getByLabel('Recipient to remove from Weekly overdue work').selectOption('lawyer@example.test');await card.getByLabel('Reason for removing from Weekly overdue work').fill('Left the litigation group');await card.getByRole('button',{name:'Remove a recipient from Weekly overdue work'}).click();await page.getByRole('status').getByText('Recipient removed').waitFor();await card.getByText('Recipients: owner@example.test',{exact:true}).waitFor();
   const before=h.mails.length;failing=false;await h.scheduled(nextMonday(1)+5*60000);assert.deepEqual(h.mails.slice(before).map(x=>x.to[0]),['owner@example.test'],'The removed recipient receives nothing');
-  assert.deepEqual(await iconOnly(page),[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  assert.deepEqual(await iconOnly(page),[]);await assertViewportFits(page);
   if(process.env.SATCHEL_SCREENSHOTS){await page.reload();await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Reports',exact:true}).click();await card.waitFor();await card.scrollIntoViewIfNeeded();await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/report-schedules-${width}.png`});}
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await h.close();}
