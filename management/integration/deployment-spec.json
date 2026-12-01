@@ -799,6 +799,12 @@
     },
     {
       "binding": "DB",
+      "name": "0135_matter_update_promise_tasks.sql",
+      "sha256": "ebd8531eaab5f0c5474ed5138bdeebe93d1732527349eae052c7188bfe4e6f31",
+      "sql": "ALTER TABLE s_matter_update_promises ADD COLUMN due_date TEXT;\n\nCREATE TABLE s_matter_update_promise_tasks (\n promise_id TEXT NOT NULL REFERENCES s_matter_update_promises(id),\n task_id TEXT NOT NULL REFERENCES s_tasks(id),\n PRIMARY KEY(promise_id,task_id)\n);\nCREATE INDEX s_matter_update_promise_task ON s_matter_update_promise_tasks(task_id,promise_id);\n"
+    },
+    {
+      "binding": "DB",
       "name": "0135_portal_evidence_chases.sql",
       "sha256": "72ad7c1595062065f0c828cd42b914bb213c977fb88d532743a7ed18c4697bad",
       "sql": "CREATE TABLE s_portal_evidence_chases (\n request_id TEXT PRIMARY KEY REFERENCES s_document_requests(id),\n recipient TEXT NOT NULL,\n portal_grant_id TEXT NOT NULL REFERENCES s_portal_grants(id),\n approved_by TEXT NOT NULL,\n approver_id TEXT NOT NULL,\n approver_role TEXT NOT NULL CHECK(approver_role IN ('owner','lawyer')),\n expires_at TEXT NOT NULL,\n max_contacts INTEGER NOT NULL CHECK(max_contacts BETWEEN 1 AND 10),\n contact_count INTEGER NOT NULL DEFAULT 1 CHECK(contact_count BETWEEN 1 AND max_contacts),\n next_contact_at TEXT NOT NULL,\n status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','escalated','stopped')),\n escalated_at TEXT,\n escalation_reason TEXT,\n stop_reason TEXT\n);\nCREATE INDEX s_portal_evidence_chases_due ON s_portal_evidence_chases(status, next_contact_at);\n"
@@ -820,6 +826,12 @@
       "name": "0135_trial_date_offsets.sql",
       "sha256": "6d0a7294d905390e6f906b593ffc582aa9c5b2adefbc087a48f4e0e8c60d0459",
       "sql": "-- The original hearing is a stable anchor across reviewed replacements.\nALTER TABLE s_deadlines ADD COLUMN trial_anchor_id TEXT REFERENCES s_deadlines(id);\nALTER TABLE s_deadlines ADD COLUMN trial_offset_days INTEGER CHECK(\n trial_offset_days IS NULL OR (trial_anchor_id IS NOT NULL AND trial_offset_days BETWEEN -3650 AND 3650)\n);\nCREATE INDEX s_deadlines_trial_anchor ON s_deadlines(trial_anchor_id,status);\n\n-- A reviewed trial move also supersedes a deadline, without changing its source.\nDROP TRIGGER s_deadline_superseded_audit;\nCREATE TRIGGER s_deadline_superseded_audit AFTER UPDATE OF status ON s_deadlines\n WHEN NEW.status='superseded' AND OLD.status<>'superseded' BEGIN\n INSERT INTO s_audit(id,actor,action,object_id,detail,at,actor_id,role,channel,matter_id,revision,evidence)\n SELECT lower(hex(randomblob(16))),d.updated_by,'deadline.source_superseded',NEW.id,\n json_object('previousStatus',OLD.status,'replacementVersion',d.current_version,'erasedAt',d.erased_at),\n d.updated_at,o.id,CASE WHEN o.role='owner' THEN 'owner' ELSE m.role END,d.updated_channel,NEW.matter_id,NEW.revision,\n json_object('record',json_object('recordType','s_deadlines','id',NEW.id,'matterId',NEW.matter_id,'revision',NEW.revision,'source',NEW.source,'documentId',NEW.document_id,'reviewedDocumentVersion',NEW.document_version,'status',NEW.status))\n FROM s_documents d JOIN oa_operators o ON o.email=d.updated_by LEFT JOIN s_members m ON m.email=o.email\n WHERE d.id=NEW.document_id AND (NEW.document_version<d.current_version OR d.erased_at IS NOT NULL);\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0136_matter_update_promise_slips.sql",
+      "sha256": "6f2590aa93b9b7b26c414a7db8c193d24651e0cb352c2d1fcc1c1fb7e3465f2b",
+      "sql": "-- Follow-up packets have their own revision identity and cite the original\n-- confirmed deadline revision.\nALTER TABLE s_matter_updates ADD COLUMN cited_deadline_revision TEXT;\n\nCREATE TABLE s_matter_update_promise_slips (\n draft_id TEXT PRIMARY KEY REFERENCES s_matter_updates(id) DEFERRABLE INITIALLY DEFERRED,\n promise_id TEXT NOT NULL UNIQUE REFERENCES s_matter_update_promises(id),\n task_event_id TEXT NOT NULL REFERENCES s_task_events(id)\n);\nCREATE INDEX s_matter_update_promise_slip_event ON s_matter_update_promise_slips(task_event_id);\n\nALTER TABLE s_task_notifications ADD COLUMN promise_draft_id TEXT REFERENCES s_matter_update_promise_slips(draft_id);\nCREATE UNIQUE INDEX s_task_notification_promise ON s_task_notifications(promise_draft_id) WHERE promise_draft_id IS NOT NULL;\n"
     },
     {
       "binding": "DB",
