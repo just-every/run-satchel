@@ -71,10 +71,15 @@ test('task lists omit deadlines and dependency references from private sources',
   const date=await h.json(base+'/deadlines',{title:'Private settlement acceptance',date:'2026-11-15',timezone:'UTC',source:'Private original',documentId:doc.id},h.owner);
   assert.ok(!(await h.json(base+'/deadlines',undefined,assistant)).some(d=>d.id===date.id));
   const hidden=await h.json(base+'/tasks',{title:'Review private acceptance',deadlineId:date.id},h.owner);
-  const visible=await h.json(base+'/tasks',{title:'Prepare public correspondence',prerequisites:[hidden.id],parentId:hidden.id},h.owner);
+  const publicPrerequisite=await h.json(base+'/tasks',{title:'Gather public exhibits'},h.owner);
+  const visible=await h.json(base+'/tasks',{title:'Prepare public correspondence',ownerEmail:'assistant@example.test',prerequisites:[hidden.id,publicPrerequisite.id],parentId:hidden.id},h.owner);
   const inside=await h.json(base+'/tasks',undefined,h.owner);assert.equal(inside.find(t=>t.id===hidden.id).legalDate.title,date.title);
   const outside=await h.json(base+'/tasks',undefined,assistant),publicTask=outside.find(t=>t.id===visible.id);
-  assert.ok(publicTask);assert.deepEqual(publicTask.prerequisites,[]);assert.equal(publicTask.parentId,null);
+  assert.ok(publicTask);assert.deepEqual(publicTask.prerequisites.map(p=>p.id),[publicPrerequisite.id]);assert.equal(publicTask.parentId,null);
   for(const secret of [hidden.id,hidden.title,date.id,date.title,date.date])assert.ok(!JSON.stringify(outside).includes(secret),'Private source omitted: '+secret);
+  await h.json('/tasks/'+publicPrerequisite.id+'/complete',{evidence:'Public exhibits collected'},h.owner);
+  const notes=await h.json('/notifications',undefined,assistant);
+  assert.ok(notes.some(n=>n.message==='Gather public exhibits is done; Prepare public correspondence is still blocked by a task with a private source'));
+  assert.ok(!JSON.stringify(notes).includes(hidden.title));
  }finally{await h.close();}
 });

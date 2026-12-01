@@ -113,8 +113,13 @@ export async function completeTask(db: D1Database, actor: Actor, taskId: string,
  // Owners of dependent work learn what was finished and what still blocks them.
  const all = await listTasks(db, actor, t.matter_id);
  for (const d of all.filter(x => x.status === 'open' && x.prerequisites.some((p: Data) => p.id === t.id) && x.owner)) {
-  const remaining = d.blockers.filter((b: Data) => b.id !== t.id)
-   .map((b: Data) => all.find(item => item.id === b.id)?.legalDate ? 'a task tied to a legal date' : b.title);
+  const blockers = d.blockers.filter((b: Data) => b.id !== t.id);
+  const privateBlockers = blockers.length ? await rows(db, `SELECT t.id FROM json_each(?) x
+   JOIN s_tasks t ON t.id=x.value JOIN s_deadlines d ON d.id=t.deadline_id JOIN s_documents doc ON doc.id=d.document_id
+   WHERE doc.visibility<>'matter' AND doc.created_by<>?
+   AND NOT EXISTS(SELECT 1 FROM oa_operators WHERE email=? AND role='owner' AND status='active')`,
+   JSON.stringify(blockers.map((b: Data) => b.id)),d.owner,d.owner) : [];
+  const remaining = blockers.map((b: Data) => privateBlockers.some(item => item.id === b.id) ? 'a task with a private source' : b.title);
   writes.push(...taskNotificationWrites(db, d.id, d.owner, remaining.length ? `${t.title} is done; ${d.title} is still blocked by ${remaining.join(', ')}` : `${t.title} is done; ${d.title} is ready to start`, t.id));
  }
  if (t.recurrence !== 'none') {

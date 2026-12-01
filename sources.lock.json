@@ -4416,7 +4416,7 @@
       "executable": false
     },
     "src/satchel/tasks.ts": {
-      "sha256": "75b4e5edefb6ea3b1020d8ed184c703a249a1b9a9597c3c65f0571a9b105d03a",
+      "sha256": "e4cba98199b87e2c81a58d1c91a878b578a581e92c5efb7710184ce6b6f6b1db",
       "executable": false
     },
     "src/satchel/tax-reviews.ts": {
@@ -5696,7 +5696,7 @@
       "executable": false
     },
     "tests/satchel/tasks.test.mjs": {
-      "sha256": "bdc8b89b8ffcd1f852da9e216a76f035b2be866d69ebee9d58dae25ee7491a51",
+      "sha256": "1c2246d34664ff522bf6a0555b2e919ec9fbc9fa95887793445830b8261acc33",
       "executable": false
     },
     "tests/satchel/tax-fixture.mjs": {
