@@ -1,1 +1,1 @@
-{"cap":200,"count":194,"scope":"Node test cases in the Satchel and site suites. Verify also runs standalone email-link and Base agent-door checks."}
+{"cap":200,"count":193,"shards":[37,15,13,26,27,23,29,23],"scope":"Public-door Node tests in the Satchel Verify shards. Verify also runs the site, email-link and Base agent-door checks separately."}

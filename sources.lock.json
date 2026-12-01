@@ -1300,7 +1300,7 @@
       "executable": false
     },
     "scripts/test-satchel-shard.mjs": {
-      "sha256": "11802bfc92e0c36ebab062df0d5df71ecec27eb96de1c6b1dcc4c18b17279ed7",
+      "sha256": "ba562594b7a767e49a5265c0ebd053a6e13cdf1664b6745fb1dc78b39b777e3b",
       "executable": false
     },
     "SEED-COMMAND-CONTRACT.md": {
@@ -5140,7 +5140,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "be9a486e3d180ef8bf5c02961886c5c2bd8308761bdecc55a2eb56bd6d847dbd",
+      "sha256": "c3d80fff9cb0066569b282d488648db3d7f0d25ac56bc2d5a15ce0f7ed995382",
       "executable": false
     },
     "tests/agent-door/initialize-agent.mjs": {
