@@ -60,6 +60,15 @@ export async function firmCalendar(db: D1Database, actor: Actor, query: { from?:
  return { ...r, appointments, deadlines: await deadlinesIn(db, actor, 't.date BETWEEN ? AND ?', r.from, r.to) };
 }
 
+// Time suggestions include only the organizer's or an attendee's own occurrences.
+export function activityAppointments(db: D1Database, actor: Actor, from: string, to: string) {
+ return load(db, `${seeable('p.matter_id')}
+  AND (p.created_by=? OR EXISTS(SELECT 1 FROM s_appointment_attendees x WHERE x.appointment_id=p.id AND x.email=?))
+  AND ((p.start_date<=? AND date(p.start_date,'+'||((p.occurrences-1)*p.repeat_interval*CASE p.frequency WHEN 'weekly' THEN 7 ELSE 1 END)||' days')>=?)
+       OR EXISTS(SELECT 1 FROM s_appointment_changes c WHERE c.appointment_id=p.id AND c.new_date BETWEEN ? AND ?))`,
+  actor.role,actor.email,actor.email,actor.email,to,from,from,to);
+}
+
 export async function bookAppointment(db: D1Database, actor: Actor, matterId: string, body: Data) {
  human(actor); need(actor, 'owner', 'lawyer', 'assistant');
  const m = await matter(db, actor, matterId);

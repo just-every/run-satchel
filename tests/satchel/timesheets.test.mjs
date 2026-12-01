@@ -143,3 +143,102 @@ test('TIME-001 cross-device timers never overlap, intervals draft one entry each
   assert.deepEqual((await restored.json('/matters/'+a.id+'/billing',undefined,restored.owner)).entries.filter(e=>bulk.rows.some(r=>r.entryId===e.id)),imported);
  }finally{await restored?.close();await h.close();}
 });
+
+test('TIME-002 activity queue is opt-in and private, guards overlapping time, and survives replay and restore',async()=>{
+ const h=await harness();let restored;
+ try{
+  const minute=60_000,anchor=Math.floor(Date.now()/minute)*minute;
+  const offset=12-new Date(anchor).getUTCHours();
+  const timezone=offset===0?'UTC':`Etc/GMT${offset>0?'-':'+'}${Math.abs(offset)}`;
+  const settings={name:'Barton & Lee LLP',email:'office@example.test',phone:'212-555-0100',timezone,
+   address:{line1:'200 Park Avenue',city:'New York',state:'NY',zip:'10166'},billing:{defaultRateCents:30000,incrementMinutes:1,paymentTermsDays:30},
+   fiscal:{yearStartMonth:1,basis:'cash'},offices:[{name:'Main',phone:'212-555-0100',timezone,address:{line1:'200 Park Avenue',city:'New York',state:'NY',zip:'10166'}}],practiceAreas:[{code:'LIT',name:'Litigation'}]};
+  await h.json('/firm',{settings},h.owner);
+  const a=await open(h,'Harper discovery','Harper family','Reed Logistics'),b=await open(h,'Pine inventory','Pine family','Elm Trustee');
+  const email='assistant@example.test';
+  await h.json('/team',{email,name:'Assistant',role:'assistant'},h.owner);
+  await h.json('/team/invite',{email},h.owner);
+  const assistant=await h.login(email);
+  await h.json('/matters/'+a.id+'/access',{email},h.owner);
+  const file=(m,name,mime,content,who=h.owner)=>h.json('/matters/'+m.id+'/documents',{name,mime,visibility:'matter',contentBase64:Buffer.from(content).toString('base64')},who);
+  const appointment=(m,title,at,durationMinutes,attendees=[])=>{
+   const iso=new Date(at).toISOString();
+   return h.json('/matters/'+m.id+'/appointments',{title,date:iso.slice(0,10),time:iso.slice(11,16),timezone:'UTC',durationMinutes,attendees},h.owner);
+  };
+  await h.json('/time/activity/collect',{},h.owner,409);
+  await h.json('/time/activity/preference',{enabled:true},'',401);
+  assert.deepEqual((await h.json('/time',undefined,h.owner)).activity,{enabled:false,pending:[]});
+  await h.json('/time/activity/preference',{enabled:true},h.owner);
+  const mail=await file(a,'Discovery email.eml','message/rfc822','From: case@example.test\r\nSubject: Discovery\r\n\r\nProposed dates.');
+  const doc=await file(a,'Outline.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document','Draft outline.');
+  const other=await file(b,'Inventory notes.txt','text/plain','Personal note to discard.');
+  const assistantFile=await file(a,'Assistant exhibit.txt','text/plain','Exhibit cover.',assistant);
+  const meeting=await appointment(a,'Discovery meeting',anchor-22*minute,20,[email]);
+  const cancelled=await appointment(a,'Cancelled meeting',anchor-60*minute,20);
+  await h.json(`/appointments/${cancelled.id}/occurrences/0/cancel`,{reason:'Meeting cancelled'},h.owner);
+  await appointment(b,'Upcoming review',anchor+60*minute,20);
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(anchor));
+  const collect=(who=h.owner)=>h.json('/time/activity/collect',{week:day},who);
+  const edit=(s,body,who=h.owner,status=200)=>h.json('/time/activity/'+s.id,{revision:s.revision,...body},who,status);
+  const billing=(m)=>h.json('/matters/'+m.id+'/billing',undefined,h.owner);
+  const post=(who=h.owner,status=200)=>h.json('/time/post',{from:day,to:day},who,status);
+  let sheet=await collect();
+  const pending=(sourceId)=>sheet.activity.pending.find(s=>s.sources.some(r=>r.recordId===sourceId));
+  assert.equal(sheet.activity.pending.length,4);
+  const mailSuggestion=pending(mail.id),docSuggestion=pending(doc.id),appointmentSuggestion=pending(meeting.id),discarded=pending(other.id);
+  assert.deepEqual([mailSuggestion.sources[0].kind,docSuggestion.sources[0].kind,appointmentSuggestion.sources[0].kind],['email','document','appointment']);
+  assert.equal((await h.request(mailSuggestion.sources[0].href,undefined,h.owner)).status,200);
+  assert.equal((await h.request(docSuggestion.sources[0].href,undefined,h.owner)).status,200);
+  assert.equal(appointmentSuggestion.sources[0].part,0);
+  assert.deepEqual((await collect()).activity,sheet.activity);
+  assert.equal((await post()).posted,0);
+  assert.deepEqual((await billing(a)).entries,[]);
+
+  await h.json('/time/activity/preference',{enabled:true,week:day},assistant);
+  const assistantSheet=await collect(assistant);
+  assert.deepEqual(assistantSheet.activity.pending.flatMap(s=>s.sources.map(r=>r.recordId)).sort(),[assistantFile.id,meeting.id].sort());
+  await edit(mailSuggestion,{action:'discard'},assistant,404);
+  await h.json('/matters/'+a.id+'/access',{email,remove:true},h.owner);
+  assert.deepEqual((await collect(assistant)).activity.pending,[]);
+  const inaccessible=assistantSheet.activity.pending.find(s=>s.sources[0].recordId===assistantFile.id);
+  await edit(inaccessible,{action:'accept'},assistant,404);
+
+  // Accept the document only after merging the estimated filing time and meeting.
+  await edit(docSuggestion,{action:'merge',otherId:discarded.id,otherRevision:discarded.revision},h.owner,400);
+  sheet=await edit(docSuggestion,{action:'merge',otherId:mailSuggestion.id,otherRevision:mailSuggestion.revision});
+  await edit(docSuggestion,{action:'accept'},h.owner,409);
+  sheet=await edit(pending(doc.id),{action:'merge',otherId:appointmentSuggestion.id,otherRevision:appointmentSuggestion.revision});
+  const merged=pending(doc.id);
+  assert.deepEqual(merged.sources.map(s=>s.recordId).sort(),[mail.id,doc.id,meeting.id].sort());
+  assert.equal(Date.parse(merged.start),anchor-22*minute);
+  assert.ok(merged.minutes>=22);
+  const start=new Intl.DateTimeFormat('en-GB',{timeZone:timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(merged.start));
+  sheet=await edit(merged,{action:'edit',start,minutes:20,description:'Reviewed discovery work',billable:true});
+  const toAccept=pending(doc.id);
+  const concurrent=await Promise.all([0,1].map(()=>h.request('/api/satchel/time/activity/'+toAccept.id,{revision:toAccept.revision,action:'accept'},h.owner)));
+  assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+  sheet=await collect();
+  assert.equal(sheet.days.find(d=>d.date===day).drafts.length,1);
+  const draft=sheet.days.find(d=>d.date===day).drafts[0];
+  assert.equal(draft.source,'activity');assert.equal(draft.sources.length,3);
+  await edit(pending(other.id),{action:'accept'},h.owner,409);
+  await edit(pending(other.id),{action:'discard'});
+  assert.deepEqual((await collect()).activity.pending,[]);
+  assert.deepEqual((await billing(a)).entries,[]);
+  assert.deepEqual((await billing(b)).entries,[]);
+  const posted=await post();
+  assert.equal(posted.posted,1);
+  assert.equal((await post()).posted,0);
+  assert.deepEqual((await billing(a)).entries.map(e=>[e.minutes,e.amountCents,e.createdBy,e.description]),[[20,10000,'owner@example.test','Reviewed discovery work']]);
+  assert.deepEqual((await billing(b)).entries,[]);
+  assert.deepEqual((await collect()).activity.pending,[]);
+
+  assert.deepEqual((await h.json('/time/activity/preference',{enabled:false,week:day},h.owner)).activity,{enabled:false,pending:[]});
+  await h.json('/time/activity/collect',{week:day},h.owner,409);
+  await h.json('/time/activity/preference',{enabled:true,week:day},h.owner);
+  const archived=await(await h.request('/api/satchel/backup',undefined,h.owner)).text();
+  restored=await harness();await restored.json('/restore',{archive:archived,confirm:'RESTORE'},restored.owner);
+  assert.deepEqual(await restored.json('/time?week='+day,undefined,restored.owner),await h.json('/time?week='+day,undefined,h.owner));
+  assert.deepEqual((await restored.json('/time/activity/collect',{week:day},restored.owner)).activity.pending,[]);
+ }finally{await restored?.close();await h.close();}
+});
