@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
+import {assertViewportFits} from './browser-shots.mjs';
 async function signIn(page,h,email){
  await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill(email);await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
  const mail=h.mails.toReversed().find(m=>m.to.includes(email)),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
@@ -30,7 +31,7 @@ test(`MATTER-005 a lawyer records private and shared notes, files an email and r
   await panel.getByLabel('Show').selectOption('call');await panel.locator('ol.entries > li').filter({hasText:'Landlord reply'}).waitFor({state:'detached'});assert.equal(await panel.locator('ol.entries > li').count(),1);await panel.getByLabel('Show').selectOption('');
   await panel.getByRole('listitem').filter({hasText:'Email · Landlord reply.eml'}).getByRole('button',{name:/Open Documents for Landlord reply.eml/}).click();await page.getByRole('heading',{level:1,name:'Documents',exact:true}).waitFor();
   await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();await panel.waitFor();
-  assert.deepEqual(await iconOnly(page),[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  assert.deepEqual(await iconOnly(page),[]);await assertViewportFits(page);
   if(process.env.SATCHEL_SCREENSHOTS){await panel.locator('ol.entries').waitFor();await panel.getByRole('heading',{name:'Matter timeline'}).scrollIntoViewIfNeeded();await panel.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/timeline-${width}.png`});}
   // The assistant reads the team entries but never the private note; the client sees only the shared update.
   const assistant=await(await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true})).newPage();assistant.setDefaultTimeout(15000);await signIn(assistant,h,'assistant@example.test');
@@ -40,7 +41,7 @@ test(`MATTER-005 a lawyer records private and shared notes, files an email and r
   await client.goto(h.origin+'/signin');await client.getByLabel('Email').fill('client@example.test');await client.getByRole('button',{name:'Email a sign-in link'}).click();await client.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(x=>x.to.includes('client@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await client.goto(link);await client.getByRole('button',{name:'Confirm'}).click();await client.goto(h.origin+'/app');
   const updates=client.getByLabel('Shared updates');await updates.getByText('Progress: notice served',{exact:true}).waitFor();await updates.getByText('Correction: served Tuesday',{exact:true}).waitFor();await updates.getByText('Corrects: Progress: notice served. Original entry retained.').waitFor();const seen=await client.locator('body').innerText();for(const hidden of ['adverse-possession','Strategy','Call with landlord counsel','Landlord reply'])assert.ok(!seen.includes(hidden),hidden+' is not in the client timeline');
-  assert.deepEqual(await iconOnly(client),[]);assert.equal(await client.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  assert.deepEqual(await iconOnly(client),[]);await assertViewportFits(client);
   if(process.env.SATCHEL_SCREENSHOTS)await client.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/client-timeline-${width}.png`});
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await h.close();}

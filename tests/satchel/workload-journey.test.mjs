@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
+import {assertViewportFits} from './browser-shots.mjs';
 async function notice(page,text){await page.getByRole('status').getByText(text).waitFor();}
 const width=1440,height=1000;
 test(`MATTER-006 hand off an absent lawyer's matters, acknowledge it and confirm imminent work is owned at ${width}px`,async()=>{
@@ -19,7 +20,7 @@ test(`MATTER-006 hand off an absent lawyer's matters, acknowledge it and confirm
    const mail=h.mails.toReversed().find(x=>x.to.includes(email)),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
    await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
    await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Tasks',exact:true}).click();await page.getByRole('heading',{level:1,name:'Tasks',exact:true}).waitFor();return page;}
-  async function shot(page,name){assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0,`${name} fits at ${width}px`);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}}
+  async function shot(page,name){await assertViewportFits(page);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}}
   const owner=await signIn('owner@example.test'),panel=owner.locator('section',{has:owner.getByRole('heading',{name:'Workload and coverage',exact:true})});
   const marcusCard=panel.locator('article',{has:owner.getByText('Marcus Lee',{exact:true})});
   await marcusCard.getByText(`Absent ${day(0)} to ${day(10)}; no coverage`).waitFor();await marcusCard.getByText(`${day(3)} · task · Matter ${m.matter_number} · Serve interrogatories`).waitFor();

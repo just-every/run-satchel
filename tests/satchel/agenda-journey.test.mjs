@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
-import {capturePanel} from './browser-shots.mjs';
+import {assertViewportFits,capturePanel} from './browser-shots.mjs';
 const form=(page,name)=>page.locator('form',{has:page.getByRole('button',{name,exact:true})});
 async function notice(page,text){await page.getByRole('status').getByText(text).waitFor();}
 const width=390,height=844;
@@ -23,7 +23,7 @@ test(`CAL-008 view overlapping hearings and an unconfirmed limitation date, assi
   const privateSource=await h.json('/matters/'+m.id+'/documents',{name:'Private limitation evidence.txt',mime:'text/plain',visibility:'private',contentBase64:Buffer.from('Private counsel evidence').toString('base64')},h.owner);
   await h.json('/matters/'+m.id+'/deadlines',{kind:'limitation',title:'Private future limitation',date:'2028-03-01',timezone:'America/New_York',source:'Private original paragraph 2',documentId:privateSource.id},h.owner);
   const context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true,acceptDownloads:true}),page=await context.newPage(),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));
-  async function shot(name){assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0,`${name} fits at ${width}px`);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await capturePanel(page,panel,process.env.SATCHEL_SCREENSHOTS,`${width}-${name}`);await capturePanel(page,page.locator('section.panel',{has:page.getByRole('heading',{name:'Absences',exact:true})}),process.env.SATCHEL_SCREENSHOTS,`${width}-absences`);}}
+  async function shot(name){await assertViewportFits(page);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await capturePanel(page,panel,process.env.SATCHEL_SCREENSHOTS,`${width}-${name}`);await capturePanel(page,page.locator('section.panel',{has:page.getByRole('heading',{name:'Absences',exact:true})}),process.env.SATCHEL_SCREENSHOTS,`${width}-absences`);}}
   await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
   await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
@@ -58,7 +58,7 @@ test(`CAL-008 view overlapping hearings and an unconfirmed limitation date, assi
   const readerPanel=readerPage.locator('section',{has:readerPage.getByRole('heading',{name:'Agenda and coverage',exact:true})});
   await readerPanel.locator('p',{hasText:'2027-02-01 · Matter '+m.matter_number+' · Statute of limitations'}).waitFor();
   assert.equal(await readerPanel.getByText(/Private future limitation|2028-03-01/).count(),0,'Upcoming limitations hide a private source from another matter reader');
-  assert.equal(await readerPage.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  await assertViewportFits(readerPage);
   if(process.env.SATCHEL_SCREENSHOTS)await capturePanel(readerPage,readerPanel,process.env.SATCHEL_SCREENSHOTS,`${width}-agenda-reader`);
   await reader.close();
   assert.deepEqual(errors,[]);

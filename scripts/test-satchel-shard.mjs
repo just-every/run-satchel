@@ -2,6 +2,7 @@
 // Run --check after regrouping; every Satchel test file must occur exactly once.
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
+import {pipeline} from 'node:stream/promises';
 import {run} from 'node:test';
 import {tap} from 'node:test/reporters';
 
@@ -19,8 +20,8 @@ assert.ok(Array.isArray(budget.shards) && budget.shards.length === shards.length
   budget.shards.every(count => Number.isInteger(count) && count > 0), 'Record a positive test count for each shard');
 const total = budget.shards.reduce((sum, count) => sum + count, 0);
 assert.equal(total, budget.count, 'Record the sum of all shard counts in test-budget.json');
-assert.ok(Number.isInteger(budget.cap) && total <= budget.cap,
-  `Satchel records ${total} tests against a cap of ${budget.cap}`);
+assert.ok(Number.isInteger(budget.cap) && budget.cap <= 200 && total <= budget.cap,
+  `Satchel records ${total} tests against a cap of ${budget.cap} (fleet maximum 200)`);
 
 const [argument, ...extra] = process.argv.slice(2);
 assert.equal(extra.length, 0, 'Usage: node scripts/test-satchel-shard.mjs <1-8|--check>');
@@ -33,13 +34,15 @@ if (argument === '--check') {
   const files = shards[index].map(file => `tests/satchel/${file}`);
   console.log(`Satchel shard ${argument}/8: ${files.length} files, two file workers`);
   const results = run({files, concurrency: 2});
-  results.on('test:summary', ({file, counts, success}) => {
-    if (file) return;
-    if (!success) process.exitCode = 1;
-    if (counts.tests !== budget.shards[index]) {
-      console.error(`Shard ${argument} ran ${counts.tests} tests. Update its recorded count (${budget.shards[index]}) in test-budget.json.`);
-      process.exitCode = 1;
-    }
+  let summary;
+  results.on('test:summary', result => {
+    if (!result.file) summary = result;
   });
-  results.compose(tap).pipe(process.stdout);
+  await pipeline(results.compose(tap), process.stdout, {end: false});
+  assert.ok(summary, `Satchel shard ${argument} produced no aggregate test summary`);
+  if (!summary.success) process.exitCode = 1;
+  if (summary.counts.tests !== budget.shards[index]) {
+    console.error(`Shard ${argument} ran ${summary.counts.tests} tests. Its recorded count in test-budget.json is ${budget.shards[index]}.`);
+    process.exitCode = 1;
+  }
 }
