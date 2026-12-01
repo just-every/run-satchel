@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8af2c472d2a9e5ca09e1d88b7740f291bcc7848651fd15f97635f892de04c4b3",
+      "sha256": "7c1c25f66590e049dc1a8014d60a629ed89d45bbfdefb465efe531989a34e05f",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fd03cc85b0953a2b26fc867b6ec3875f2628b858b68aa737ab6bc4ea789694b9",
+      "sha256": "4b6745f0383873271650c3e127dfd30aae0c3333ae5719da6dcd1d786488e34f",
       "executable": false
     },
     "DEMO.md": {
@@ -5168,11 +5168,11 @@
       "executable": false
     },
     "tests/satchel/agenda-journey.test.mjs": {
-      "sha256": "7add68ddd91bf9ea4e5c18183c6d891f44f4162f490743d2b99dc376d4bd48ed",
+      "sha256": "999442a13c09e259eb964269bba1834cb2316a800fdb0953090226862c6f6000",
       "executable": false
     },
     "tests/satchel/agenda.test.mjs": {
-      "sha256": "f2d62c9b438c738da75871d4069162771a3c600b9f0c051ed0df40beeb252839",
+      "sha256": "7af416c8827295da2c133e1d53f370c041d281ad42edaf5cf9b064a92bface5a",
       "executable": false
     },
     "tests/satchel/agent-execution-browser.mjs": {

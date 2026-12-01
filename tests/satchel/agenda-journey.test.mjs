@@ -60,6 +60,36 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`CAL-008 view overlappi
   assert.equal(await readerPage.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
   if(process.env.SATCHEL_SCREENSHOTS)await capturePanel(readerPage,readerPanel,process.env.SATCHEL_SCREENSHOTS,`${width}-agenda-reader`);
   await reader.close();
+
+  const trial=await h.json('/matters/'+m.id+'/deadlines',{kind:'hearing',title:'Trial',date:'2027-03-20',timezone:'America/New_York',source:'Scheduling order paragraph 1'},h.owner);
+  await h.json('/deadlines/'+trial.id+'/confirm',{revision:trial.revision},h.owner);
+  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Deadlines',exact:true}).click();
+  await page.getByLabel('Current matter').selectOption(m.id);
+  const proposal=form(page,'Propose deadline');
+  await proposal.getByLabel('Deadline title').fill('File witness list');
+  await proposal.getByLabel('Link to trial hearing (optional)').selectOption(trial.id);
+  await proposal.getByLabel('Trial offset in calendar days (negative before trial)').fill('-14');
+  await proposal.getByLabel('Source and citation').fill('Scheduling order paragraph 2');
+  await proposal.getByRole('button',{name:'Propose deadline'}).click();
+  await notice(page,'Deadline proposed for human review');
+  const witness=page.locator('article',{has:page.getByText('File witness list',{exact:true})});
+  await witness.getByLabel('Review note').fill('Checked against the scheduling order');
+  await witness.getByRole('button',{name:'Confirm deadline'}).click();
+  await notice(page,'Deadline confirmed by a person');
+  const move=form(page,'Preview trial move');
+  await move.getByLabel('Trial hearing').selectOption(trial.id);
+  await move.getByLabel('New trial date').fill('2027-04-10');
+  await move.getByRole('button',{name:'Preview trial move'}).click();
+  const review=page.locator('section',{has:page.getByRole('heading',{name:'Move a trial date'})});
+  await review.getByText(/Current date 2027-03-06/).waitFor();
+  await review.getByText(/Proposed date 2027-03-27/).waitFor();
+  await review.getByText('Scheduling order paragraph 2',{exact:true}).waitFor();
+  const approve=review.getByRole('checkbox',{name:'Approve change to File witness list'});
+  assert.equal(await approve.isChecked(),false);
+  await approve.check();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  await review.getByRole('button',{name:'Apply reviewed dates'}).click();
+  await notice(page,'Reviewed dates applied');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await h.close();}
 });

@@ -138,6 +138,9 @@ test('CAL-006 reviews cited trial offsets and replaces only selected dates in Ag
   assert.deepEqual(dates(entries),[[exhibits.id,'2027-03-13'],[replacement.id,'2027-03-27'],[applied.trialId,date]]);
   const moved=entries.find(d=>d.id===replacement.id);
   assert.deepEqual([moved.owner,moved.source,moved.confirmation],['owner@example.test','Scheduling order ¶2','confirmed by owner@example.test']);
+  const audit=await h.json('/audit?action=deadline.trial_move_confirmed&matterId='+m.id,undefined,h.owner);
+  assert.deepEqual(audit.records.map(r=>r.objectId).sort(),[replacement.id,applied.trialId].sort());
+  assert.equal((await h.json('/audit?action=deadline.source_superseded&matterId='+m.id,undefined,h.owner)).total,0);
   const tasks=await h.json(base+'/tasks',undefined,h.owner);
   const due=id=>{const t=tasks.find(t=>t.id===id);return [t.legalDate.deadlineId,t.dueDate];};
   assert.deepEqual(due(task.id),[replacement.id,'2027-03-27']);
