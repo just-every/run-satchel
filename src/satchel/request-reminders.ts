@@ -8,9 +8,10 @@ import {isQuiet} from './reminder-time';
 import {requireProviderReview} from './providers';
 import {sequencePlan} from './followups';
 import {currentPortalEvidenceAuthority,portalEvidenceInterval} from './agent-authority';
+import {matterScope} from './matter-scope';
 const words='Email me reminders for this request until it is accepted, stopped or escalated. I can withdraw permission here at any time.';
 const system={id:'request-reminders',email:'scheduler',role:'system',channel:'automation'} as any;
-export const portalEvidenceAgent={id:'portal-evidence-agent',email:'portal-evidence-agent',role:'system',channel:'automation'};
+const portalEvidenceAgent={id:'portal-evidence-agent',email:'portal-evidence-agent',role:'system',channel:'automation'};
 export const manualRequest='NOT EXISTS(SELECT 1 FROM s_portal_evidence_chases c WHERE c.request_id=q.id)';
 
 export function stopPortalEvidenceChase(db:D1Database,requestId:string,reason:string){
@@ -19,29 +20,49 @@ export function stopPortalEvidenceChase(db:D1Database,requestId:string,reason:st
 
 // A pending original waits for counsel. After the last allowed contact the client
 // gets one reply interval before the outstanding request goes back to staff.
-const portalDecisions=`SELECT c.request_id,c.next_contact_at,c.contact_count,q.matter_id,
- CASE WHEN c.expires_at<=clock.at THEN 'Portal authority expired'
+const portalDecisions=`SELECT c.request_id,c.next_contact_at,c.contact_count,q.matter_id,q.title,m.lifecycle_status,
+ CASE WHEN m.lifecycle_status<>'open' THEN 'Matter is closed'
+      WHEN c.expires_at<=clock.at THEN 'Portal authority expired'
       WHEN NOT (${currentPortalEvidenceAuthority}) THEN 'Counsel or client portal access ended'
+      WHEN EXISTS(SELECT 1 FROM s_request_notes n WHERE n.request_id=q.id AND n.side='client' AND NOT EXISTS(
+       SELECT 1 FROM s_request_notes reply WHERE reply.request_id=q.id AND reply.side='staff' AND reply.author_email<>'portal-evidence-agent' AND reply.at>n.at)) THEN 'Client question needs staff review'
       WHEN EXISTS(SELECT 1 FROM s_request_uploads u WHERE u.request_id=q.id AND u.review='submitted') THEN 'waiting'
-      WHEN c.contact_count>=c.max_contacts THEN 'Portal contact limit reached'
+      WHEN c.next_contact_at<=clock.at AND c.contact_count>=c.max_contacts THEN 'Portal contact limit reached'
  END reason
  FROM s_portal_evidence_chases c JOIN s_document_requests q ON q.id=c.request_id
  JOIN s_matters m ON m.id=q.matter_id CROSS JOIN clock
- WHERE c.status='active' AND q.status='open' AND q.client_visible=1
- AND (c.next_contact_at<=clock.at OR c.expires_at<=clock.at)`;
+ WHERE c.status='active' AND q.status='open' AND q.client_visible=1`;
+
+function portalEscalation(db:D1Database,request:Data,at:string,evidence:Data) {
+ const taskId=request.lifecycle_status==='open'?id():null;
+ const writes=[];
+ if(taskId){
+  const title='Review portal evidence request: '+request.title;
+  const role="CASE WHEN o.role='owner' THEN 'owner' ELSE staff.role END";
+  const owner=`(SELECT o.email FROM oa_operators o LEFT JOIN s_members staff ON staff.email=o.email AND staff.active=1
+   WHERE o.email=q.owner_email AND o.status='active' AND (${role}) IN ('owner','lawyer','assistant')
+   AND ${matterScope('q.matter_id',"'agent'",role,'o.email')})`;
+  writes.push(stmt(db,`INSERT INTO s_tasks(id,matter_id,title,priority,owner_email,series_id,status,revision,created_by,created_at)
+   SELECT ?,q.matter_id,?,'high',${owner},?,'open',?,?,? FROM s_document_requests q WHERE q.id=?`,taskId,title,taskId,id(),portalEvidenceAgent.email,at,request.request_id),
+   stmt(db,'INSERT INTO s_task_events VALUES(?,?,?,?,?,?)',id(),taskId,'created',JSON.stringify({requestId:request.request_id,reason:request.reason}),portalEvidenceAgent.email,at),
+   stmt(db,`INSERT INTO s_task_notifications(id,task_id,recipient,message,created_at)
+    SELECT ?,id,owner_email,?,? FROM s_tasks WHERE id=? AND owner_email IS NOT NULL`,id(),title,at,taskId));
+ }
+ writes.push(stmt(db,"UPDATE s_portal_evidence_chases SET status='escalated',escalated_at=?,escalation_reason=?,escalation_task_id=? WHERE request_id=?",at,request.reason,taskId,request.request_id),
+  audit(db,portalEvidenceAgent,'document_request.portal_escalated',request.request_id,JSON.stringify({...evidence,reason:request.reason,taskId}),evidence));
+ return writes;
+}
 
 async function runPortalEvidenceChases(db:D1Database,atMs:number){
  const at=new Date(atMs).toISOString();
  const decisions=`WITH clock(at) AS (VALUES (?)), decisions AS (${portalDecisions})`;
- const due=await rows(db,`${decisions} SELECT * FROM decisions WHERE reason IS NOT 'waiting' ORDER BY next_contact_at,request_id LIMIT 100`,at);
+ const eligible="reason IS NOT 'waiting' AND (reason IS NOT NULL OR next_contact_at<=(SELECT at FROM clock))";
+ const due=await rows(db,`${decisions} SELECT * FROM decisions WHERE ${eligible} ORDER BY next_contact_at,request_id LIMIT 100`,at);
  for(const d of due){
-  const current=`${decisions} SELECT 1 FROM decisions WHERE request_id=? AND next_contact_at=? AND reason IS ?`;
+  const current=`${decisions} SELECT 1 FROM decisions WHERE ${eligible} AND request_id=? AND next_contact_at=? AND reason IS ?`;
   const args=[at,d.request_id,d.next_contact_at,d.reason];
   const evidence={matterId:d.matter_id,channel:'portal',at,contactCount:d.contact_count};
-  const writes=d.reason ? [
-   stmt(db,"UPDATE s_portal_evidence_chases SET status='escalated',escalated_at=?,escalation_reason=? WHERE request_id=?",at,d.reason,d.request_id),
-   audit(db,portalEvidenceAgent,'document_request.portal_escalated',d.request_id,JSON.stringify({...evidence,reason:d.reason}),evidence),
-  ] : [
+  const writes=d.reason ? portalEscalation(db,d,at,evidence) : [
    stmt(db,'UPDATE s_portal_evidence_chases SET contact_count=contact_count+1,next_contact_at=? WHERE request_id=?',new Date(atMs+portalEvidenceInterval).toISOString(),d.request_id),
    stmt(db,"INSERT INTO s_request_notes(id,request_id,side,author_email,body,at) VALUES(?,?,'staff',?,?,?)",id(),d.request_id,portalEvidenceAgent.email,'Reminder: this request is still open. Please review the instructions and upload the requested record.',at),
    audit(db,portalEvidenceAgent,'document_request.portal_contacted',d.request_id,JSON.stringify({...evidence,contactCount:d.contact_count+1}),evidence),

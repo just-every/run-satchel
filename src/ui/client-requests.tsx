@@ -23,7 +23,7 @@ export function StaffRequests({matterId,state,run,tick}:{matterId:string;state:R
    {q.portalChase&&<div>
     <p>Portal agent · {q.portalChase.contactCount} of {q.portalChase.maxContacts} contacts used · authorized by {q.portalChase.approvedBy} until {whenWithTime(q.portalChase.expiresAt)}</p>
     {q.portalChase.status==='active'&&<p>{q.uploads.some((u:Row)=>u.review==='submitted')?'Waiting for counsel to review an upload.':`Next chase check ${whenWithTime(q.portalChase.nextContactAt)}.`}</p>}
-    {q.portalChase.escalatedAt&&<p>{q.portalChase.status==='escalated'?`Escalated to ${q.owner}`:'Previously escalated'} · {q.portalChase.escalationReason} · {whenWithTime(q.portalChase.escalatedAt)}</p>}
+    {q.portalChase.escalatedAt&&<p>{q.portalChase.status==='escalated'?`Escalated to ${q.portalChase.escalationOwner??'matter staff'}`:'Previously escalated'} · {q.portalChase.escalationReason} · {whenWithTime(q.portalChase.escalatedAt)}</p>}
     {q.portalChase.stopReason&&<p>Portal chase stopped · {q.portalChase.stopReason}</p>}
     {counsel&&q.portalChase.status==='active'&&<Form label={'Stop portal chase for '+q.title} danger submit={()=>run(()=>api('/requests/'+q.id+'/portal-chase/stop',{}),'Portal chase stopped')}>{null}</Form>}
    </div>}
@@ -36,7 +36,7 @@ export function StaffRequests({matterId,state,run,tick}:{matterId:string;state:R
    {q.clientVisible&&q.status==='open'&&<Form label={'Send clarification on '+q.title} submit={d=>run(()=>api('/requests/'+q.id+'/notes',{body:d.body}),'Clarification sent')}><Field label={'Clarification on '+q.title} name="body"/></Form>}</article>)}
   <details><summary>Request a record from the client</summary><Form label="Send request" submit={d=>run(()=>api('/matters/'+matterId+'/requests',{...d,clientVisible:d.clientVisible==='on'}),'Request created')}><RequestFields/><label><input type="checkbox" name="clientVisible" defaultChecked/>Share with the client</label></Form></details>
   {counsel&&<details><summary>Authorize agent to chase a record</summary>
-   <p>The first request counts as one contact. The agent follows up in the named client’s portal every 24 hours while the record is outstanding, then escalates to the request owner when its limit or authority expires.</p>
+   <p>The first request counts as one contact. The agent follows up in the named client’s portal every 24 hours while the record is outstanding. After the last allowed contact, the client has one day to respond before the agent escalates to staff. An unanswered question or expired authority can escalate sooner.</p>
    <Form label="Authorize portal chase" submit={d=>run(()=>api('/matters/'+matterId+'/requests',{title:d.title,instructions:d.instructions,criteria:d.criteria,owner:d.owner,dueDate:d.dueDate,portalChase:{recipient:d.recipient,maxContacts:Number(d.maxContacts),expiresAt:new Date(d.expiresAt).toISOString(),confirmed:d.confirmed==='on'}}),'Portal chase authorized')}>
     <RequestFields/>
     <Field label="Client email with portal access" name="recipient" type="email"/>

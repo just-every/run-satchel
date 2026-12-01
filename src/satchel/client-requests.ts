@@ -6,18 +6,21 @@ import {matterGuard,decode,mediaType,documentSaveWrites} from './documents';
 import {portalAccess,readerKinds} from './portal';
 import {scanTextAttachment} from './portal-threads';
 import {requestReminderState,stopRequestReminders,stopPortalEvidenceChase} from './request-reminders';
-import {portalEvidenceGrant,portalEvidenceInterval} from './agent-authority';
+import {portalEvidenceGrant,portalEvidenceInterval,portalEvidenceReaders} from './agent-authority';
 import {guard} from './trust-guards';
 const requestJson=(q:Data,uploads:Data[],notes:Data[])=>({id:q.id,matterId:q.matter_id,title:q.title,instructions:q.instructions,criteria:q.criteria,owner:q.owner_email,dueDate:q.due_date,status:q.status,clientVisible:Boolean(q.client_visible),documentId:q.document_id,receivedAt:q.received_at,
  uploads:uploads.filter(u=>u.request_id===q.id).map(u=>({id:u.id,by:u.uploader_email,name:u.name,mime:u.mime,size:u.size,sha256:u.sha256,at:u.uploaded_at,review:u.review,reviewNote:u.review_note,reviewedBy:u.reviewed_by})),
  notes:notes.filter(n=>n.request_id===q.id).map(n=>({id:n.id,uploadId:n.upload_id,side:n.side,by:n.author_email,body:n.body,at:n.at}))});
-const visibleRecipient='(c.request_id IS NULL OR c.recipient=?)';
+const visibleRequest=`q.client_visible=1 AND ${portalAccess('q.matter_id',readerKinds)}
+ AND (c.request_id IS NULL OR (c.recipient=? AND ${portalAccess('q.matter_id',portalEvidenceReaders,'c.recipient','c.portal_grant_id')}))`;
+const joinedRequests='s_document_requests q LEFT JOIN s_portal_evidence_chases c ON c.request_id=q.id';
 async function bundle(db:D1Database,matterId:string,onlyVisible:boolean,readerEmail?:string) {
- const list=await rows(db,`SELECT q.*,c.recipient,c.approved_by AS chase_approved_by,c.expires_at,c.max_contacts,c.contact_count,c.next_contact_at,c.status AS chase_status,c.escalated_at,c.escalation_reason,c.stop_reason
- FROM s_document_requests q LEFT JOIN s_portal_evidence_chases c ON c.request_id=q.id WHERE q.matter_id=? ${onlyVisible?`AND q.client_visible=1 AND ${visibleRecipient}`:''} ORDER BY q.created_at,q.id`,matterId,...(onlyVisible?[readerEmail]:[])),ids=list.map(q=>q.id),marks=ids.map(()=>'?').join(',');
+ const list=await rows(db,`SELECT q.*,c.recipient,c.approved_by AS chase_approved_by,c.expires_at,c.max_contacts,c.contact_count,c.next_contact_at,c.status AS chase_status,c.escalated_at,c.escalation_reason,c.stop_reason,c.escalation_task_id,t.owner_email AS escalation_owner
+ FROM ${joinedRequests} LEFT JOIN s_tasks t ON t.id=c.escalation_task_id
+ WHERE q.matter_id=? ${onlyVisible?`AND ${visibleRequest}`:''} ORDER BY q.created_at,q.id`,matterId,...(onlyVisible?[readerEmail,readerEmail]:[])),ids=list.map(q=>q.id),marks=ids.map(()=>'?').join(',');
  const uploads=ids.length?await rows(db,`SELECT id,request_id,uploader_email,name,mime,size,sha256,uploaded_at,review,review_note,reviewed_by FROM s_request_uploads WHERE request_id IN (${marks}) ORDER BY uploaded_at,id`,...ids):[],notes=ids.length?await rows(db,`SELECT * FROM s_request_notes WHERE request_id IN (${marks}) ORDER BY at,id`,...ids):[];
  return Promise.all(list.map(async q=>({...requestJson(q,uploads,notes),reminders:await requestReminderState(db,q.id,readerEmail),
-  portalChase:q.recipient?(onlyVisible?true:{recipient:q.recipient,approvedBy:q.chase_approved_by,expiresAt:q.expires_at,maxContacts:q.max_contacts,contactCount:q.contact_count,nextContactAt:q.chase_status==='active'?q.next_contact_at:null,status:q.chase_status,escalatedAt:q.escalated_at,escalationReason:q.escalation_reason,stopReason:q.stop_reason}):null})));
+  portalChase:q.recipient?(onlyVisible?true:{recipient:q.recipient,approvedBy:q.chase_approved_by,expiresAt:q.expires_at,maxContacts:q.max_contacts,contactCount:q.contact_count,nextContactAt:q.chase_status==='active'?q.next_contact_at:null,status:q.chase_status,escalatedAt:q.escalated_at,escalationReason:q.escalation_reason,escalationTaskId:q.escalation_task_id,escalationOwner:q.escalation_owner,stopReason:q.stop_reason}):null})));
 }
 export async function requestState(db:D1Database,actor:Actor,matterId:string) {
  human(actor);need(actor,'owner','lawyer','assistant');const m=await matter(db,actor,matterId);return {requests:await bundle(db,m.id,false)};
@@ -76,19 +79,19 @@ async function reader(db:D1Database,actor:Actor,matterId:string) {
 }
 export async function portalRequests(db:D1Database,actor:Actor,matterId:string) {await reader(db,actor,matterId);return {requests:await bundle(db,matterId,true,actor.email)};}
 async function visible(db:D1Database,actor:Actor,requestId:string) {
- human(actor);need(actor,'client');const q=await stmt(db,`SELECT q.* FROM s_document_requests q LEFT JOIN s_portal_evidence_chases c ON c.request_id=q.id WHERE q.id=? AND q.client_visible=1 AND ${visibleRecipient} AND ${portalAccess('q.matter_id',readerKinds)}`,requestId,actor.email,actor.email).first<Data>();insist(q,'Request not found',404);return q;
+ human(actor);need(actor,'client');const q=await stmt(db,`SELECT q.* FROM ${joinedRequests} WHERE q.id=? AND ${visibleRequest}`,requestId,actor.email,actor.email).first<Data>();insist(q,'Request not found',404);return q;
 }
 export async function portalUpload(db:D1Database,actor:Actor,requestId:string,body:Data) {
  const q=await visible(db,actor,requestId);insist(q.status==='open','This request is already received',409);
  const bytes=decode(body.contentBase64),name=text(body.name,'File name',200),sha=await digest(bytes),at=now();
  scanTextAttachment(name,bytes);
  insist((await stmt(db,"SELECT COUNT(*) n FROM s_request_uploads WHERE request_id=?",q.id).first<Data>())!.n<10,'This request already has ten uploads; ask the firm to continue',409);
- await db.batch([guard(db,"EXISTS(SELECT 1 FROM s_document_requests WHERE id=? AND status='open' AND client_visible=1)",q.id),guard(db,portalAccess('?',readerKinds),actor.email,q.matter_id),
+ await atomic(db,actor,[guard(db,`EXISTS(SELECT 1 FROM ${joinedRequests} WHERE q.id=? AND ${visibleRequest} AND q.status='open') AND (SELECT COUNT(*) FROM s_request_uploads WHERE request_id=?)<10`,q.id,actor.email,actor.email,q.id),
   stmt(db,'INSERT INTO s_request_uploads(id,request_id,uploader_email,name,mime,size,sha256,content_base64,uploaded_at) VALUES(?,?,?,?,?,?,?,?,?)',id(),q.id,actor.email,name,mediaType(bytes),bytes.length,sha,body.contentBase64,at),audit(db,actor,'document_request.uploaded',q.id,JSON.stringify({name,sha256:sha,size:bytes.length}),{matterId:q.matter_id})]);
  return portalRequests(db,actor,q.matter_id);
 }
 export async function portalNote(db:D1Database,actor:Actor,requestId:string,body:Data) {
  const q=await visible(db,actor,requestId);
- await db.batch([stmt(db,'INSERT INTO s_request_notes(id,request_id,upload_id,side,author_email,body,at) VALUES(?,?,?,?,?,?,?)',id(),q.id,null,'client',actor.email,text(body.body,'Message',2000),now()),audit(db,actor,'document_request.client_note',q.id,'{}',{matterId:q.matter_id})]);
+ await atomic(db,actor,[guard(db,`EXISTS(SELECT 1 FROM ${joinedRequests} WHERE q.id=? AND ${visibleRequest})`,q.id,actor.email,actor.email),stmt(db,'INSERT INTO s_request_notes(id,request_id,upload_id,side,author_email,body,at) VALUES(?,?,?,?,?,?,?)',id(),q.id,null,'client',actor.email,text(body.body,'Message',2000),now()),audit(db,actor,'document_request.client_note',q.id,'{}',{matterId:q.matter_id})]);
  return portalRequests(db,actor,q.matter_id);
 }

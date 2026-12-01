@@ -784,6 +784,18 @@
       "name": "0134_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0135_portal_evidence_chases.sql",
+      "sha256": "72ad7c1595062065f0c828cd42b914bb213c977fb88d532743a7ed18c4697bad",
+      "sql": "CREATE TABLE s_portal_evidence_chases (\n request_id TEXT PRIMARY KEY REFERENCES s_document_requests(id),\n recipient TEXT NOT NULL,\n portal_grant_id TEXT NOT NULL REFERENCES s_portal_grants(id),\n approved_by TEXT NOT NULL,\n approver_id TEXT NOT NULL,\n approver_role TEXT NOT NULL CHECK(approver_role IN ('owner','lawyer')),\n expires_at TEXT NOT NULL,\n max_contacts INTEGER NOT NULL CHECK(max_contacts BETWEEN 1 AND 10),\n contact_count INTEGER NOT NULL DEFAULT 1 CHECK(contact_count BETWEEN 1 AND max_contacts),\n next_contact_at TEXT NOT NULL,\n status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','escalated','stopped')),\n escalated_at TEXT,\n escalation_reason TEXT,\n stop_reason TEXT\n);\nCREATE INDEX s_portal_evidence_chases_due ON s_portal_evidence_chases(status, next_contact_at);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0136_portal_evidence_escalation.sql",
+      "sha256": "a4972d2ca200567b66617fb0f4cd3bce7509a0c72a4450f2ed9ec6baf418cd27",
+      "sql": "ALTER TABLE s_portal_evidence_chases ADD COLUMN escalation_task_id TEXT REFERENCES s_tasks(id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

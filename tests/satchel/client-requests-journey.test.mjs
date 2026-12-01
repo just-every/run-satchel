@@ -106,6 +106,9 @@ test('AGENT-002 counsel authorizes a named portal chase, takes over at the cap, 
   await card.getByText(title+' · open',{exact:true}).waitFor();
   await card.getByText(/2 of 2 contacts used/).waitFor();
   await card.getByText('Escalated to '+lawyerEmail+' · Portal contact limit reached',{exact:false}).waitFor();
+  const escalation=(await h.json(base+'/requests',undefined,h.owner)).requests[0].portalChase;
+  assert.ok(escalation.escalationTaskId);
+  assert.equal((await h.json(base+'/tasks',undefined,h.owner)).find(t=>t.id===escalation.escalationTaskId).owner,lawyerEmail);
   const original='Pages 1, 2 and 3 of the October statement';
   await send('complete.txt',original);
   await counsel.reload();await matters();
