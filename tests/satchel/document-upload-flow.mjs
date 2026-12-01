@@ -87,7 +87,7 @@ export async function proveDocumentUploads(){
   await scan(retainedNotes.documentId,1,activeColleague,403);
   assert.equal(scanner.calls(),0,'Denied requests never reach the scanner');
   await scanner.offline();
-  assert.equal((await scan(doc.id,1)).scanStatus,'failed');
+  assert.equal((await h.json('/documents/'+doc.id+'/scan',{version:1,scanStatus:'clean'},h.owner)).scanStatus,'failed','Only the configured scanner can clear an original');
   assert.equal((await onlineFile(doc.id,'?version=1')).status,423);
   await scanner.online();
   assert.equal((await scan(doc.id,1)).scanStatus,'clean');
@@ -116,6 +116,10 @@ export async function proveDocumentUploads(){
   assert.equal(hash(Buffer.from(await prior.arrayBuffer())),hash(notesBytes),'A flagged sibling version cannot override an exact clean receipt');
   await h.json('/matters/'+m.id+'/access',{email:colleagueAddress,remove:true},h.owner);
   assert.equal((await onlineFile(notesDoc.id,'?version=1',activeColleague)).status,404,'Revocation blocks a previously downloadable version');
+  await h.json('/matters/'+m.id+'/access',{email:colleagueAddress},h.owner);
+  const device=(await h.json('/security/devices',undefined,activeColleague)).currentSessionId;
+  await h.json('/security/devices/'+device+'/revoke',{},activeColleague);
+  assert.equal((await onlineFile(notesDoc.id,'?version=1',activeColleague)).status,401,'A revoked session cannot download a cleared version');
   console.log('PROBE DOC-001 scanned originals: '+(scanner.live?'real local ClamAV':'scanner boundary fixture')+'; exact original SHA-256, refused flagged, failed, private and revoked downloads');
   const backup=await h.request('/api/satchel/backup',undefined,h.owner);assert.equal(backup.status,200);
   const archive=await backup.text();assert.ok(JSON.parse(archive.split('\n')[0]).objects.some(o=>o.sha256===hash(bytes)),'Streamed archive retains the exact completed original');

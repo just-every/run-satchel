@@ -164,6 +164,10 @@ export async function documentFile(db: D1Database, actor: Actor, documentId: str
 async function largeDocumentFile(db:D1Database,actor:Actor,originals:R2Bucket,stored:Data,current:boolean){
  const object=await originals.get(stored.object_key);
  insist(object,'Stored original is unavailable',503);
+ if(object.size!==stored.size){
+  await object.body.cancel();
+  insist(false,'Stored original failed its integrity check',503);
+ }
  const checked=await readOriginalIntegrity(object);
  insist(checked.size===stored.size&&checked.sha256===stored.sha256,'Stored original failed its integrity check',503);
  // Verify the entire original before releasing bytes. The second read must be

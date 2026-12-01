@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8af2c472d2a9e5ca09e1d88b7740f291bcc7848651fd15f97635f892de04c4b3",
+      "sha256": "2b2368ca8ce25a8cc2b2b1fbad99e5c0de90184ef3acf967029ee8468acbe6dd",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fd03cc85b0953a2b26fc867b6ec3875f2628b858b68aa737ab6bc4ea789694b9",
+      "sha256": "ce9ccd5f89d4e04e9b476c1856d755b880e3276e9b8edc004597a0694c9f9573",
       "executable": false
     },
     "DEMO.md": {
@@ -3868,7 +3868,7 @@
       "executable": false
     },
     "src/satchel/documents.ts": {
-      "sha256": "8d2956bd6560a5d6e2facc89fa035f18c30b22ff7169385e1cc5ae3a3e819dec",
+      "sha256": "cd4d9b1f817dfa6be7e69e5beee65eb6ff8bd9d731d03ba9a664e638c88bb57b",
       "executable": false
     },
     "src/satchel/door/business.ts": {
@@ -5320,7 +5320,7 @@
       "executable": false
     },
     "tests/satchel/document-upload-browser.mjs": {
-      "sha256": "96a6bc6f353dd71ede5726ffe2a3738ba62337dd84f0932dce9256fb2df32821",
+      "sha256": "7bd57d03b336d132a6a7ef717ca3a67de26f495c40f76464251f70c8e71314ef",
       "executable": false
     },
     "tests/satchel/document-upload-fixtures.mjs": {
@@ -5328,11 +5328,11 @@
       "executable": false
     },
     "tests/satchel/document-upload-flow.mjs": {
-      "sha256": "e9d0fa60f4e370e82b458d0e6a52710c23607af7e5afa5b4982d96f22e896271",
+      "sha256": "c8b354b53b416fbf08c42bcd4a655799ee8d20a7d9022bcdbe4e35313c9e28ad",
       "executable": false
     },
     "tests/satchel/document-upload-scale.mjs": {
-      "sha256": "a9df3abec6431fe554d4f088136b0575429431610ebb013b654c3fc80c9475e3",
+      "sha256": "237823923e7a8ffd4de69d3b1f5d70362b2b83ef7ec07a4dc27193958331d277",
       "executable": false
     },
     "tests/satchel/expenses-journey.test.mjs": {
@@ -5428,7 +5428,7 @@
       "executable": false
     },
     "tests/satchel/journey.test.mjs": {
-      "sha256": "5ddc3e2d7fb7181f4799aeda28bbb2c44acee29bb3e2451d04883bf020e0070e",
+      "sha256": "ab254ede1c427d774227d480a7a77c008eb54818fdf45c836871ed2aa98493c2",
       "executable": false
     },
     "tests/satchel/leads-journey.test.mjs": {

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import {mkdir,mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {uploadOriginals} from './document-upload-fixtures.mjs';
+import {originalHash} from './document-scan-fixture.mjs';
 import {join} from 'node:path';
-export async function exerciseDocumentUploads(page,h,width){
+export async function exerciseDocumentUploads(page,width,scanner){
  const panel=page.getByRole('region',{name:'Resumable uploads'}),bytes=Buffer.alloc(16*1024*1024,65);bytes.write('%PDF-1.7\nsynthetic-satchel-8\n');
  const original={name:'Resumable-record.pdf',mimeType:'application/pdf',buffer:bytes};
  await panel.getByLabel('Files to transfer').setInputFiles(original);
@@ -30,6 +31,17 @@ export async function exerciseDocumentUploads(page,h,width){
   await doc.getByRole('alert').getByText(/quarantined pending a malware scanner verdict/).waitFor();
   assert.equal(await doc.locator('canvas,img').count(),0,'Quarantined originals produce no preview');
   await doc.getByRole('button',{name:'Close preview',exact:true}).click();
+  await scanner.offline();
+  const downloadLink=doc.getByRole('link',{name:/Download version 1/});
+  await doc.getByRole('button',{name:'Scan version 1 for malware',exact:true}).click();
+  await doc.getByText(/Quarantined — malware scan failed/).waitFor();
+  assert.equal(await downloadLink.count(),0,'A failed scan offers only a retry');
+  await scanner.online();
+  await doc.getByRole('button',{name:'Retry malware scan for version 1',exact:true}).click();
+  await doc.getByText(/Malware scan cleared/).waitFor();
+  const [download]=await Promise.all([page.waitForEvent('download'),downloadLink.click()]);
+  assert.equal(download.suggestedFilename(),original.name);
+  assert.equal(originalHash(await readFile(await download.path())),originalHash(bytes));
   const legacy=page.locator('.document-originals .record').filter({has:page.getByText('Notice.txt',{exact:true})});
   await legacy.getByRole('button',{name:'Append resumable version',exact:true}).click();
   await panel.getByText('Append a quarantined version to', {exact:false}).waitFor();

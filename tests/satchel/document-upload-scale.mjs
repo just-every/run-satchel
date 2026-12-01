@@ -1,14 +1,17 @@
 // Outside push Verify: bounded-memory transport probe of a multi-gigabyte folder.
-// This local R2 receipt grants neither hosted-provider proof nor scanner clearance.
+// Set SATCHEL_CLAMD to scan and download the first 500 MiB original as well.
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {harness,open} from './harness.mjs';
+import {documentScanner} from './document-scan-fixture.mjs';
 // Run explicitly with: node tests/satchel/document-upload-scale.mjs
 async function proveScale(){
 const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
-const h=await harness(),started=Date.now();
+const scanner=process.env.SATCHEL_CLAMD?await documentScanner():undefined,started=Date.now();
+let h;
 try{
+ h=await harness(scanner);
  const m=await open(h,'Synthetic large original folder'),door='/matters/'+m.id+'/document-uploads';
  const {limits}=await h.json(door,undefined,h.owner),size=500*1024*1024,count=5;
  const block=(file,part)=>{
@@ -34,8 +37,19 @@ try{
  }
  const docs=await h.json('/matters/'+m.id+'/documents',undefined,h.owner);assert.equal(docs.length,count);
  for(const f of files){const doc=docs.find(d=>d.title===f.name),v=doc.versions[0];assert.deepEqual([v.size,v.sha256,v.path,v.scanStatus],[f.size,f.sha256,f.path,'quarantined']);assert.equal((await h.request('/api/satchel/documents/'+doc.id+'/file',undefined,h.owner)).status,423);}
+ if(scanner){
+  const file=files[0],doc=docs.find(d=>d.title===file.name);
+  assert.equal((await h.json('/documents/'+doc.id+'/scan',{version:1},h.owner)).scanStatus,'clean');
+  const result=await h.request('/api/satchel/documents/'+doc.id+'/file?version=1&sha256='+file.sha256,undefined,h.owner);
+  assert.equal(result.status,200);
+  assert.match(result.headers.get('content-disposition'),/^attachment;/);
+  const digest=createHash('sha256');let downloaded=0;
+  for await(const chunk of result.body){digest.update(chunk);downloaded+=chunk.length;}
+  assert.equal(downloaded,file.size);assert.equal(digest.digest('hex'),file.sha256);
+  console.log('Real local ClamAV cleared the interrupted 500 MiB original; full download matched its SHA-256');
+ }
  await h.json(door,{requestId,files},h.owner);assert.equal((await h.json(door,undefined,h.owner)).usedAndReservedBytes,count*size);
- console.log('PROBE DOC-001 local-scale: '+JSON.stringify({head,files:count,fileBytes:size,totalBytes:count*size,restartAfterParts:4,serverIntegrity:true,replayOnce:true,quarantined:true,durationMs:Date.now()-started,storage:'real local R2 binding',hosted:false,scannerClearance:false}));
-}finally{await h.close();}
+ console.log('PROBE DOC-001 local-scale: '+JSON.stringify({head,files:count,fileBytes:size,totalBytes:count*size,restartAfterParts:4,serverIntegrity:true,replayOnce:true,quarantinedBeforeScan:true,durationMs:Date.now()-started,storage:'real local R2 binding',hosted:false,scannerClearance:Boolean(scanner)}));
+}finally{await h?.close();await scanner?.close();}
 }
 proveScale().catch(error=>{console.error(error);process.exitCode=1;});
