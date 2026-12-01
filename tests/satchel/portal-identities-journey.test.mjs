@@ -57,7 +57,8 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`CLIENT-001 the princip
   await delegateGrant.getByLabel('Reason for replacing access').fill('Confirmed authority to act for the co-client');
   await delegateGrant.getByRole('button',{name:'Record for review'}).click();
   const review=sharing.getByRole('region',{name:'Review replacement for deleg@example.test'});
-  await review.getByText('deleg@example.test will act for cocl@example.test. Reason: Confirmed authority to act for the co-client').waitFor();
+  await review.getByText('deleg@example.test will act for cocl@example.test.',{exact:true}).waitFor();
+  await review.getByText('Recorded reason Confirmed authority to act for the co-client',{exact:true}).waitFor();
   await review.getByText(/immediately withdraws the current grant and invalidates its document links/).waitFor();
   assert.equal((await delegate.request.get(h.origin+oldDelegateUrl)).status(),200);
   assert.deepEqual(await iconOnly(owner),[]);

@@ -104,6 +104,11 @@ export async function grantPortalReplacement(db:D1Database,actor:Actor,replaceme
 export async function revokePortal(db:D1Database,actor:Actor,grantId:string,body:Data){
  human(actor);need(actor,'owner');const g=await stmt(db,'SELECT * FROM s_portal_grants WHERE id=? AND revoked_at IS NULL',grantId).first<Data>();insist(g,'Active portal grant not found',404);
  await matter(db,actor,g.matter_id);const reason=text(body.reason,'Reason for withdrawing',1000);
- await atomic(db,actor,[...matterGuard(db,actor,g.matter_id),stmt(db,'UPDATE s_portal_grants SET revoked_by=?,revoked_at=?,revoke_reason=? WHERE id=? AND revoked_at IS NULL',actor.email,now(),reason,g.id),audit(db,actor,'portal.revoked',g.id,JSON.stringify({email:g.email,matterId:g.matter_id}),{matterId:g.matter_id})]);
+ await atomic(db,actor,[
+  ...matterGuard(db,actor,g.matter_id),
+  guard(db,'EXISTS(SELECT 1 FROM s_portal_grants WHERE id=? AND revoked_at IS NULL)',g.id),
+  stmt(db,'UPDATE s_portal_grants SET revoked_by=?,revoked_at=?,revoke_reason=? WHERE id=?',actor.email,now(),reason,g.id),
+  audit(db,actor,'portal.revoked',g.id,JSON.stringify({email:g.email,matterId:g.matter_id}),{matterId:g.matter_id}),
+ ]);
  return matterPortal(db,actor,g.matter_id);
 }

@@ -51,7 +51,8 @@ function DelegateReplacement({grant,clients,run}:{grant:Row;clients:Row[];run:Ru
   </details>
   {reviewed&&<section aria-label={'Review replacement for '+grant.email}>
    <h3>Review delegate replacement</h3>
-   <p>{grant.email} will act for {reviewed.delegateOf}. Reason: {reviewed.reason}</p>
+   <p>{grant.email} will act for {reviewed.delegateOf}.</p>
+   <p><strong>Recorded reason</strong> {reviewed.reason}</p>
    <p>Granting this replacement immediately withdraws the current grant and invalidates its document links.</p>
    <Form label="Grant replacement" submit={()=>run(()=>api('/portal-replacements/'+reviewed.id+'/grant',{confirmed:true}),'Delegate access replaced')}>{null}</Form>
   </section>}

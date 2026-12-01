@@ -191,5 +191,16 @@ test('CLIENT-011 a reviewed delegate replacement revokes its old download links 
   assert.equal(new URL(newUrl,h.origin).searchParams.get('grant'),grantId);
   await checkBytes(newUrl,files[1][1]);
   await checkBytes(await download(files[0][0]),files[0][1]);
+
+  const next=(await h.json('/portal-grants/'+grantId+'/replacements',{delegateOf:original,reason:'Another reviewed change'},h.owner))
+   .grants.find(g=>g.id===grantId).replacement;
+  const [grantDecision,withdrawal]=await Promise.all([
+   h.request('/api/satchel/portal-replacements/'+next.id+'/grant',{confirmed:true},h.owner),
+   h.request('/api/satchel/portal-grants/'+grantId+'/revoke',{reason:'Withdraw current authority'},h.owner),
+  ]);
+  assert.equal([grantDecision,withdrawal].filter(r=>r.status===200).length,1,'Only one decision can retire the current grant');
+  const revoked=(await h.json('/audit?matterId='+m.id+'&action=portal.revoked',undefined,h.owner)).records;
+  assert.equal(revoked.filter(r=>r.objectId===grantId).length,1);
+  assert.equal((await h.request(newUrl,undefined,delegate)).status,404);
  }finally{await h.close();}
 });

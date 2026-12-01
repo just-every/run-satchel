@@ -4212,7 +4212,7 @@
       "executable": false
     },
     "src/satchel/portal.ts": {
-      "sha256": "149270f4969a755b303c321fff0fb488b835b7c72b6719190ed1bbbe52bdee02",
+      "sha256": "806ce6e8076dd4a338403484fdf9485bb4805b3ee7f59a4af96d7fbdddded189",
       "executable": false
     },
     "src/satchel/prebill-fee-occurrences.ts": {
@@ -4728,7 +4728,7 @@
       "executable": false
     },
     "src/ui/client-portal.tsx": {
-      "sha256": "36a1527f48a63f9170c94e5ca6e93e8daff3c4629738ab5a21e808128c9a6ad2",
+      "sha256": "913424293f4b9be153e9d0d08db60c63d27d6d83e4505bfa0cf51deff614be89",
       "executable": false
     },
     "src/ui/client-requests.tsx": {
@@ -5528,11 +5528,11 @@
       "executable": false
     },
     "tests/satchel/portal-identities-journey.test.mjs": {
-      "sha256": "f52b54bbb9648d1a2ba30ec4be561c4c59d7242adade9a66b7c11ac190e0d010",
+      "sha256": "0c7e62c1269d539a27a4c3a329f18542efbd91d1adb13930b1b62fb125ec40bf",
       "executable": false
     },
     "tests/satchel/portal-identities.test.mjs": {
-      "sha256": "54a016fb566d92786cec359d4a4116d9b071f463d18740594d72c29205603bab",
+      "sha256": "8145d9b0b93332c02dc2f7e4077e740c2fa0396be9f5b10b57d8cc9217499296",
       "executable": false
     },
     "tests/satchel/portal-threads-journey.test.mjs": {
