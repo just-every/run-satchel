@@ -61,6 +61,7 @@ export async function savePaymentProfile(db:D1Database,actor:Actor,matterId:stri
 
 async function reviewInvoice(db:D1Database,invoice:Data,profile:Data|undefined,history:Data[],asOf:string) {
  if(invoice.status==='void')return {message:'Invoice is void'};
+ if(invoice.invoice_date>asOf)return {message:'Invoice date has not arrived'};
  if(!profile||profile.kind==='none'||profile.signed_date>invoice.invoice_date)return {message:'No recorded signed terms authorize a charge for this invoice'};
  const termsDue=plusDays(invoice.invoice_date,profile.terms_days);
  // Older branded issues did not retain the due date as a structured field.

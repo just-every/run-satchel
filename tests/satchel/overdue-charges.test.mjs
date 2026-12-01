@@ -35,6 +35,7 @@ test('BILL-014 reviews signed overdue charges, excludes protected balances and r
   }
   const interest=await issue(m,'Interest invoice',10050),planBill=await issue(m,'Installments invoice',8000);
   const grace=await issue(m,'At end of grace',5000,shift(today,-40));
+  const future=await issue(m,'Future invoice',5000,'9999-12-31');
   const uncovered=await issue(other,'Matter with no charge terms',10050);
   const template=await h.json('/invoice-templates',invoiceTemplate(null,{dueDays:30}),owner);
   const branded=await issue(m,'Invoice with later due date',10050,aged,template.id);
@@ -61,6 +62,7 @@ test('BILL-014 reviews signed overdue charges, excludes protected balances and r
   assert.equal(find(await state(),grace).graceThrough,today);
   assert.match(find(await state(),branded).message,/Within payment terms/);
   assert.equal(find(await state(),grace).draft,undefined);
+  assert.match(find(await state(),future).message,/Invoice date has not arrived/);
   const draft=find(await state(m,'',billing.cookie),interest).draft;
   assert.equal(draft.profileId,profile.id);
   assert.equal(draft.eligibleCents,10050,'The separate trust balance contributes nothing');
