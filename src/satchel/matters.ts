@@ -11,6 +11,7 @@ import { matterIdentity } from './numbering';
 // src/core/features/records/repository.ts @ 38cef87571a413802dbaa7aa6afbab332d8cd778.
 import { firmSettings } from './firm';
 import { proposeRuns } from './workflow-runs';
+import { allows } from './role-areas';
 import { atomic, audit, human, id, insist, matter, need, now, rows, stmt, text, type Actor, type Data } from './model';
 export type MoveConflictScope = { jobId: string; sourceId: string };
 export async function conflictSearch(db: D1Database, actor: Actor, body: Data, move?: MoveConflictScope) {
@@ -70,7 +71,7 @@ export async function workspace(db: D1Database, actor: Actor) {
  const canInspectAudit=actor.role==='owner'||!!await stmt(db,`SELECT 1 FROM s_ethical_walls w JOIN s_wall_members m ON m.matter_id=w.matter_id AND m.email=w.custodian_email WHERE w.custodian_email=? AND w.dissolved_at IS NULL`,actor.email).first();
  const firm=(await firmSettings(db)).settings;
  const practiceAreas=actor.grants?.settings==='none'?[]:firm?.practiceAreas??await rows(db,'SELECT code,name FROM s_practice_areas ORDER BY position,code');
- return {actor,canInspectAudit,matters,members,proposals:proposals.map(p=>({...p,payload:JSON.parse(p.payload)})),firm,practiceAreas};
+ return {actor,canInspectAudit,matters,members,proposals:proposals.filter(p=>p.kind!=='time'||allows(actor,'billing','read')).map(p=>({...p,payload:JSON.parse(p.payload)})),firm,practiceAreas};
 }
 export async function matterDetail(db: D1Database, actor: Actor, matterId: string) {
  const m=await matter(db,actor,matterId);

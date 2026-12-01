@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "86c0481f3ab9ec890802ec379691ee75abcf75cb242b5176935f22f0a0a0a4c7",
+      "sha256": "1aec363b0a74f3c0141a76dba5bf9f096b215d1c6d1b9d75e3c1b823eaa28b90",
       "executable": false
     },
     "agent-surface.json": {
@@ -156,7 +156,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "cbac5da042158a23e8e17771f3043dbafdda9f18cb85487700caf78f9e56c92a",
+      "sha256": "75a4a6d664aea988c4cb6d1558b81c41821fb5589fd493078ad99103f2b5614d",
       "executable": false
     },
     "base-copies.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0786ef688113a8b2529b03510b8de49e208af8e88c646ea05820a1babe4b098f",
+      "sha256": "0cc17727cc5fbfddd48a147963ef438969fe7630292b8cd886b328f90ac27210",
       "executable": false
     },
     "DEMO.md": {
@@ -212,7 +212,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "42744f87226ba583318cf4641d28335b695e40bc47253cdd51c9a650b6d756ec",
+      "sha256": "b4a45bc0e47c2e7bab525fe2ce921579f300c3edba85b3c4f5f90e4168ee0f44",
       "executable": false
     },
     "docs/client-portal.md": {
@@ -3784,7 +3784,7 @@
       "executable": false
     },
     "src/satchel/agent-authority.ts": {
-      "sha256": "5a0ecd0e59cf2da90f3954c366998659d926abab32f3ae57381a85aa1dc400fe",
+      "sha256": "b0b6b9b529876a6546189015f0c86c3cd0dafb04edf56c6994ba5e29e5753bd2",
       "executable": false
     },
     "src/satchel/agent-context.ts": {
@@ -3792,15 +3792,19 @@
       "executable": false
     },
     "src/satchel/agent-jobs.ts": {
-      "sha256": "657517bd3b74ef4f489153f3b31c5aa88376f9d997e255eb812216ff40bcc497",
+      "sha256": "fcf16ccb111f6a05d6e0bd46f08a469b486ce65ab6cdfd4876eb834028b3058b",
       "executable": false
     },
     "src/satchel/agent-preparations.ts": {
-      "sha256": "21662e8ef8f52bd5b67c15b805f3014ccbe122ed440360cf3e22e29530ff3442",
+      "sha256": "6ab268b83722302f2acddb4e3227ef929acdac386e423636ad40b1a088547555",
+      "executable": false
+    },
+    "src/satchel/agent-report.ts": {
+      "sha256": "c35e8cea563b75c7c2035da55f7e36abeff36e570e1eb211457e853fbd72c183",
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "23b150e36bea6858133f0c6dba5df92fcc379a2c12ab7ce816a582be12ff1b37",
+      "sha256": "1c93d6b4e65ed4b08c9335e4b394c1b27d06f06e7f1701276d115594a0ed3dda",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -4296,7 +4300,7 @@
       "executable": false
     },
     "src/satchel/matters.ts": {
-      "sha256": "7ca13732d952935dcb49accc68eb1bebaa960a028263b910eafeaa9705a86301",
+      "sha256": "94caa8022b3c6fc41a11cbedd8392480e5f4a0d93cf89923ea7de9342b34ce7c",
       "executable": false
     },
     "src/satchel/microsoft-authority.ts": {
@@ -4400,7 +4404,7 @@
       "executable": false
     },
     "src/satchel/proposals.ts": {
-      "sha256": "b348bec6cebb8e90183c0ac0a79c1814d649d65b3bb0a52c8303dfe21b2555fd",
+      "sha256": "2a11e749784a85e87a920668d5a34ea71b80f4492ac3c9bca46310ee7c33aa08",
       "executable": false
     },
     "src/satchel/providers.ts": {
@@ -4432,7 +4436,7 @@
       "executable": false
     },
     "src/satchel/report-data.ts": {
-      "sha256": "74dbd528f131fab4b0c43689fcd91d51a0c638eb185a6b1f05a7d85d964d29de",
+      "sha256": "8fcde3a4b4fc2eaac5e925c60c2ea6f874ae7002712ed6f702d1f820ec28b574",
       "executable": false
     },
     "src/satchel/report-export.ts": {
@@ -4472,7 +4476,7 @@
       "executable": false
     },
     "src/satchel/role-areas.ts": {
-      "sha256": "0a936a2142d07c57465946848d136bef878d5a7b7085fafada526ccf4d1d4ae6",
+      "sha256": "cd65647db636224391192c66bee1e25cdae39210a81211a4d907986af6ac03ec",
       "executable": false
     },
     "src/satchel/role-doors.ts": {
@@ -4592,7 +4596,7 @@
       "executable": false
     },
     "src/satchel/timesheets.ts": {
-      "sha256": "2eb9116b6ce0bf9dfda51e823d5f61571b4e3de5d2ccad596909f46c4d693396",
+      "sha256": "33c3e634acf84bb4931fb21eb5fe85f703749aa61ac461d6186b02664195ddd4",
       "executable": false
     },
     "src/satchel/trust-check-operating.ts": {
@@ -4880,7 +4884,7 @@
       "executable": false
     },
     "src/ui/billing.tsx": {
-      "sha256": "5318ac0f0cee0c6d456ac7e1685d2e31dde7e0f33760e68b24b349acca66540d",
+      "sha256": "96fe3d51b117bb11cd27c78acfab59230b0bfee7f8f54e7b938b3f8428402cb0",
       "executable": false
     },
     "src/ui/booking-public.tsx": {
@@ -5184,7 +5188,7 @@
       "executable": false
     },
     "src/ui/proposals.tsx": {
-      "sha256": "0c0400c806942eb278594100b403ca4fc42f5357827dbf06b7fbe0aefdab1e69",
+      "sha256": "a7f5c05e478f00eba7a242e68face44358d14209181bde7609345f268170b0d3",
       "executable": false
     },
     "src/ui/providers.tsx": {
@@ -5208,7 +5212,7 @@
       "executable": false
     },
     "src/ui/reports.tsx": {
-      "sha256": "a1a7d3efbfde7fa5a38269a8eddcb4642d6c4e96c07627febfdcb6c86382ce57",
+      "sha256": "9a6b2e97f873ff8a0d0b236a9a722f6534d3e0660d52642020b8c7bf0b19e456",
       "executable": false
     },
     "src/ui/retention.tsx": {
@@ -5328,7 +5332,7 @@
       "executable": false
     },
     "src/ui/workspace.tsx": {
-      "sha256": "dcb129d87bcd68c6ef031ab410d9e31a5ac50712f871fb8967b87ce9acc4ab1d",
+      "sha256": "c46c9855fe6fd805a0a17c3559999161da05201e4474e81dbbc7d8a0b180cea6",
       "executable": false
     },
     "src/ui/writeoff-corrections.tsx": {
@@ -5804,11 +5808,11 @@
       "executable": false
     },
     "tests/satchel/reports-journey.test.mjs": {
-      "sha256": "d2fe451c2cf27fc0ff839a56bc3d50f30f6349f6bc92bc809c5007e5255d1154",
+      "sha256": "d7a202d13fd096cea7f4d05a8250364e1502d0fa9412d19fa2a4f6028e171008",
       "executable": false
     },
     "tests/satchel/reports.test.mjs": {
-      "sha256": "94712c11338d74ebfbe8e303ad344019b429e85fb495d2aa96dea82eb6eb2203",
+      "sha256": "9e10bd04ff675dd4cde5ac3bea8895c1ba91073986d70599397c010ad6717590",
       "executable": false
     },
     "tests/satchel/roles-journey.test.mjs": {

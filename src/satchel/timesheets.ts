@@ -1,4 +1,4 @@
-import {matterScope} from './matter-scope';
+import {matterScope,wallAllows} from './matter-scope';
 // TIME-001: weekly timesheets of draft entries. A timekeeper edits durations,
 // billability and UTBMS codes, rejects drafts, and posts a day or week once.
 import {atomic,audit,date,id,insist,integer,matter,now,rows,stmt,text,type Actor,type Data} from './model';
@@ -52,7 +52,7 @@ export async function addDraft(db:D1Database,actor:Actor,body:Data) {
  timekeeper(actor);
  const matterId=text(body.matterId,'Matter',100);await matter(db,actor,matterId);
  insist(typeof body.billable==='boolean','Say whether the work is billable');
- const clock=await firmClock(db),draftId=id(),at=now(),day=date(body.date),minutes=integer(body.minutes,'Minutes',1,1440);
+ const clock=await firmClock(db),draftId=actor.approval?.resultId??id(),at=now(),day=date(body.date),minutes=integer(body.minutes,'Minutes',1,1440);
  const rate=body.rateCents===undefined?clock.rateCents:integer(body.rateCents,'Hourly rate in USD cents',0,100000000);
  const coding={task:task(body.utbmsTask),activity:activity(body.utbmsActivity),expense:null};await checkCodes(db,coding);
  await atomic(db,actor,[accessGuard(db,actor,matterId),stmt(db,"INSERT INTO s_time_drafts(id,owner_email,matter_id,date,minutes,rate_cents,rate_source,description,billable,utbms_task,utbms_activity,source,status,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'timesheet','draft',?,?,?)",draftId,actor.email,matterId,day,minutes,rate,body.rateCents===undefined?'schedule':'entry',text(body.description,'Work description',2000),body.billable?1:0,coding.task,coding.activity,id(),at,at),audit(db,actor,'time.draft_added',draftId,JSON.stringify({matterId,date:day,minutes}),{matterId})]);
@@ -82,9 +82,13 @@ export async function postTime(db:D1Database,actor:Actor,body:Data) {
  const from=date(body.from),to=date(body.to);insist(from<=to&&to<=addDays(from,6),'Post one day or one week at a time');
  const live=await stmt(db,`SELECT t.description,m.matter_number FROM s_timers t JOIN s_matters m ON m.id=t.matter_id WHERE t.owner_email=? AND t.status='running' AND ${matterScope('t.matter_id')}`,actor.email,actor.role,actor.email).first<Data>();
  insist(!live,`Pause or stop your running timer (${live?.matter_number} · ${live?.description}) before posting`,409);
+ // A draft behind an ethical wall is outside this posting run. Validate the
+ // ordinary matter grant for each remaining draft before posting anything.
  const drafts=await rows(db,`SELECT d.*,m.client,s.id activity_id,s.start_minute activity_start
   FROM s_time_drafts d JOIN s_matters m ON m.id=d.matter_id LEFT JOIN s_time_activity s ON s.draft_id=d.id
-  WHERE d.owner_email=? AND d.status='draft' AND d.date BETWEEN ? AND ? ORDER BY d.date,d.created_at,d.id`,actor.email,from,to);
+  WHERE d.owner_email=? AND d.status='draft' AND d.date BETWEEN ? AND ?
+   AND EXISTS(SELECT 1 FROM (SELECT ? email) reader WHERE ${wallAllows('d.matter_id','reader.email')})
+  ORDER BY d.date,d.created_at,d.id`,actor.email,from,to,actor.email);
  const pricing=await loadPricing(db),at=now(),writes:D1PreparedStatement[]=[guard(db,"NOT EXISTS(SELECT 1 FROM s_timers WHERE owner_email=? AND status='running')",actor.email),pricingGuard(db,pricing)],posted:string[]=[],last=new Map<string,string>();
  for(const d of drafts) {
   await matter(db,actor,d.matter_id);

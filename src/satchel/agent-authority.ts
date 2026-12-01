@@ -3,7 +3,8 @@ import {documentGuard,matterGuard,visibleDocument} from './documents';
 import {matterScope,matterScopeFor} from './matter-scope';
 import {portalAccess} from './portal';
 
-export const preparationActions=['context','prepare-matter','prepare-bill','prepare-deadline','prepare-demand'];
+export const preparationActions=['context','prepare-matter','prepare-bill','prepare-deadline','prepare-demand','prepare-time'];
+export const isBillingPreparation=(action:unknown)=>action==='prepare-bill'||action==='prepare-time';
 export function instant(value:unknown,label:string){const raw=text(value,label,40),at=Date.parse(raw);insist(Number.isFinite(at),'Use an ISO instant for '+label);return new Date(at).toISOString();}
 export function agentOwner(actor:Actor){human(actor);need(actor,'owner');}
 export const guard=(db:D1Database,sql:string,...values:any[])=>{const g=id();return [stmt(db,'INSERT INTO s_guard VALUES(?,CASE WHEN ('+sql+') THEN 1 ELSE 0 END)',g,...values),stmt(db,'DELETE FROM s_guard WHERE id=?',g)];};

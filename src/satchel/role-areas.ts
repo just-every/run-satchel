@@ -55,7 +55,7 @@ export const areaRules:[RegExp,string[]][]=[
  rule('/matters/'+seg+'/demands(?:/'+any+')?',['documents']),
  rule('/matters',open),rule('/matters/'+seg,open),
  rule('/matters/'+seg+'/(requests|threads|notes|timeline|client-shares|portal-preview|access|wall|restrictions/remove|stage|stage-profile|stage-transition|tasks|tasks/bulk|calendar|appointments|deadlines|workflows|workflow-preview|workflow-runs)',open),
- rule('/(saved-reports|saved-reports/'+seg+'/export|leads/report|reports|reports/export|report-schedules|report-schedules/'+seg+'/recipients/remove|report-exceptions/'+seg+'/resolve|report-summaries)',['reports']),
+ rule('/(saved-reports|saved-reports/'+seg+'/export|leads/report|reports|reports/export|reports/recovered-work|report-schedules|report-schedules/'+seg+'/recipients/remove|report-exceptions/'+seg+'/resolve|report-summaries)',['reports']),
  rule('/(leads|leads/'+seg+'|leads/'+seg+'/(intake|merge)|lead-stages|contacts|contacts/'+seg+'|contacts/'+seg+'/'+seg+'|contacts/merge|contacts/merge-preview|conflicts|conflicts/'+seg+'/(review|disposition|referrals|dispose))',['contacts']),
  rule('/(matters/'+seg+'/(chronologies|chronologies/'+seg+'|productions|documents|document-sets|document-sets/'+seg+'|assembly)|chronologies/'+seg+'/publish|productions/'+seg+'/'+any+'|assembly/'+any+'|documents/'+seg+'/'+any+'|document-requests/'+seg+'/receive|retention|holds|holds/'+seg+'/release|intake/files/'+seg+'|conflict-waivers/'+seg+'/file|v1/documents/'+seg+'/file|v1/matters/'+seg+'/documents)',['documents']),
  rule('/bills/'+seg+'/payer-split',['billing','rates:all']),

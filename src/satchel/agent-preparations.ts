@@ -1,17 +1,23 @@
-import {atomic,audit,insist,stmt,text,type Actor,type Data} from './model';
-import {authorizedDelegation,guard,liveAgentGuards} from './agent-authority';
+import {atomic,audit,date,insist,integer,stmt,text,type Actor,type Data} from './model';
+import {authorizedDelegation,guard,isBillingPreparation,liveAgentGuards} from './agent-authority';
 import {prepareDemand} from './assembly';
 import {demandLocation,demandSourceFence,readDemandPage} from './demand-sources';
 import {propose} from './proposals';
 import {requireArea} from './role-areas';
 
-const fields:Record<string,string[]>={matter:['title','client','adverse','aliases'],bill:['matterId','title','date','entryIds'],deadline:['matterId','title','date','timezone','source','kind','documentId','version']};
-type ProposalAction='prepare-matter'|'prepare-bill'|'prepare-deadline';
+const fields:Record<string,string[]>={matter:['title','client','adverse','aliases'],bill:['matterId','title','date','entryIds'],deadline:['matterId','title','date','timezone','source','kind','documentId','version'],time:['matterId','title','date','minutes','billable','source','documentId','version']};
+type ProposalAction='prepare-matter'|'prepare-bill'|'prepare-deadline'|'prepare-time';
 export function preparationPayload(action:string,b:Data,d:Data){
  const kind=action.replace(/^prepare-/,''),allowed=fields[kind];insist(allowed,'Only native preparation actions are permitted',403);
  insist(b&&typeof b==='object'&&!Array.isArray(b)&&Object.keys(b).every(k=>allowed.includes(k)),'Preparation contains an unsupported action or authority field',403);
  if(kind!=='matter')insist(b.matterId===d.matter_id,'Matter outside this delegation',403);
  text(b.title,'Preparation title',500);if(kind==='matter'){text(b.client,'Client',200);text(b.adverse,'Adverse party',200);}
+ if(kind==='time'){
+  date(b.date);integer(b.minutes,'Minutes',1,1440);text(b.source,'Source citation',1000);
+  insist(typeof b.billable==='boolean','Say whether the work is billable');
+  if(b.documentId!==undefined)text(b.documentId,'Document ID',100);
+  insist(b.version===undefined||b.documentId,'Select a document for the source version');
+ }
  return {kind,payload:b};
 }
 export function prepareAgent(db:D1Database,actor:Actor,delegationId:string,action:ProposalAction,b:Data):ReturnType<typeof propose>;
@@ -19,7 +25,7 @@ export function prepareAgent(db:D1Database,actor:Actor,delegationId:string,actio
 export function prepareAgent(db:D1Database,actor:Actor,delegationId:string,action:string,b:Data):ReturnType<typeof propose>|ReturnType<typeof prepareDemand>;
 export async function prepareAgent(db:D1Database,actor:Actor,delegationId:string,action:string,b:Data){
  try{
-  if(action==='prepare-bill')requireArea(actor,'billing','write');
+  if(isBillingPreparation(action))requireArea(actor,'billing','write');
   const d=await authorizedDelegation(db,actor,delegationId,action);
   if(action==='prepare-demand'){
    requireArea(actor,'documents','write');
