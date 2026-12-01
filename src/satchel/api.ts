@@ -20,7 +20,7 @@ import {listPortalMatterUpdates,replyToMatterUpdate} from './matter-update-porta
 import {listProductionShares,releaseProduction,recallProductionShare,inviteProductionRecipient,recipientProductionState,recipientProductionFile} from './production-shares';
 import {revenueState,approveRevenueRule,approveRevenueAllocation} from './revenue';
 import {listBulkWork,prepareBulkWork,repairBulkRow,postBulkWork} from './bulk-work';
-import {recordOffline,offlineReceipt,offlineAction,writeOffInvoice} from './offline-payments';
+import {offlinePaymentOptions,recordOffline,offlineReceipt,offlineAction,writeOffInvoice} from './offline-payments';
 import {economics,exportEconomics} from './economics';
 import {approveStaffCost,saveStaffCost,approveSavedStaffCost,staffCosts} from './staff-costs';
 import {prebillRuns,prebillRun,preparePrebillRun} from './prebill-runs';
@@ -624,6 +624,7 @@ api.get('/api/satchel/invoice-template-defaults',as((a,c)=>invoiceTemplateDefaul
 api.post('/api/satchel/invoice-template-defaults',as(async(a,c)=>invoiceTemplateDefaults(db(c),a,await body(c))));
 api.post('/api/satchel/invoice-templates/:id/retire',as(async(a,c)=>retireInvoiceTemplate(db(c),a,param(c),await body(c))));
 
+api.get('/api/satchel/matters/:id/offline-payment-options',as((a,c)=>offlinePaymentOptions(db(c),a,param(c),c.req.query('payer'))));
 api.post('/api/satchel/offline-payments',as(async(a,c)=>recordOffline(db(c),a,await body(c))));
 api.get('/api/satchel/offline-payments/:id',as((a,c)=>offlineReceipt(db(c),a,param(c))));
 api.post('/api/satchel/offline-payments/:id/actions',as(async(a,c)=>offlineAction(db(c),a,param(c),await body(c))));

@@ -146,6 +146,7 @@ test('BILL-003 billing approves one USD invoice, isolates payer PDFs and credits
   const collisionPath='/matters/'+collision.id;
   await h.json(collisionPath+'/access',{email:'billing@example.test'},h.owner);
   const ordinary=await approvedBill(h,collision,20000,'Ordinary invoice for a different company');
+  await h.json('/invoices/issue',{bills:[{id:ordinary.id,revision:ordinary.revision}]},h.owner);
   await h.json('/offline-payments/'+resubmitted.id+'/actions',{requestKey:'credit-to-unrelated-client',kind:'allocate',
    reason:'Unrelated client name matches the insurer email',allocations:[{billId:ordinary.id,cents:1000}]},billing,409);
   await h.json('/offline-payments',{...payment,requestKey:'ambiguous-payer',allocations:undefined,oldestFirst:true},billing,409);

@@ -1,21 +1,52 @@
 import {atomic,audit,date,Fault,human,id,insist,integer,matter,need,now,rows,stmt,text,type Actor,type Data} from './model';
+import {matterScope} from './matter-scope';
 import {accessGuard,guard} from './trust-guards';
+import {accountWallScope} from './trust-wall-scope';
 import {requireArea} from './role-areas';
 import {invoiceSplit,noInvoiceSplitSql,payerShareInvoiceFunds,payerSharePaidGuard} from './invoice-splits';
 import {invoiceFunds,invoiceAvailableGuard} from './trust-transfers';
-import {accountWallScope} from './trust-wall-scope';
 
 function staff(actor:Actor){human(actor);need(actor,'owner','billing');requireArea(actor,'billing','write');requireArea(actor,'bank','full');}
-const visibleOperatingAccount=`SELECT 1 FROM s_trust_accounts a CROSS JOIN (SELECT ? email) viewer
- WHERE a.id=? AND a.kind='operating' AND ${accountWallScope('a.id','viewer.email')}`;
+const operatingAccounts=`FROM s_trust_accounts a CROSS JOIN (SELECT ? email) viewer
+ WHERE a.kind='operating' AND ${accountWallScope('a.id','viewer.email')}`;
+const visibleOperatingAccount=`SELECT 1 ${operatingAccounts} AND a.id=?`;
 function operatingAccountGuard(db:D1Database,actor:Actor,account:string){
  // Keep the existing account predicate out of the guard's nested WHERE
  // expression so it compiles under D1's SQL expression-depth limit.
  return stmt(db,`WITH visible_account AS MATERIALIZED (${visibleOperatingAccount})
   INSERT INTO s_guard(id,ok) SELECT ?,0 WHERE NOT EXISTS(SELECT 1 FROM visible_account)`,actor.email,account,id());
 }
+// Approved settlement fees can receive matching collections before numbered issue.
+const invoicePayable="(COALESCE(json_extract(b.snapshot,'$.numberingCutover'),0)=0 OR json_extract(b.snapshot,'$.feePlan.kind')='settlement' OR EXISTS(SELECT 1 FROM s_invoice_issues i WHERE i.bill_id=b.id))";
+const invoicePayer=`COALESCE((SELECT payer FROM s_invoice_issue_details i WHERE i.bill_id=b.id),
+ json_extract(b.snapshot,'$.prebill.payer'),m.client)`;
+const liveInvoice=`b.status IN('approved','exported') AND b.corrects_bill_id IS NULL AND ${invoicePayable}`;
+const payerInvoices=`FROM s_bills b JOIN s_matters m ON m.id=b.matter_id WHERE ${invoicePayer}=? AND ${liveInvoice} AND ${noInvoiceSplitSql('b.id')}`;
+const oldestOrder="ORDER BY json_extract(b.snapshot,'$.date'),b.created_at,b.id";
+export async function offlinePaymentOptions(db:D1Database,actor:Actor,matterId:string,selectedPayer?:string){
+ staff(actor);
+ const m=await matter(db,actor,matterId);
+ const recorded=await rows(db,`SELECT DISTINCT ${invoicePayer} payer FROM s_bills b
+  JOIN s_matters m ON m.id=b.matter_id WHERE m.id=? AND ${liveInvoice} AND ${noInvoiceSplitSql('b.id')} ORDER BY payer`,matterId);
+ const payers=[...new Set<string>([m.client,...recorded.map(r=>r.payer)])];
+ const payer=selectedPayer??m.client;
+ insist(payers.includes(payer),'Payer not found on this matter',404);
+ const candidates=await rows(db,`SELECT b.id,json_extract(b.snapshot,'$.title') title,
+  json_extract(b.snapshot,'$.date') workDate,m.matter_number matterNumber,
+  COALESCE((SELECT number FROM s_invoice_issues WHERE bill_id=b.id),json_extract(b.snapshot,'$.ledes.invoiceNumber')) number
+  ${payerInvoices} AND ${matterScope('m.id')} ${oldestOrder}`,payer,actor.role,actor.email);
+ const bills=[];
+ for(const b of candidates){
+  const f=await invoiceFunds(db,b.id);
+  if(f.reservable_cents>0)bills.push({id:b.id,title:b.title,workDate:b.workDate,
+   matterNumber:b.matterNumber,number:b.number,dueCents:f.due_cents,availableCents:f.reservable_cents});
+ }
+ const accounts=await rows(db,`SELECT a.id,a.name ${operatingAccounts} ORDER BY a.created_at,a.id`,actor.email);
+ return {payer,payers,bills,accounts};
+}
 async function billAccess(db:D1Database,actor:Actor,billId:string){
- const b=await stmt(db,'SELECT b.*,m.client FROM s_bills b JOIN s_matters m ON m.id=b.matter_id WHERE b.id=?',billId).first<Data>();
+ const b=await stmt(db,`SELECT b.*,${invoicePayer} payer,${invoicePayable} payable
+  FROM s_bills b JOIN s_matters m ON m.id=b.matter_id WHERE b.id=?`,billId).first<Data>();
  insist(b,'Invoice not found',404);await matter(db,actor,b.matter_id);return b;
 }
 async function receiptAccess(db:D1Database,actor:Actor,receiptId:string){
@@ -39,8 +70,8 @@ async function allocations(db:D1Database,actor:Actor,payer:string,input:unknown,
   const b=await billAccess(db,actor,billId),split=await invoiceSplit(db,billId);
   const [share]=split?await payerShareInvoiceFunds(db,billId,payer.toLowerCase()):[];
   if(split)insist(share&&await stmt(db,'SELECT 1 FROM s_invoice_issues WHERE bill_id=?',billId).first(),'Choose an issued invoice for the approved payer',409);
-  else insist(b.client===payer,'Every invoice must belong to the recorded payer',409);
-  insist(['approved','exported'].includes(b.status)&&!b.corrects_bill_id,'Choose a live approved original invoice',409);
+  else insist(b.payer===payer,'Every invoice must belong to the recorded payer',409);
+  insist(['approved','exported'].includes(b.status)&&!b.corrects_bill_id&&b.payable,'Choose a live issued, legacy, or approved settlement invoice',409);
   const f=await invoiceFunds(db,billId);const cents=integer(a.cents,'Allocated USD cents',1,100000000000);
   insist(cents<=left&&cents<=f.reservable_cents&&(!share||cents<=share.dueCents),'Allocation exceeds available credit or unpaid unreserved invoice balance',409);left-=cents;
   result.push({billId,cents,bill:b,funds:f,share});
@@ -51,7 +82,7 @@ async function allocations(db:D1Database,actor:Actor,payer:string,input:unknown,
 }
 function allocationGuards(db:D1Database,actor:Actor,aa:Data[]){return aa.flatMap(a=>[
  accessGuard(db,actor,a.bill.matter_id),
- guard(db,"EXISTS(SELECT 1 FROM s_bills b JOIN s_matters m ON m.id=b.matter_id WHERE b.id=? AND b.revision=? AND b.status IN('approved','exported') AND m.client=?)",a.billId,a.bill.revision,a.bill.client),
+ guard(db,`EXISTS(SELECT 1 FROM s_bills b JOIN s_matters m ON m.id=b.matter_id WHERE b.id=? AND b.revision=? AND b.status IN('approved','exported') AND ${invoicePayer}=?)`,a.billId,a.bill.revision,a.bill.payer),
  invoiceAvailableGuard(db,a.billId,a.funds.reservable_cents),
  a.share?payerSharePaidGuard(db,a.billId,a.share.recipient,a.share.paidCents)
   :guard(db,noInvoiceSplitSql('?'),a.billId),
@@ -75,9 +106,9 @@ export async function recordOffline(db:D1Database,actor:Actor,b:Data){
   const candidates=await rows(db,`SELECT b.id,b.matter_id,s.bill_id split,json_extract(p.value,'$.contactId') contact_id
    FROM s_bills b JOIN s_matters m ON m.id=b.matter_id
    LEFT JOIN s_invoice_splits s ON s.bill_id=b.id LEFT JOIN json_each(s.shares) p ON json_extract(p.value,'$.recipient')=?
-   WHERE b.status IN('approved','exported') AND b.corrects_bill_id IS NULL AND
-   ((s.bill_id IS NULL AND m.client=?) OR (p.value IS NOT NULL AND EXISTS(SELECT 1 FROM s_invoice_issues i WHERE i.bill_id=b.id)))
-   ORDER BY json_extract(b.snapshot,'$.date'),b.created_at,b.id`,payer.toLowerCase(),payer);
+   WHERE ${liveInvoice} AND
+   ((s.bill_id IS NULL AND ${invoicePayer}=?) OR (p.value IS NOT NULL AND EXISTS(SELECT 1 FROM s_invoice_issues i WHERE i.bill_id=b.id)))
+   ${oldestOrder}`,payer.toLowerCase(),payer);
   // Refuse a hidden payer invoice rather than leak its age or silently skip it.
   for(const c of candidates)await matter(db,actor,c.matter_id);
   insist(new Set(candidates.map(c=>c.contact_id)).size<=1,
@@ -85,7 +116,9 @@ export async function recordOffline(db:D1Database,actor:Actor,b:Data){
   input=[];let left=cents;
   for(const c of candidates){
    if(left<=0)break;
-   const available=c.split?(await payerShareInvoiceFunds(db,c.id,payer.toLowerCase()))[0].dueCents:(await invoiceFunds(db,c.id)).reservable_cents;
+   const {reservable_cents:reservable}=await invoiceFunds(db,c.id);
+   const [share]=c.split?await payerShareInvoiceFunds(db,c.id,payer.toLowerCase()):[];
+   const available=share?Math.min(reservable,share.dueCents):reservable;
    if(available>0){const amount=Math.min(left,available);(input as Data[]).push({billId:c.id,cents:amount});left-=amount;}
   }
  }

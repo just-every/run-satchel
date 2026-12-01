@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6dbdd5dc4e2a92ef4feae7ed3da5fe2aa31acfb6b94d22a85852b52a1a0f5279",
+      "sha256": "86c0481f3ab9ec890802ec379691ee75abcf75cb242b5176935f22f0a0a0a4c7",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "c1ee03304b0c327a101fcfb460b917970c00e891169a4e15ce05952fb2fb9d7b",
+      "sha256": "0786ef688113a8b2529b03510b8de49e208af8e88c646ea05820a1babe4b098f",
       "executable": false
     },
     "DEMO.md": {
@@ -3800,7 +3800,7 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "a4a06e5a76c23a7b95990896151a4206062be09b43fb8c5d1ed08a662012a71e",
+      "sha256": "23b150e36bea6858133f0c6dba5df92fcc379a2c12ab7ce816a582be12ff1b37",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -4336,7 +4336,7 @@
       "executable": false
     },
     "src/satchel/offline-payments.ts": {
-      "sha256": "a42ece2b4b3aeb567c4c9cae2568c25d906fe9d424d8d6b15b3b403f58cf7f60",
+      "sha256": "37c26d1de2a235c2ff51d0295f0367c7cea6566abeaf51a87d86e6c9a78bbe56",
       "executable": false
     },
     "src/satchel/overnight-review.ts": {
@@ -4472,11 +4472,11 @@
       "executable": false
     },
     "src/satchel/role-areas.ts": {
-      "sha256": "cfccec29961a9d24c61e9e1440e66c1fe938167964c77456b62abb7d58c4fbdd",
+      "sha256": "0a936a2142d07c57465946848d136bef878d5a7b7085fafada526ccf4d1d4ae6",
       "executable": false
     },
     "src/satchel/role-doors.ts": {
-      "sha256": "8d8e4d75129058c8d3318c571ef17dcf9faba771847dc285e43907202669e5db",
+      "sha256": "de536bac07e3689355559552b70b2979b3b4d5714c37a20512345b7735b21de3",
       "executable": false
     },
     "src/satchel/role-redaction.ts": {
@@ -5048,7 +5048,7 @@
       "executable": false
     },
     "src/ui/invoice-payer-split.tsx": {
-      "sha256": "78dbd2425bd346cefdc6826482a622f02384a540ff5ff454a9faeffbea35416f",
+      "sha256": "6105a9d36a094bff90a4c7e50ccfe178f6b093718ffbfc8ca92a481a211f13b4",
       "executable": false
     },
     "src/ui/invoice-payment.tsx": {
@@ -5216,7 +5216,7 @@
       "executable": false
     },
     "src/ui/revenue.tsx": {
-      "sha256": "64aeb5ddd6ca395e533960646e1bb6a40bfcf9090c443244ab536b65073d5f97",
+      "sha256": "cb9539e07b9072f9abd0330068a29c59d61f62d5f033fd7cd6079e31bd60eb62",
       "executable": false
     },
     "src/ui/saved-conflicts.tsx": {
@@ -5408,7 +5408,7 @@
       "executable": false
     },
     "tests/satchel/bulk-revenue-journey.mjs": {
-      "sha256": "5fb53f08217934f189f25f1436533f5fb417cb7690dc81d3cfba4297835a2531",
+      "sha256": "c2e93431edd91e5f2a9177cda12c57e63ee54304d6e6191817c44733faa122a7",
       "executable": false
     },
     "tests/satchel/calendar-journey.test.mjs": {
@@ -5608,7 +5608,7 @@
       "executable": false
     },
     "tests/satchel/invoice-payer-split.test.mjs": {
-      "sha256": "f939bb5094bcfb776e590483c73df59e49b68782ee4cc2c5f6e8ac2b00e13656",
+      "sha256": "1da569f5afa0aba020407902a4b09608cba09d90f5284eac8d15a082b542c173",
       "executable": false
     },
     "tests/satchel/invoice-qr-scan.swift": {
@@ -5932,7 +5932,7 @@
       "executable": false
     },
     "tests/satchel/trust-fixture.mjs": {
-      "sha256": "a7598f81338bb3e99708b7235474e22896f2ba84e143f53fe8b29aea1c5366ed",
+      "sha256": "58cca846c5350d175f93ce4581f02485dbdb926f6ae1a5ca6fc891399a0b6479",
       "executable": false
     },
     "tests/satchel/trust-history.test.mjs": {
@@ -5968,7 +5968,7 @@
       "executable": false
     },
     "tests/satchel/trust-transfer.test.mjs": {
-      "sha256": "c89dd02db84c8c3357e541ceeb7438200720e49e8bdd0cba513b55c5a09aea2f",
+      "sha256": "388da925efccd59b4e2c63c7751eeaee43e5902e315c7d88fad0af93d7b87ea4",
       "executable": false
     },
     "tests/satchel/trust.test.mjs": {

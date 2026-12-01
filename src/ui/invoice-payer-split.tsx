@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {api,dollars,Field,Form,type Row,type Run} from './common';
-import {OperatingReceipt,ReceiptDetails} from './revenue';
+import {PayerShareReceipt,ReceiptDetails} from './revenue';
 
 export function InvoicePayerSplit({bill,actor,run,tick}:{bill:Row;actor:Row;run:Run;tick:number}){
  const canReview=actor.channel!=='agent'&&['owner','lawyer','billing'].includes(actor.role)&&
@@ -27,7 +27,7 @@ export function InvoicePayerSplit({bill,actor,run,tick}:{bill:Row;actor:Row;run:
    </li>)}</ul>
    {bill.issue&&bill.status!=='void'&&['owner','billing'].includes(actor.role)&&
     (!actor.grants||(actor.grants.billing==='write'&&actor.grants.bank==='full'))&&
-    <OperatingReceipt state={state} targets={shares.map(share=>({billId:bill.id,payer:share.recipient,title:share.name,dueCents:share.dueCents}))} run={run} tick={tick}/>}
+    <PayerShareReceipt state={state} targets={shares.map(share=>({billId:bill.id,payer:share.recipient,title:share.name,dueCents:share.dueCents}))} run={run}/>}
    {state.receipts?.map((receipt:Row)=><ReceiptDetails key={receipt.id} receiptId={receipt.id} billId={bill.id} tick={tick} run={run}
     summary={receipt.reference+' · '+receipt.payer+' · '+dollars(receipt.cents)}/>)}
   </section>:(!actor.grants||actor.grants.billing==='write')&&<>
