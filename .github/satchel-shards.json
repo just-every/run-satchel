@@ -31,6 +31,7 @@
     "intake.test.mjs",
     "journey.test.mjs",
     "matter-types.test.mjs",
+    "overnight-review-journey.test.mjs",
     "reminder-journey.test.mjs",
     "timesheets.test.mjs",
     "trust-checks-journey.test.mjs",

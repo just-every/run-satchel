@@ -4,7 +4,7 @@ import {api,Empty,Field,Form,type Row,type Run} from './common';
 function Options({people,blank}:{people:Row[];blank:string}){return <>{[<option key="" value="">{blank}</option>,...people.map(p=><option key={p.email} value={p.email}>{p.name}</option>)]}</>;}
 function Task({t,people,run,selected,toggle}:{t:Row;people:Row[];run:Run;selected:boolean;toggle:()=>void}){
  const name=(email:string)=>people.find(p=>p.email===email)?.name??email;
- return <article className="record"><strong>{t.title}</strong><small>{t.status==='done'?`Done by ${name(t.completedBy)}`:`Owner: ${t.owner?name(t.owner):'unassigned'}`} · <span className="badge">{t.priority}</span>{t.recurrence!=='none'&&` · repeats ${t.recurrence}`}</small>
+ return <article className="record" id={'task-'+t.id} tabIndex={-1}><strong>{t.title}</strong><small>{t.status==='done'?`Done by ${name(t.completedBy)}`:`Owner: ${t.owner?name(t.owner):'unassigned'}`} · <span className="badge">{t.priority}</span>{t.recurrence!=='none'&&` · repeats ${t.recurrence}`}</small>
   <p>{t.legalDate?`Due with legal date ${t.dueDate} (${t.legalDate.title}, ${t.legalDate.status})`:t.dueDate?`Due ${t.dueDate}`:'No due date'}</p>
   {t.coverage&&<p>{name(t.coverage.absent)} is absent{t.coverage.coveredBy?`; covered by ${name(t.coverage.coveredBy)}`:''}. Reassign to keep it moving.</p>}
   {t.blockers.length>0&&<p>Blocked by: {t.blockers.map((b:Row)=>`${b.title}${b.kind==='subtask'?' (subtask)':''}`).join(', ')}</p>}

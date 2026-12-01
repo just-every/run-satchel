@@ -1,6 +1,6 @@
 import {atomic,audit,human,id,insist,integer,matter,need,now,rows,stmt,text,type Actor,type Data} from './model';
 import {documentGuard,matterGuard,visibleDocument} from './documents';
-import {matterScope} from './matter-scope';
+import {matterScope,matterScopeFor} from './matter-scope';
 import {portalAccess} from './portal';
 
 export const preparationActions=['context','prepare-matter','prepare-bill','prepare-deadline'];
@@ -28,7 +28,7 @@ export async function portalEvidenceGrant(db:D1Database,actor:Actor,matterId:str
 // Used inside the scheduled write as well as the initial decision read.
 export const currentPortalEvidenceAuthority=`EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=c.approver_id AND o.email=c.approved_by AND o.status='active'
   AND ((c.approver_role='owner' AND o.role='owner') OR (c.approver_role='lawyer' AND EXISTS(SELECT 1 FROM s_members sm WHERE sm.email=o.email AND sm.role='lawyer' AND sm.active=1))))
- AND ${matterScope('m.id',"'agent'",'c.approver_role','c.approved_by')}
+ AND ${matterScopeFor('m.id','c.approver_role','c.approved_by',"'agent'")}
  AND ${portalAccess('m.id',portalEvidenceReaders,'c.recipient','c.portal_grant_id')}`;
 export async function agentControls(db:D1Database,actor:Actor){
  human(actor);need(actor,'owner','lawyer');

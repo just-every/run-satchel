@@ -104,7 +104,7 @@ export function Deadlines({matterId,actor,firm,run,tick}:{matterId:string;actor:
   <section className="panel">
    <h2>Dates to act on</h2><p>Only confirmed deadlines are active. Dates and timezones are recorded exactly as reviewed.</p>
    {!items.length&&<Empty>No deadlines yet.</Empty>}
-   {items.map(d=><article className="record" key={d.id}>
+   {items.map(d=><article className="record" key={d.id} id={'deadline-'+d.id} tabIndex={-1}>
     <strong>{d.title}</strong><small>Matter {d.matterNumber}</small>
     <p>{d.date} · {d.timezone} · {d.kind}<br/>Owner: {d.owner??'unassigned'}<br/><span className="badge">{d.status}</span></p>
     <p>{d.source}</p>

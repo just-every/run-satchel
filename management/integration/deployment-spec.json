@@ -805,6 +805,12 @@
     },
     {
       "binding": "DB",
+      "name": "0135_overnight_review.sql",
+      "sha256": "d24dae3979475cf6a88dd4c8630200367f6ded5222a76bc8db6e47eaae4817ca",
+      "sql": "CREATE TABLE s_overnight_policies (\n matter_id TEXT PRIMARY KEY REFERENCES s_matters(id),\n sponsor_email TEXT NOT NULL,\n sponsor_role TEXT NOT NULL CHECK(sponsor_role IN ('owner','lawyer')),\n settings TEXT NOT NULL CHECK(json_valid(settings)),\n revision TEXT NOT NULL, updated_at TEXT NOT NULL, last_review_day TEXT\n);\nCREATE TABLE s_overnight_recommendations (\n id TEXT PRIMARY KEY, matter_id TEXT NOT NULL REFERENCES s_overnight_policies(matter_id),\n kind TEXT NOT NULL CHECK(kind IN ('limitation','records','treatment','billing','bill-total','task')),\n source_id TEXT NOT NULL, source_revision TEXT NOT NULL,\n first_entry INTEGER NOT NULL, second_entry INTEGER NOT NULL,\n priority INTEGER NOT NULL, severity INTEGER NOT NULL,\n policy_revision TEXT NOT NULL, review_day TEXT NOT NULL,\n dismissed_at TEXT, dismissed_by TEXT,\n UNIQUE(matter_id,kind,source_id,first_entry,second_entry)\n);\nCREATE INDEX s_overnight_current ON s_overnight_recommendations(matter_id,policy_revision,review_day) WHERE dismissed_at IS NULL;\nCREATE INDEX s_overnight_request_state ON s_document_requests(matter_id,status);\nCREATE INDEX s_overnight_task_activity ON s_task_events(task_id,at);\nCREATE INDEX s_overnight_chronology ON s_document_chronologies(matter_id,published_at DESC,id DESC) WHERE status='published';\n"
+    },
+    {
+      "binding": "DB",
       "name": "0135_portal_evidence_chases.sql",
       "sha256": "72ad7c1595062065f0c828cd42b914bb213c977fb88d532743a7ed18c4697bad",
       "sql": "CREATE TABLE s_portal_evidence_chases (\n request_id TEXT PRIMARY KEY REFERENCES s_document_requests(id),\n recipient TEXT NOT NULL,\n portal_grant_id TEXT NOT NULL REFERENCES s_portal_grants(id),\n approved_by TEXT NOT NULL,\n approver_id TEXT NOT NULL,\n approver_role TEXT NOT NULL CHECK(approver_role IN ('owner','lawyer')),\n expires_at TEXT NOT NULL,\n max_contacts INTEGER NOT NULL CHECK(max_contacts BETWEEN 1 AND 10),\n contact_count INTEGER NOT NULL DEFAULT 1 CHECK(contact_count BETWEEN 1 AND max_contacts),\n next_contact_at TEXT NOT NULL,\n status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','escalated','stopped')),\n escalated_at TEXT,\n escalation_reason TEXT,\n stop_reason TEXT\n);\nCREATE INDEX s_portal_evidence_chases_due ON s_portal_evidence_chases(status, next_contact_at);\n"

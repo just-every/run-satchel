@@ -8,7 +8,7 @@ import {isQuiet} from './reminder-time';
 import {requireProviderReview} from './providers';
 import {sequencePlan} from './followups';
 import {currentPortalEvidenceAuthority,portalEvidenceInterval} from './agent-authority';
-import {matterScope} from './matter-scope';
+import {matterScopeFor} from './matter-scope';
 const words='Email me reminders for this request until it is accepted, stopped or escalated. I can withdraw permission here at any time.';
 const system={id:'request-reminders',email:'scheduler',role:'system',channel:'automation'} as any;
 const portalEvidenceAgent={id:'portal-evidence-agent',email:'portal-evidence-agent',role:'system',channel:'automation'};
@@ -41,7 +41,7 @@ function portalEscalation(db:D1Database,request:Data,at:string,evidence:Data) {
   const role="CASE WHEN o.role='owner' THEN 'owner' ELSE staff.role END";
   const owner=`(SELECT o.email FROM oa_operators o LEFT JOIN s_members staff ON staff.email=o.email AND staff.active=1
    WHERE o.email=q.owner_email AND o.status='active' AND (${role}) IN ('owner','lawyer','assistant')
-   AND ${matterScope('q.matter_id',"'agent'",role,'o.email')})`;
+   AND ${matterScopeFor('q.matter_id',role,'o.email',"'agent'")})`;
   writes.push(stmt(db,`INSERT INTO s_tasks(id,matter_id,title,priority,owner_email,series_id,status,revision,created_by,created_at)
    SELECT ?,q.matter_id,?,'high',${owner},?,'open',?,?,? FROM s_document_requests q WHERE q.id=?`,taskId,title,taskId,id(),portalEvidenceAgent.email,at,request.request_id),
    stmt(db,'INSERT INTO s_task_events VALUES(?,?,?,?,?,?)',id(),taskId,'created',JSON.stringify({requestId:request.request_id,reason:request.reason}),portalEvidenceAgent.email,at),

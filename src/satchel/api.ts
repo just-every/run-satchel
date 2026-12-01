@@ -123,6 +123,7 @@ import {firmSettings,saveFirm,importFirm,exportFirm} from './firm';
 import {workload,myHandoffs,handOff,acknowledgeHandoff} from './workload';
 import {listTasks,createTask,assignTask,completeTask,bulkTasks,myNotifications,readNotification} from './tasks';
 import {agenda,exportAgenda,absenceState,recordAbsence,assignCoverage,assignDeadlineOwner} from './agenda';
+import {overnightPolicy,saveOvernightPolicy,dismissOvernightRecommendation} from './overnight-review';
 import {providerState,reviewProvider} from './providers';
 import {addNote} from './matter-notes';
 import {matterTimeline,clientTimeline} from './timeline';
@@ -486,6 +487,9 @@ api.post('/api/satchel/tasks/:id/complete',as(async(a,c)=>completeTask(db(c),a,p
 api.get('/api/satchel/notifications',as((a,c)=>myNotifications(db(c),a)));
 api.post('/api/satchel/notifications/:id/read',as((a,c)=>readNotification(db(c),a,param(c))));
 api.get('/api/satchel/agenda',as((a,c)=>agenda(db(c),a,{from:c.req.query('from'),to:c.req.query('to'),matterId:c.req.query('matter')})));
+api.get('/api/satchel/matters/:id/overnight-review',as((a,c)=>overnightPolicy(db(c),a,param(c))));
+api.post('/api/satchel/matters/:id/overnight-review',as(async(a,c)=>saveOvernightPolicy(db(c),a,param(c),await body(c))));
+api.post('/api/satchel/agenda/recommendations/:id/dismiss',as((a,c)=>dismissOvernightRecommendation(db(c),a,param(c))));
 api.get('/api/satchel/agenda/export',as((a,c)=>exportAgenda(db(c),a,{from:c.req.query('from'),to:c.req.query('to'),matterId:c.req.query('matter')})));
 api.get('/api/satchel/absences',as((a,c)=>absenceState(db(c),a)));
 api.post('/api/satchel/absences',as(async(a,c)=>recordAbsence(db(c),a,await body(c))));

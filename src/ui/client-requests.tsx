@@ -19,7 +19,7 @@ export function StaffRequests({matterId,state,run,tick}:{matterId:string;state:R
  return <section className="panel client-requests" aria-label="Document requests"><h2>Document requests</h2>
   <p>Ask the client for a specific record, review what arrives, and accept exactly one upload to file it and close that request. An upload alone never closes a request.</p>
   {!data.requests.length&&<p>No document requests on this matter.</p>}
-  {data.requests.map((q:Row)=><article className="record" key={q.id} aria-label={'Request '+q.title}><strong>{q.title} · {q.status}{q.dueDate?' · due '+q.dueDate:''}</strong><p>{q.instructions}</p><p>Accept when: {q.criteria}</p><p>Owner {q.owner}{q.portalChase?' · portal request to '+q.portalChase.recipient:q.clientVisible?' · shared with the client':' · not shared'}</p>
+  {data.requests.map((q:Row)=><article className="record" key={q.id} id={'request-'+q.id} tabIndex={-1} aria-label={'Request '+q.title}><strong>{q.title} · {q.status}{q.dueDate?' · due '+q.dueDate:''}</strong><p>{q.instructions}</p><p>Accept when: {q.criteria}</p><p>Owner {q.owner}{q.portalChase?' · portal request to '+q.portalChase.recipient:q.clientVisible?' · shared with the client':' · not shared'}</p>
    {q.portalChase&&<div>
     <p>Portal agent · {q.portalChase.contactCount} of {q.portalChase.maxContacts} contacts used · authorized by {q.portalChase.approvedBy} until {whenWithTime(q.portalChase.expiresAt)}</p>
     {q.portalChase.status==='active'&&<p>{q.uploads.some((u:Row)=>u.review==='submitted')?'Waiting for counsel to review an upload.':`Next chase check ${whenWithTime(q.portalChase.nextContactAt)}.`}</p>}
