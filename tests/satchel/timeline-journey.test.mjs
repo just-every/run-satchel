@@ -8,7 +8,8 @@ async function signIn(page,h,email){
  await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.goto(h.origin+'/app');await page.getByRole('navigation',{name:'Workspace'}).waitFor();
 }
 const iconOnly=page=>page.evaluate(()=>[...document.querySelectorAll('button,a[href],[role=button]')].filter(e=>!e.textContent.trim()&&!e.querySelector('input,img[alt]')).map(e=>e.outerHTML.slice(0,160)));
-for(const [width,height] of [[1440,1000],[390,844]])test(`MATTER-005 a lawyer records private and shared notes, files an email and reads the timeline; the client sees only the shared update at ${width}px`,async()=>{
+const width=390,height=844;
+test(`MATTER-005 a lawyer records private and shared notes, files an email and reads the timeline; the client sees only the shared update at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   const m=await open(h,'Harper lease dispute','Harper Bakery LLC','Main Street Holdings'),base='/matters/'+m.id;

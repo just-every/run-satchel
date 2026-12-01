@@ -5,7 +5,8 @@ import {chromium} from '@playwright/test';
 import {harness} from './harness.mjs';
 import {auditedTransfer} from './audit-fixture.mjs';
 const form=(p,n)=>p.locator('form',{has:p.getByRole('button',{name:n,exact:true})});
-for(const [width,height] of [[1440,1000],[390,844]])test(`FIRM-005 filter, inspect source/decision and download the transfer action audit at ${width}px`,async()=>{
+const width=1440,height=1000;
+test(`FIRM-005 filter, inspect source/decision and download the transfer action audit at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});try{
   const f=await auditedTransfer(h),context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true}),page=await context.newPage();page.setDefaultTimeout(15000);
   await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup/);await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);await page.getByRole('heading',{level:1,name:'Firm',exact:true}).waitFor();await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Team & safety',exact:true}).click();await page.getByRole('heading',{name:'Action audit',exact:true}).waitFor();

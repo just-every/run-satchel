@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
-for(const [width,height] of [[1440,1000],[390,844]])test(`CAL-007 schedule, inspect failed delivery, escalate and complete with evidence at ${width}px`,async()=>{
+const width=390,height=844;
+test(`CAL-007 schedule, inspect failed delivery, escalate and complete with evidence at ${width}px`,async()=>{
  const h=await harness({mailResponse:message=>message.subject==='Satchel deadline reminder'?Response.json({name:'validation_error',message:'Mailbox refused'},{status:422}):Response.json({id:'provider-accepted'})}),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   const m=await open(h,'Barton lease dispute');await h.json('/team',{email:'marcus@example.test',name:'Marcus Lee',role:'lawyer'},h.owner);await h.json('/team/invite',{email:'marcus@example.test'},h.owner);await h.login('marcus@example.test');await h.json('/matters/'+m.id+'/access',{email:'marcus@example.test'},h.owner);

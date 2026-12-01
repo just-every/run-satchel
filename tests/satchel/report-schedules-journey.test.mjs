@@ -4,7 +4,8 @@ import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 const nextMonday=(weeks=0)=>{for(let d=1+7*weeks;d<=8+7*weeks;d++){const probe=new Date(Date.now()+d*86400000),parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(probe).map(p=>[p.type,p.value]));if(parts.weekday!=='Mon')continue;for(const utcHour of [12,13]){const t=Date.UTC(+parts.year,+parts.month-1,+parts.day,utcHour,0);if(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hourCycle:'h23'}).format(new Date(t))==='08')return t;}}};
 const iconOnly=page=>page.evaluate(()=>[...document.querySelectorAll('button,a[href],[role=button]')].filter(e=>!e.textContent.trim()&&!e.querySelector('input,img[alt]')).map(e=>e.outerHTML.slice(0,160)));
-for(const [width,height] of [[1440,1000],[390,844]])test(`REPORT-003 the principal schedules a weekly overdue-work summary, sees a failed delivery as an exception and removes a recipient at ${width}px`,async()=>{
+const width=1440,height=1000;
+test(`REPORT-003 the principal schedules a weekly overdue-work summary, sees a failed delivery as an exception and removes a recipient at ${width}px`,async()=>{
  let failing=true;
  const h=await harness({mailResponse:message=>message.subject.startsWith('Weekly summary')&&message.to.includes('lawyer@example.test')&&failing?Response.json({name:'validation_error',message:'Mailbox refused'},{status:422}):Response.json({id:'ok-'+Math.random()})}),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{

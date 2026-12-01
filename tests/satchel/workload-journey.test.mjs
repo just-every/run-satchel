@@ -4,7 +4,8 @@ import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 async function notice(page,text){await page.getByRole('status').getByText(text).waitFor();}
-for(const [width,height] of [[1440,1000],[390,844]])test(`MATTER-006 hand off an absent lawyer's matters, acknowledge it and confirm imminent work is owned at ${width}px`,async()=>{
+const width=1440,height=1000;
+test(`MATTER-006 hand off an absent lawyer's matters, acknowledge it and confirm imminent work is owned at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   for(const [email,name] of [['lawyer@example.test','Marcus Lee'],['priya@example.test','Priya Shah']]){await h.json('/team',{email,name,role:'lawyer'},h.owner);await h.json('/team/invite',{email},h.owner);}

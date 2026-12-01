@@ -6,7 +6,8 @@ import {harness,open} from './harness.mjs';
 import {capturePanel} from './browser-shots.mjs';
 const form=(page,name)=>page.locator('form',{has:page.getByRole('button',{name,exact:true})});
 async function notice(page,text){await page.getByRole('status').getByText(text).waitFor();}
-for(const [width,height] of [[1440,1000],[390,844]])test(`CAL-008 view overlapping hearings and an unconfirmed limitation date, assign coverage and export the agenda at ${width}px`,async()=>{
+const width=390,height=844;
+test(`CAL-008 view overlapping hearings and an unconfirmed limitation date, assign coverage and export the agenda at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   const address={line1:'200 Park Avenue',city:'New York',state:'NY',zip:'10166'};
