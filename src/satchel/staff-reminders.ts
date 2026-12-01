@@ -1,11 +1,12 @@
 import {matterScopeFor} from './matter-scope';
 import {atomic, audit, human, insist, integer, need, rows, stmt, type Actor, type Data} from './model';
+import {staffReminderMailAuthorized} from './providers';
 
 type Kind = 'task' | 'appointment';
 const modes = ['off', 'workspace', 'both'];
 
 function settings(body: Data) {
- insist(modes.includes(body.mode), 'Choose off, in-app, or in-app and email');
+ insist(typeof body === 'object' && body !== null && modes.includes(body.mode), 'Choose off, in-app, or in-app and email');
  return {mode: body.mode, offsetMinutes: body.mode === 'off' ? 0 : integer(body.offsetMinutes, 'Minutes before', 0, 43200)};
 }
 
@@ -28,7 +29,8 @@ export async function reminderDefaults(db: D1Database, actor: Actor) {
   const row = saved.find(r => r.kind === kind);
   return {mode: row?.mode ?? 'off', offsetMinutes: row?.mode && row.mode !== 'off' ? row.offset_minutes : minutes};
  };
- return {task: forKind('task', 60), appointment: forKind('appointment', 15)};
+ const mail = await stmt(db, `SELECT ${staffReminderMailAuthorized} AS authorized`).first<number>('authorized');
+ return {task: forKind('task', 60), appointment: forKind('appointment', 15), emailAuthorized: Boolean(mail)};
 }
 
 export async function saveReminderDefaults(db: D1Database, actor: Actor, body: Data) {

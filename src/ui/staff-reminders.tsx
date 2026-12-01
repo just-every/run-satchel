@@ -27,6 +27,7 @@ export function StaffReminderDefaults({run,tick}:{run:Run;tick:number}){
  useEffect(()=>{api('/staff-reminders/defaults').then(setDefaults).catch(e=>run(async()=>{throw e;}));},[tick]);
  return <section className="panel"><h2>Staff reminder defaults</h2>
   <p>Task offsets count back from 9:00 a.m. in the firm’s timezone, or the legal date’s timezone for linked tasks. Appointment offsets count back from the start. Satchel checks for due reminders every 15 minutes.</p>
+  {defaults&&!defaults.emailAuthorized&&<p>To enable reminder emails, review the mail provider in Provider charges on this installation.</p>}
   {defaults&&['task','appointment'].map(kind=><Form key={kind} label={`Save ${kind} default`}
    submit={b=>run(()=>api('/staff-reminders/defaults',{kind,...reminderInput(b)}),'Reminder default saved')}>
    <fieldset><legend>{kind==='task'?'Tasks':'Appointments'}</legend>

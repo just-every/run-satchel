@@ -5,6 +5,7 @@ import {audit,Fault,id,now,rows,stmt,type Data} from './model';
 import {eligible} from './reminder-access';
 import {isQuiet,localInstant} from './reminder-time';
 import {sameReminderSource,staffReminderAccess} from './staff-reminders';
+import {staffReminderMailAuthorized} from './providers';
 const live=`r.status='active' AND t.status='confirmed' AND EXISTS(SELECT 1 FROM oa_operators so WHERE so.id=r.created_by AND so.status='active' AND ${wallAllows('t.matter_id','so.email',"'agent'")} AND (so.role='owner' OR EXISTS(SELECT 1 FROM s_members sm JOIN s_matter_access sa ON sa.email=sm.email WHERE sm.email=so.email AND sm.active=1 AND sm.role='lawyer' AND sa.matter_id=t.matter_id)))`;
 async function outcome(db:D1Database,d:Data,claim:string,status:string,provider:string,providerId:string|null,detail:string){
  await db.batch([stmt(db,"UPDATE s_reminder_deliveries SET status=?,provider=?,provider_id=?,detail=? WHERE id=? AND claim=? AND status='sending'",status,provider,providerId,detail,d.id,claim),audit(db,{id:'scheduled-reminders',email:'scheduler',role:'system',channel:'automation'},'deadline.reminder_result',d.id,JSON.stringify({recipient:d.recipient,status,provider,providerId,detail}))]);
@@ -68,17 +69,20 @@ async function runStaffReminders(env:Bindings,at:number){
   return scheduledFor<=at&&starts>at-15*minute?[{source:s,scheduledFor}]:[];
  }).sort((a,b)=>a.scheduledFor-b.scheduledFor);
  for(const {source:s,scheduledFor} of due.slice(0,100)){
-  const deliveryId=id(),email=s.mode==='both';
+  const deliveryId=id();
   // This write makes the inbox entry and claims the only email attempt. Match
   // the live schedule again in case an item or its access changed while reading.
-  const claim=await stmt(db,`INSERT OR IGNORE INTO s_staff_reminder_deliveries
+  const claim=await stmt(db,`INSERT INTO s_staff_reminder_deliveries
    (id,kind,item_id,occurrence,recipient,scheduled_for,shown_at,email_status)
-   SELECT ?,kind,item_id,occurrence,recipient,?,?,? FROM s_staff_reminder_sources s
+   SELECT ?,kind,item_id,occurrence,recipient,?,?,
+    CASE WHEN mode<>'both' THEN 'off' WHEN ${staffReminderMailAuthorized} THEN 'sending' ELSE 'failed' END
+   FROM s_staff_reminder_sources s
    WHERE kind=? AND item_id=? AND occurrence=? AND recipient=? AND event_date=? AND event_time=?
-   AND timezone=? AND mode=? AND offset_minutes=? AND ${staffReminderAccess('s','agent')}`,
-   deliveryId,scheduledFor,at,email?'sending':'off',s.kind,s.item_id,s.occurrence,s.recipient,
-   s.event_date,s.event_time,s.timezone,s.mode,s.offset_minutes).run();
-  if(!claim.meta.changes||!email)continue;
+   AND timezone=? AND mode=? AND offset_minutes=? AND ${staffReminderAccess('s','agent')}
+   ON CONFLICT(kind,item_id,occurrence,recipient) DO NOTHING RETURNING email_status`,
+   deliveryId,scheduledFor,at,s.kind,s.item_id,s.occurrence,s.recipient,
+   s.event_date,s.event_time,s.timezone,s.mode,s.offset_minutes).first<string>('email_status');
+  if(claim!=='sending')continue;
   let status='failed';
   try{
    const sender=operatorMail(env);
