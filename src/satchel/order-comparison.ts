@@ -20,8 +20,10 @@ function explicitDate(expression:string){
 }
 
 type Page={page:number;body:string};
-function passages(pages:Page[]){
- return pages.flatMap(({page,body})=>body.split(/\r?\n|(?<=[.!?])\s+(?=[A-Z])/).flatMap(line=>{
+function passages(pages:Page[],pdf:boolean){
+ // PDF extraction emits physical lines. Keep wrapped dates and their surrounding
+ // sentence together, while leaving text and office document structure intact.
+ return pages.flatMap(({page,body})=>(pdf?body.replace(/\r?\n/g,' '):body).split(/\r?\n|(?<=[.!?])\s+(?=[A-Z])/).flatMap(line=>{
   const passage=line.trim(),dates=[...passage.matchAll(dateExpression)].map(match=>match[0]);
   if(!dates.length)return [];
   return [{page,passage,dates,key:clean(passage.replace(dateExpression,'{date}')),exact:clean(passage)}];
@@ -46,7 +48,7 @@ async function orderVersion(db:D1Database,actor:Actor,matterId:string,input:Data
  const extracted=await readableText(new Uint8Array(await file.arrayBuffer()),original.mime,{mime:original.mime,declaredMime:original.declared_mime,name:original.name}).catch(()=>null);
  insist(extracted&&extracted.pages.some(page=>page.body.trim()),'Order text is unavailable. Choose a readable original.',422);
  const citation={documentId,version,name:original.name as string,sha256:original.sha256 as string,unit:/^(text\/plain|application\/pdf|image\/)/.test(original.mime)?'page':'section'};
- return {document,citation,passages:passages(extracted.pages),uncertain:Boolean(extracted.ocrPages||extracted.missing.length)};
+ return {document,citation,passages:passages(extracted.pages,original.mime==='application/pdf'),uncertain:Boolean(extracted.ocrPages||extracted.missing.length)};
 }
 
 export async function compareOrders(db:D1Database,actor:Actor,matterId:string,body:Data){
@@ -57,18 +59,28 @@ export async function compareOrders(db:D1Database,actor:Actor,matterId:string,bo
   orderVersion(db,actor,matterId,body.amended,true)
  ]);
  insist(earlier.citation.documentId!==amended.citation.documentId||earlier.citation.version!==amended.citation.version,'Choose two different order versions');
+ const oldByText=new Map<string,typeof earlier.passages>();
+ for(const passage of earlier.passages){
+  const matches=oldByText.get(passage.exact)??[];matches.push(passage);oldByText.set(passage.exact,matches);
+ }
+ // Pair unchanged occurrences first. A repeated phrase must not hide an
+ // additional occurrence or prevent two remaining changes from being matched.
+ const matchedEarlier=new Set<(typeof earlier.passages)[number]>();
+ const changedAmended=amended.passages.filter(passage=>{
+  const unchanged=oldByText.get(passage.exact)?.pop();
+  if(!unchanged)return true;
+  matchedEarlier.add(unchanged);
+  return false;
+ });
  const oldByKey=new Map<string,typeof earlier.passages>();
  for(const passage of earlier.passages){
+  if(matchedEarlier.has(passage))continue;
   const matches=oldByKey.get(passage.key)??[];matches.push(passage);oldByKey.set(passage.key,matches);
  }
- const exactOld=new Set(earlier.passages.map(p=>p.exact));
  const newKeyCounts=new Map<string,number>();
- for(const passage of amended.passages)newKeyCounts.set(passage.key,(newKeyCounts.get(passage.key)??0)+1);
- const exactNew=new Set(amended.passages.map(p=>p.exact));
- const matchedEarlier=new Set<(typeof earlier.passages)[number]>();
+ for(const passage of changedAmended)newKeyCounts.set(passage.key,(newKeyCounts.get(passage.key)??0)+1);
  const extractionNeedsReview=earlier.uncertain||amended.uncertain;
- const rows=amended.passages.flatMap(passage=>{
-  if(exactOld.has(passage.exact))return [];
+ const rows=changedAmended.flatMap(passage=>{
   const matches=oldByKey.get(passage.key);
   const before=matches?.length===1&&newKeyCounts.get(passage.key)===1?matches[0]:null;
   if(before)matchedEarlier.add(before);
@@ -83,7 +95,7 @@ export async function compareOrders(db:D1Database,actor:Actor,matterId:string,bo
    }];
   });
  });
- const unmatchedEarlier=earlier.passages.filter(p=>!exactNew.has(p.exact)&&!matchedEarlier.has(p))
+ const unmatchedEarlier=earlier.passages.filter(p=>!matchedEarlier.has(p))
   .map(p=>({...earlier.citation,page:p.page,text:p.passage}));
  const excerpts=[...rows.flatMap(row=>[row.amended,row.earlier]),...unmatchedEarlier];
  insist(rows.length+unmatchedEarlier.length<=40&&excerpts.every(p=>(p?.text.length??0)<=2000),

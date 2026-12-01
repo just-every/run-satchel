@@ -9,8 +9,8 @@ test('AGENT-003 cites exact order versions and only adds an approved date to Cal
  try{
   const m=await open(h),documents='/matters/'+m.id+'/documents',compare='/matters/'+m.id+'/order-comparison';
   const upload=(name,body,extra={})=>h.json(documents,{name,mime:'text/plain',visibility:'matter',contentBase64:Buffer.from(body).toString('base64'),...extra},h.owner);
-  const oldOrder='Responses are due on October 8, 2027.\nThe hearing is set for October 12, 2027.\nFile exhibits by October 5, 2027.\nSubmit objections by October 1, 2027.';
-  const amendedOrder='Responses are due on 10/11/2027.\nThe hearing is set for October 19, 2027.\nFile exhibits by October 5, 2027.';
+  const oldOrder='Responses are due on October 8, 2027.\nThe hearing is set for October 19, 2027.\nThe hearing is set for October 12, 2027.\nFile exhibits by October 5, 2027.\nSubmit objections by October 1, 2027.';
+  const amendedOrder='Responses are due on 10/11/2027.\nThe hearing is set for October 19, 2027.\nThe hearing is set for October 19, 2027.\nFile exhibits by October 5, 2027.';
   const earlier=await upload('Order.txt',oldOrder);
   const amended=await upload('Amended order.txt',amendedOrder,{documentId:earlier.id,revision:earlier.revision});
   const selection={earlier:{documentId:earlier.id,version:1},amended:{documentId:amended.id,version:2}};
@@ -67,6 +67,27 @@ test('AGENT-003 cites exact order versions and only adds an approved date to Cal
   assert.deepEqual(reopened.rows.map(r=>[r.id,r.status,r.reviewedDate]),[[ambiguous.id,'declined',null],[hearing.id,'approved','2027-10-19']]);
   assert.ok(!(await h.json('/state',undefined,h.owner)).proposals.some(p=>p.kind==='order-deadline'));
 
+  const backup=async installation=>{
+   const response=await installation.request('/api/satchel/backup',undefined,installation.owner);
+   assert.equal(response.status,200);
+   return response.text();
+  };
+  const archive=await backup(h);
+  const otherFirm=await harness();
+  try{
+   await otherFirm.json(compare,selection,otherFirm.owner,404);
+   await otherFirm.json(decision(hearing),approval,otherFirm.owner,404);
+   await otherFirm.json('/restore',{archive,confirm:'RESTORE'},otherFirm.owner);
+   assert.deepEqual(await otherFirm.json(compare,selection,otherFirm.owner),reopened);
+   const restoredCalendar=await otherFirm.json(calendar,undefined,otherFirm.owner);
+   assert.deepEqual(restoredCalendar.deadlines.map(d=>[d.id,d.date,d.status]),[[accepted.id,'2027-10-19','confirmed']]);
+   const reviewRecords=archive=>archive.trim().split('\n').map(line=>JSON.parse(line))
+    .filter(record=>record.kind==='part').flatMap(part=>part.items)
+    .filter(item=>item.kind==='row'&&['s_proposals','s_deadlines','s_deadline_events','s_document_versions'].includes(item.table));
+   assert.ok(reviewRecords(archive).some(item=>item.table==='s_proposals'&&item.row.id===hearing.id));
+   assert.deepEqual(reviewRecords(await backup(otherFirm)),reviewRecords(archive));
+  }finally{await otherFirm.close();}
+
   const privateOrder=await upload('Private order.txt','The hearing is set for October 14, 2027.',{visibility:'private'});
   const separate=await upload('New docket entry.txt','The hearing is set for October 21, 2027.');
   const privateSelection={earlier:{documentId:privateOrder.id,version:1},amended:{documentId:separate.id,version:1}};
@@ -88,11 +109,11 @@ test('AGENT-003 reviews earlier and amended passages side by side from the Deadl
    const m=await open(h),path='/matters/'+m.id+'/documents';
    const upload=async(name,passages)=>{
     const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
-    for(const passage of passages)pdf.addPage().drawText(passage,{x:48,y:720,size:14,font});
+    for(const passage of passages)pdf.addPage().drawText(passage,{x:48,y:720,size:14,lineHeight:18,font});
     await h.json(path,{name,mime:'application/pdf',visibility:'matter',contentBase64:Buffer.from(await pdf.save()).toString('base64')},h.owner);
    };
    await upload('Scheduling order.pdf',['File the brief by March 12, 2027.','Exchange exhibits by March 15, 2027.']);
-   await upload('Amended scheduling order.pdf',['File the brief by March 18, 2027.','Exchange exhibits by 3/16/2027.']);
+   await upload('Amended scheduling order.pdf',['File the brief by March\n18, 2027.','Exchange exhibits by 3/16/2027.']);
    const context=await browser.newContext({viewport:{width:1440,height:1000},ignoreHTTPSErrors:true});
    const page=await context.newPage();
    page.setDefaultTimeout(15000);

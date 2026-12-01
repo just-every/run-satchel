@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "618c8d8172c52bd73a8a0e5686beb099269b02da9899245b826ae3a9fa8c4bc8",
+      "sha256": "52860d99db2af86e8312c795f04b430213455c1c8c13a9ae5eeff62299d47f4e",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "bc8f6242542cca15fb2e3786407e01da4c9674e21a39c485549542a351b7073a",
+      "sha256": "3992ce09da222b73a3036910921e1a3c9f7f7afdb5a814069c07c7724f963bda",
       "executable": false
     },
     "DEMO.md": {
@@ -4180,7 +4180,7 @@
       "executable": false
     },
     "src/satchel/order-comparison.ts": {
-      "sha256": "6103cd6190bfe8c9d5e78a72c1208cef9f4ef3cd9b2e52018e9040b42d3f4f64",
+      "sha256": "b8a305a7486742edfd6df1675629ccad7171f7da9de4d9abc54163b6d5e58e57",
       "executable": false
     },
     "src/satchel/payer-statements.ts": {
@@ -5188,7 +5188,7 @@
       "executable": false
     },
     "tests/satchel/amended-orders.test.mjs": {
-      "sha256": "7b7cbede461cf299c92d4f00453f3719b33251623350b41611759e96b03f4f38",
+      "sha256": "1dad8413888444cd69643a3cd370c8e42dfb0d36d1a5ae1386eac48a57c13b1e",
       "executable": false
     },
     "tests/satchel/assembly-fixture.mjs": {
