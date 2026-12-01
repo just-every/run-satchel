@@ -139,11 +139,18 @@ test('MOVE-008 blocks Clio cutover on offsetting trust differences and signs the
     assert.ok(bankCheck.report.trustRows.some(r=>r.matterId==='matter-1'&&r.bankAccountId===snapshot.trustAccountId&&r.sourceCents===null));
     await sign(misallocated,bankCheck.fingerprint,409);
 
-    const corrected=await commitMove(h,{...delta,previousFingerprint:misallocated.job.fingerprint,extractedAt:'2020-04-05T12:00:00.000Z',
-      trustControls:clioTrustControls(snapshot.trustAccountId,0,'Corrected Clio trust report')});
+    const omitted={...delta,previousFingerprint:misallocated.job.fingerprint,datasets:{...delta.datasets,grow:snapshot.datasets.grow}};
+    delete omitted.trustControls;
+    const withoutControls=await applyMove(h,omitted,await commitMove(h,omitted));
+    const missing=await h.json('/migration/reconcile',{id:withoutControls.job.id},h.owner);
+    assert.deepEqual(missing.report.gaps,['Include the complete Clio trust controls in this package.']);
+    await sign(withoutControls,missing.fingerprint,409);
+
+    const correctedCsv=clioTrustControls(snapshot.trustAccountId,0,'Corrected Clio trust report');
+    const corrected=await commitMove(h,{...delta,previousFingerprint:withoutControls.job.fingerprint,extractedAt:'2020-04-05T12:00:00.000Z',trustControls:correctedCsv});
     const after=await h.json('/migration/reconcile',{id:corrected.job.id},h.owner);
     assert.notEqual(after.fingerprint,before.fingerprint);
-    assert.notEqual(after.report.trustControlDigest,before.report.trustControlDigest);
+    assert.equal(after.report.trustControlDigest,createHash('sha256').update(correctedCsv).digest('hex'));
     assert.deepEqual(after.report.gaps,[]);
     assert.deepEqual(after.report.trustRows.map(r=>[r.ledgerId,r.nativeCents,r.differenceCents,r.sourceReference]),[
       [before.report.trustRows[0].ledgerId,150001,0,'Corrected Clio trust report page 1'],

@@ -4928,7 +4928,7 @@
       "executable": false
     },
     "src/ui/migration.tsx": {
-      "sha256": "897cdd60f48c90b5f68f75849f60df3bd5c9e5c2ce1b8945eddc1d2ee25fd072",
+      "sha256": "e355cf9d22dc84c4ef8fec01d4c40f1892f06f931e5761cdf446ef7154e9ee75",
       "executable": false
     },
     "src/ui/move-in.tsx": {
@@ -5444,7 +5444,7 @@
       "executable": false
     },
     "tests/satchel/matter-import.test.mjs": {
-      "sha256": "755c7dfce3a7d77e25befbd50dcdb40ccef09aa7b78743e3966cce78fa548b3a",
+      "sha256": "053a312ec6c9f1044f41c1616e27d99fc8a358318f1954d93d93bab78c376d04",
       "executable": false
     },
     "tests/satchel/matter-types-journey.test.mjs": {

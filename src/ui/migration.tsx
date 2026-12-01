@@ -50,7 +50,9 @@ export function ImportedMatterHistory({matterId,run,tick}:{matterId:string;run:R
 }
 
 function TrustReconciliation({rows}:{rows:Row[]}){
- return <div className="table-scroll"><table>
+ const differs=rows.some(r=>r.sourceCents===null||r.nativeCents===null||r.differenceCents!==0);
+ return <>{differs&&<p>Review the source references and ledger balances below, then upload the corrected controls in a new final delta.</p>}
+ <div className="table-scroll"><table>
   <caption>Clio trust by client, matter and bank account</caption>
   <thead><tr><th>Client ID</th><th>Matter</th><th>Bank account</th><th>Source reference</th><th>Clio balance</th><th>Satchel balance</th><th>Satchel minus Clio</th></tr></thead>
   <tbody>{rows.map(r=><tr key={JSON.stringify([r.clientId,r.matterId,r.bankAccountId,r.sourceReference])}>
@@ -61,5 +63,5 @@ function TrustReconciliation({rows}:{rows:Row[]}){
    <td>{r.nativeCents===null?'Missing ledger':dollars(r.nativeCents)}</td>
    <td>{r.differenceCents>0?'+':''}{dollars(r.differenceCents)}</td>
   </tr>)}</tbody>
- </table></div>;
+ </table></div></>;
 }
