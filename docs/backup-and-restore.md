@@ -49,6 +49,9 @@ newer Satchel version. Install its pinned dependencies before importing. Keep
 the source checkout and its original archive intact. Copy the archive into the
 destination's ignored `exports/` directory, then import before adding any data.
 An existing compatible UI archive can also be supplied as the input file.
+Use the in-app restore when you need the supplied archive's SHA-256 recorded
+in the firm action audit. A local CLI restore preserves the action history
+carried in the archive.
 
 ```sh
 pnpm install --frozen-lockfile

@@ -70,7 +70,7 @@ test('Fernleaf configures customer intake, filters and exports jobs, and hands o
   assert.equal(await admin.getByLabel('Firm name',{exact:true}).inputValue(),intake.firmName);
   await admin.getByLabel('Public accent colour (optional hex)',{exact:true}).fill(intake.accentColor);
   await admin.getByLabel('Public summary label (optional)',{exact:true}).fill(intake.summaryLabel);
-  await admin.getByLabel('Review consent',{exact:true}).fill(intake.consentText);
+  await admin.getByLabel('Review consent').fill(intake.consentText);
   await admin.getByRole('button',{name:'Create draft',exact:true}).click();
   await done('Intake draft created');
   await admin.getByRole('button',{name:'Publish form',exact:true}).click();
