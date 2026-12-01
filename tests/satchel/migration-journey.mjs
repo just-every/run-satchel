@@ -57,7 +57,7 @@ export async function proveWholeFirmMoveInUi(h,page,shot){
  await panel.getByLabel('Prepared migration package',{exact:true}).setInputFiles({name:'synthetic-satchel-corrected.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(delta))});
  await preview();await panel.getByRole('button',{name:'Commit reviewed package',exact:true}).click();await panel.getByText('completed · 0 of 0 records',{exact:true}).waitFor();
  await panel.getByRole('button',{name:'Reconcile whole firm move',exact:true}).click();
- await trust.getByRole('cell',{name:'Corrected Clio trust report page 1',exact:true}).waitFor();
+ await trust.getByRole('cell',{name:/^Corrected Clio trust report page 1\s+CSV line 2$/}).waitFor();
  assert.equal(await reconciliation.getByRole('alert').count(),0);
  const sign=form(panel,'Sign reconciled cutover');await sign.getByLabel('Signed reconciliation declaration',{exact:true}).fill('Principal signs the reviewed final source inventory, originals and cent balances.');await sign.getByLabel('Source counts, originals and balances match after the final delta.',{exact:true}).check();await sign.getByRole('button',{name:'Sign reconciled cutover',exact:true}).click();await panel.getByText(/^Cutover signed ·/).waitFor();await shot('migration-cutover');
  await tab(page,'Matters');await page.getByLabel('Find a matter').fill('2020-C1');await page.getByRole('button',{name:/2020-C1 · Source active advice/}).click();

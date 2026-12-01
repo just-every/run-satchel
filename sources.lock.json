@@ -5488,7 +5488,7 @@
       "executable": false
     },
     "tests/satchel/migration-journey.mjs": {
-      "sha256": "7d151dbbb3af8c3238445a6da3cbce4899068aa2f1da9d9d5e2902826ac7539d",
+      "sha256": "ac7d1fc1486ea74c1491eb793285ca56a97faad818f328b3d6c0f6c07c67d624",
       "executable": false
     },
     "tests/satchel/mycase-migration-flow.mjs": {
