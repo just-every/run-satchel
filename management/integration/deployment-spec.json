@@ -784,6 +784,12 @@
       "name": "0134_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0135_workflow_demand_milestones.sql",
+      "sha256": "1560661176ea4d397deffe0872752c622f3bbaa23c28c96a0d321b351edb63d5",
+      "sql": "ALTER TABLE s_document_requests ADD COLUMN received_version INTEGER CHECK(received_version > 0);\n\nCREATE TABLE s_workflow_demand_milestones (\n run_id TEXT PRIMARY KEY REFERENCES s_workflow_runs(id),\n evidence TEXT NOT NULL CHECK(json_valid(evidence)),\n approved_by TEXT NOT NULL,\n approved_at TEXT NOT NULL,\n prebill_id TEXT UNIQUE REFERENCES s_bills(id)\n);\nCREATE TRIGGER s_workflow_demand_milestone_update BEFORE UPDATE ON s_workflow_demand_milestones\n WHEN NEW.run_id IS NOT OLD.run_id OR NEW.evidence IS NOT OLD.evidence OR NEW.approved_by IS NOT OLD.approved_by\n OR NEW.approved_at IS NOT OLD.approved_at OR OLD.prebill_id IS NOT NULL OR NEW.prebill_id IS NULL\n BEGIN SELECT RAISE(ABORT,'constraint: a demand milestone may only gain its first prebill'); END;\nCREATE TRIGGER s_workflow_demand_milestone_delete BEFORE DELETE ON s_workflow_demand_milestones\n BEGIN SELECT RAISE(ABORT,'constraint: demand milestones are history'); END;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

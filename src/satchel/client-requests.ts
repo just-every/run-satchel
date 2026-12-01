@@ -44,7 +44,7 @@ export async function reviewUpload(db:D1Database,actor:Actor,requestId:string,bo
   await atomic(db,actor,[...matterGuard(db,actor,m.id),guard(db,"EXISTS(SELECT 1 FROM s_document_requests WHERE id=? AND status='open') AND EXISTS(SELECT 1 FROM s_request_uploads WHERE id=? AND review='submitted')",q.id,u.id),
    ...stopRequestReminders(db,q.id,'accepted',at),
    stmt(db,"UPDATE s_request_uploads SET review='accepted',reviewed_by=?,reviewed_at=?,review_note=?,document_id=? WHERE id=? AND review='submitted'",actor.email,at,note,doc.id,u.id),
-   stmt(db,"UPDATE s_document_requests SET status='received',document_id=?,received_by=?,received_at=? WHERE id=? AND status='open'",doc.id,actor.email,at,q.id),audit(db,actor,'document_request.accepted',q.id,JSON.stringify({uploadId:u.id,documentId:doc.id,sha256:u.sha256}),{matterId:m.id})]);
+   stmt(db,"UPDATE s_document_requests SET status='received',document_id=?,received_version=?,received_by=?,received_at=? WHERE id=? AND status='open'",doc.id,doc.currentVersion,actor.email,at,q.id),audit(db,actor,'document_request.accepted',q.id,JSON.stringify({uploadId:u.id,documentId:doc.id,sha256:u.sha256}),{matterId:m.id})]);
  }
  return requestState(db,actor,m.id);
 }

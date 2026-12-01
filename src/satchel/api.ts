@@ -107,7 +107,7 @@ import {publicIntake,submitIntake,leadIntake} from './intake-submissions';
 import {intakeFile} from './intake-files';
 import {leadPipeline,leadReport} from './lead-report';
 import {createWorkflow,editWorkflow,listWorkflows,rollout,rolloutPreview} from './workflows';
-import {approveWorkflow,matterWorkflows,previewWorkflow,receiveDocumentRequest,restartRun,stopRun} from './workflow-runs';
+import {approveDemandMilestone,approveWorkflow,checkDemandPrebill,matterWorkflows,previewWorkflow,receiveDocumentRequest,restartRun,stopRun} from './workflow-runs';
 import {addEntry,listBilling,prepareBill,approveBill,exportBill,voidBill,correctBill} from './billing';
 import {listDocuments,saveDocument,documentFile} from './documents';
 import {listDeadlines,proposeDeadline,confirmDeadline,completeDeadline} from './deadlines';
@@ -384,6 +384,8 @@ api.post('/api/satchel/matters/:id/workflow-preview',as(async(a,c)=>previewWorkf
 api.post('/api/satchel/matters/:id/workflow-runs',as(async(a,c)=>approveWorkflow(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/workflow-runs/:id/stop',as(async(a,c)=>stopRun(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/workflow-runs/:id/restart',as(async(a,c)=>restartRun(db(c),a,param(c),await body(c))));
+api.post('/api/satchel/workflow-runs/:id/demand-approval',as(async(a,c)=>approveDemandMilestone(db(c),a,param(c),await body(c))));
+api.post('/api/satchel/workflow-runs/:id/demand-prebill',as(async(a,c)=>checkDemandPrebill(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/document-requests/:id/receive',as(async(a,c)=>receiveDocumentRequest(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/matters/:id/rates',as((a,c)=>matterRates(db(c),a,param(c))));
 api.post('/api/satchel/matters/:id/rates',as(async(a,c)=>addRateRule(db(c),a,param(c),await body(c))));
