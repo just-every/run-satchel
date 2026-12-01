@@ -6,10 +6,31 @@ The principal manages firm membership. Each lawyer or assistant also needs a mat
 
 1. Open **Team & safety**. Under **Firm members**, enter **Full name**, **Email** and **Firm role**: **Lawyer** or **Assistant**.
 2. Choose **Save member**.
-3. Find that member's record and choose **Send invitation**. In local development, retrieve it from the development outbox.
-4. Open the matter in **Matters** and use **Matter access** → **Firm member** → **Grant access**.
+3. Open the matter in **Matters** and use **Matter access** → **Firm member** → **Grant access**.
+4. Find that member's record and choose **Send invitation**. In a hosted installation with mail enabled, the member follows their private invitation.
 
 Lawyers can review and open matters, prepare and approve bills, export reviewed CSVs, and confirm and complete deadlines. Assistants can record time and disbursements, save documents and propose deadlines on assigned matters.
+
+## Verify a restricted account locally
+
+After saving the member and sending the invitation, use the invited email:
+
+```sh
+rer dev --as assistant@example.test
+```
+
+Open the printed private link in a separate browser profile or private window.
+Check the name and role badge on **Matters**. An invitation admits the account
+to the installation. A matter grant lets that account see the work on the
+specified matter. The **Current matter** picker and firm search should include
+the assigned matter and omit a known unassigned matter. An assistant can read
+workflow runs on assigned matters. The principal or a lawyer previews,
+approves and edits workflow runs and templates. The principal alone manages
+firm archives.
+
+Fresh archive restores retain membership and matter grants. Reinvite staff
+from **Team & safety** to give them a destination sign-in before rerunning
+these checks.
 
 Choose **Deactivate** to remove a person's firm access immediately. **Reactivate** restores their active membership. To remove a single matter assignment, use **Remove** under that matter's **Matter access**.
 

@@ -24,6 +24,11 @@ rer dev --stop
 rer export --output exports/firm.rer
 ```
 
+If an older checkout reports `missing_bucket` for a firm with uploaded
+matter originals, start that original checkout and download the archive from
+**Team & safety**. Use that archive as input to a newer checkout with the
+corrected CLI bucket mapping.
+
 ## Restore into an empty installation
 
 Restore requires an empty destination; it does not merge two firms.

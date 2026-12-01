@@ -1,0 +1,26 @@
+{
+  "format": "satchel-firm-settings/1",
+  "settings": {
+    "name": "Fernleaf Field Services",
+    "email": "dispatch@example.test",
+    "phone": "503-555-0142",
+    "address": { "line1": "100 Example Yard", "city": "Portland", "state": "OR", "zip": "97217" },
+    "timezone": "America/Los_Angeles",
+    "currency": "USD",
+    "billing": { "defaultRateCents": 9500, "incrementMinutes": 15, "paymentTermsDays": 30 },
+    "fiscal": { "yearStartMonth": 1, "basis": "accrual" },
+    "offices": [
+      {
+        "name": "Portland dispatch yard",
+        "phone": "503-555-0142",
+        "timezone": "America/Los_Angeles",
+        "address": { "line1": "100 Example Yard", "city": "Portland", "state": "OR", "zip": "97217" }
+      }
+    ],
+    "practiceAreas": [
+      { "code": "GRO", "name": "Recurring grounds care" },
+      { "code": "IRR", "name": "Irrigation service" },
+      { "code": "ENH", "name": "Landscape enhancements" }
+    ]
+  }
+}

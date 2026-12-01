@@ -8,7 +8,9 @@ live in the installation and travel with its archive. Keep source files and an
 installation archive together in your recovery plan.
 
 1. Stop local serving and take a fresh [firm archive](backup-and-restore.md) on
-   your current version. Retain that archive and record the source commit.
+   your current version. The backup guide covers using the in-app download if
+   an older CLI refuses the export. Retain that archive and record the source
+   commit.
 2. Fetch your Satchel upstream. Choose an explicit release tag or commit from
    its history and review the changes since the last version you adopted.
    From your company branch, create a disposable worktree for the upgrade.

@@ -4,14 +4,14 @@ import {formatSteps,parseSteps,stepHelp} from './workflow-steps';
 // MATTER-004: firm workflow templates, reviewed rollout, and this matter's runs.
 const kindName:Record<string,string>={task:'Task',appointment:'Appointment',document_request:'Document request',draft_document:'Draft document'};
 const triggerName=(w:Row,stages:Row[])=>w.trigger==='stage'?`on moving to ${stages.find(s=>s.id===w.triggerStageId)?.name??'a stage'}`:w.trigger==='opening'?'on matter opening':'started by counsel';
-function Template({w,stages,run}:{w:Row;stages:Row[];run:Run}){
+function Template({w,stages,run,canManage}:{w:Row;stages:Row[];run:Run;canManage:boolean}){
  const [rollout,setRollout]=useState<Row|null>(null),current=w.versions.find((v:Row)=>v.version===w.currentVersion);
  return <article className="record" aria-label={'Workflow '+w.name}><strong>{w.name} · version {w.currentVersion}</strong><p>{triggerName(w,stages)} · {current.steps.length} steps</p>
   <ol>{current.steps.map((s:Row)=><li key={s.key}>{kindName[s.kind]}: {s.title} · day {s.offsetDays}</li>)}</ol>
-  <details><summary>Edit {w.name}</summary><Form label="Save new version" submit={d=>run(()=>api('/workflows/'+w.id+'/versions',{version:w.currentVersion,steps:parseSteps(d.steps),note:d.note}),'Workflow version saved; generated history unchanged')}><label>Steps<textarea name="steps" rows={5} defaultValue={formatSteps(current.steps)}/></label><small>{stepHelp}</small><Field label="Version note" name="note"/></Form></details>
+  {canManage&&<><details><summary>Edit {w.name}</summary><Form label="Save new version" submit={d=>run(()=>api('/workflows/'+w.id+'/versions',{version:w.currentVersion,steps:parseSteps(d.steps),note:d.note}),'Workflow version saved; generated history unchanged')}><label>Steps<textarea name="steps" rows={5} defaultValue={formatSteps(current.steps)}/></label><small>{stepHelp}</small><Field label="Version note" name="note"/></Form></details>
   <button type="button" className="quiet" onClick={()=>run(async()=>setRollout(await api('/workflows/'+w.id+'/rollout')),'Rollout previewed')}>Preview rollout of {w.name}</button>
   {rollout&&(rollout.matters.length?<Form label="Roll out to chosen matters" submit={d=>run(async()=>setRollout(await api('/workflows/'+w.id+'/rollout',{version:rollout.version,matterIds:rollout.matters.filter((m:Row)=>d['m:'+m.matterId]==='on').map((m:Row)=>m.matterId)})),'Rolled out to chosen matters')}>
-   {rollout.matters.map((m:Row)=><label className="check" key={m.matterId}><input type="checkbox" name={'m:'+m.matterId}/>{m.matterNumber} · {m.title}: from version {m.fromVersion}, adds {m.newSteps.map((s:Row)=>s.title).join(', ')||'no new steps'}</label>)}</Form>:<p>No open matter runs an older version.</p>)}
+   {rollout.matters.map((m:Row)=><label className="check" key={m.matterId}><input type="checkbox" name={'m:'+m.matterId}/>{m.matterNumber} · {m.title}: from version {m.fromVersion}, adds {m.newSteps.map((s:Row)=>s.title).join(', ')||'no new steps'}</label>)}</Form>:<p>No open matter runs an older version.</p>)}</>}
  </article>;
 }
 export function Workflows({matterId,actor,run,tick}:{matterId:string;actor:Row;run:Run;tick:number}){
@@ -36,7 +36,7 @@ export function Workflows({matterId,actor,run,tick}:{matterId:string;actor:Row;r
   {mine&&mine.documentRequests.length>0&&<><h3>Document requests</h3><p>Recorded in Satchel; nothing is sent to the client.</p>{mine.documentRequests.map((q:Row)=><article className="record" key={q.id} aria-label={'Request '+q.title}><strong>{q.title}</strong><p>{q.status==='open'?`Open · due ${q.dueDate}`:`Received ${q.receivedAt.slice(0,10)} · ${q.receivedBy}`}</p>
    {counsel&&q.status==='open'&&docs.length>0&&<Form label="Mark received" submit={d=>run(()=>api('/document-requests/'+q.id+'/receive',{documentId:d.documentId}),'Request marked received')}><Field label="Received document" name="documentId"><select name="documentId">{docs.map((x:Row)=><option key={x.id} value={x.id}>{x.title}</option>)}</select></Field></Form>}</article>)}</>}
   <h3>Firm workflows</h3>{!firm.workflows.length&&<Empty>No workflows yet.</Empty>}
-  {firm.workflows.map((w:Row)=><Template key={w.id} w={w} stages={stages} run={run}/>)}
+  {firm.workflows.map((w:Row)=><Template key={w.id} w={w} stages={stages} run={run} canManage={counsel}/>)}
   {counsel&&<details><summary>New workflow</summary><Form label="Create workflow" submit={d=>run(()=>api('/workflows',{name:d.name,trigger:d.trigger,triggerStageId:d.trigger==='stage'?d.triggerStageId:undefined,steps:parseSteps(d.steps),note:d.note}),'Workflow created')}>
    <Field label="Workflow name" name="name"/><Field label="Starts" name="trigger"><select name="trigger"><option value="manual">When counsel starts it</option><option value="opening">On matter opening (proposed for review)</option><option value="stage">On an approved stage transition (proposed for review)</option></select></Field>
    {stages.length>0&&<Field label="Trigger stage" name="triggerStageId"><select name="triggerStageId">{stages.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>}

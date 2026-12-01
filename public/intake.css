@@ -4,3 +4,6 @@
 .intake-page input[type=radio]{min-height:29px}.intake-page .option{min-height:44px}.intake-page .upload-copy .detail{border:0;padding:0;margin:0;display:block}
 
 .intake-page .intro,.intake-page .upload-copy .detail{color:#526e78}
+
+.intake-page .rule{background:var(--intake-accent,#c9dcde)}
+.intake-page button{background:var(--intake-accent,linear-gradient(110deg,#1c494d,#205155));color:var(--intake-accent-ink,#fff)}

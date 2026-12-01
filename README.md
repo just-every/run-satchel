@@ -153,4 +153,4 @@ workflow runs per push. [SOURCES.md](SOURCES.md) records Base and sibling reuse.
 
 Company agents: see [native preparation jobs and authority](docs/agents.md) and the declared registry in `agent-surface.json`.
 
-For an adapted installation, follow [the upstream upgrade guide](docs/upgrading-an-adapted-copy.md) and rehearse recovery in a fresh checkout before upgrading the working copy.
+For an adapted installation, follow [the upstream upgrade guide](docs/upgrading-an-adapted-copy.md) and rehearse recovery in a fresh checkout before upgrading the working copy. The [Fernleaf Field Services example](examples/fernleaf-field-services/README.md) shows the configuration and checks for a small team.

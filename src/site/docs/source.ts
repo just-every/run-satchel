@@ -23,6 +23,7 @@ const SECTIONS: Section[] = [
     ['client-portal', 'Client portal, timeline and summaries', 'Share exact records with clients, keep their messages, search the firm and schedule report summaries.', 'docs/client-portal.md'],
     ['free-and-providers', 'Free software and provider charges', 'Satchel is free and MIT licensed; the providers you connect bill your firm directly.', 'docs/free-and-providers.md'],
     ['backup-and-restore', 'Backup and restore', 'Download the firm archive and restore it into a new installation.', 'docs/backup-and-restore.md'],
+    ['upgrading-an-adapted-copy', 'Upgrade an adapted copy', 'Merge a Satchel release and rehearse recovery before upgrading.', 'docs/upgrading-an-adapted-copy.md'],
   ] },
   { title: 'Reference', pages: [
     ['importing', 'Import format', 'The CSV columns, limits, journal, resume and undo.', 'IMPORTING.md'],

@@ -1,0 +1,24 @@
+{
+  "intake": {
+    "title": "Request grounds maintenance",
+    "practice": "Recurring grounds care in Portland",
+    "practiceCode": "GRO",
+    "firmName": "Fernleaf Field Services",
+    "accentColor": "#286044",
+    "summaryLabel": "Describe the property and the work you need",
+    "consentText": "I agree that Fernleaf Field Services may review this request and contact me about a site visit.",
+    "questions": []
+  },
+  "workflow": {
+    "name": "New property dispatch",
+    "trigger": "opening",
+    "note": "Confirm access and crew handoff before the first visit.",
+    "steps": [
+      { "key": "access", "kind": "task", "title": "Confirm site access and arrival window", "offsetDays": 0, "priority": "high" },
+      { "key": "crew", "kind": "task", "title": "Brief assigned crew on site hazards and scope", "offsetDays": 1, "priority": "normal" }
+    ]
+  },
+  "coordinator": { "name": "Maya Ortiz", "email": "maya@example.test", "role": "assistant" },
+  "assignedJob": { "title": "Maple Court weekly grounds care", "client": "Maple Court", "adverse": "None identified for Maple Court", "practiceCode": "GRO" },
+  "unassignedJob": { "title": "Cedar Annex irrigation repair", "client": "Cedar Annex", "adverse": "None identified for Cedar Annex", "practiceCode": "IRR" }
+}

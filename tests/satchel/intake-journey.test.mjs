@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness} from './harness.mjs';
+import pilot from '../../examples/fernleaf-field-services/pilot.json' with {type:'json'};
+
+const firmFile=new URL('../../examples/fernleaf-field-services/firm-settings.json',import.meta.url);
 
 async function signIn(page,h){
  await page.goto(h.origin+'/signin');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
@@ -38,5 +41,85 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`INTAKE-001 author and 
   const context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true}),restorePage=await context.newPage();restorePage.setDefaultTimeout(15000);await signIn(restorePage,restored);await restorePage.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Team & safety',exact:true}).click();
   const backup=restorePage.locator('section.panel',{has:restorePage.getByRole('heading',{name:'Backup & restore',exact:true})});await backup.getByText('Restore into this empty firm',{exact:true}).click();await backup.getByLabel('Satchel archive',{exact:true}).setInputFiles({name:'satchel.rer',mimeType:'application/x-ndjson',buffer:archive});await backup.getByLabel('Type RESTORE',{exact:true}).fill('RESTORE');await backup.getByRole('button',{name:'Restore archive',exact:true}).click();await restorePage.getByRole('status').getByText('Archive restored',{exact:true}).waitFor();await shot(backup,'intake-restore');
   await restorePage.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();const recovered=restorePage.getByRole('article',{name:'Lead Elena Rivera',exact:true});await recovered.getByText('Intake submissions',{exact:true}).click();await recovered.getByText(receipt.receipt,{exact:true}).waitFor();assert.deepEqual(errors,[]);
+ }finally{await browser.close();await restored.close();await h.close();}
+});
+
+test('Fernleaf configures customer intake, filters and exports jobs, and hands off an assigned job after restore',async()=>{
+ const h=await harness(),restored=await harness(),browser=await chromium.launch({headless:true});
+ try{
+  const {intake,workflow,coordinator,assignedJob,unassignedJob}=pilot;
+  const firm=await h.json('/firm/import',{name:'firm-settings.json',content:await readFile(firmFile,'utf8')},h.owner);
+  assert.equal(firm.settings.name,intake.firmName);
+  const createForm={...intake,assignedEmail:'owner@example.test',published:true};
+  await h.json('/intake/forms',{...createForm,accentColor:'red'},h.owner,400);
+  const form=await h.json('/intake/forms',createForm,h.owner);
+  const publicPage=await browser.newPage({ignoreHTTPSErrors:true});
+  const path='/intake/'+form.id;
+  await publicPage.goto(h.origin+path);
+  await publicPage.getByRole('heading',{name:intake.title}).waitFor();
+  await publicPage.getByText(intake.firmName,{exact:true}).waitFor();
+  await publicPage.getByLabel(intake.summaryLabel).fill('Weekly mowing and edging at Maple Court');
+  assert.equal(await publicPage.getByRole('button',{name:'Send inquiry'}).evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(40, 96, 68)');
+  await publicPage.getByLabel('Full name').fill('Ellis Goodwin');
+  await publicPage.getByRole('checkbox').check();
+  await publicPage.getByRole('button',{name:'Send inquiry'}).click();
+  await publicPage.getByRole('status').getByText(/Fernleaf Field Services received your inquiry/).waitFor();
+
+  const {workflows:[template]}=await h.json('/workflows',workflow,h.owner);
+  async function openJob(job){
+   const conflict=await h.json('/conflicts',{client:job.client,adverse:job.adverse},h.owner);
+   return h.json('/matters',{...job,conflictId:conflict.id,reviewNote:'Checked customer and property records',confirmed:true},h.owner);
+  }
+  const assigned=await openJob(assignedJob),unassigned=await openJob(unassignedJob),base='/matters/'+assigned.id;
+  const preview=await h.json(base+'/workflow-preview',{workflowId:template.id},h.owner);
+  assert.equal(preview.run.status,'proposed');
+  assert.deepEqual(await h.json(base+'/tasks',undefined,h.owner),[]);
+  await h.json(base+'/workflow-runs',{workflowId:template.id,version:preview.version,revision:preview.run.revision,steps:preview.steps.map(s=>s.key)},h.owner);
+
+  const category='practice='+assignedJob.practiceCode;
+  async function checkReport(source){
+   const report=await source.json('/reports?'+category,undefined,source.owner);
+   assert.deepEqual(report.dashboards.find(d=>d.id==='status').rows.map(row=>[row.title,row.practiceCode]),[[assignedJob.title,assignedJob.practiceCode]]);
+   const csv=await (await source.request('/api/satchel/reports/export?dashboard=status&'+category,undefined,source.owner)).text();
+   assert.ok(csv.includes(`"${assignedJob.title}"`)&&csv.includes(`"${assignedJob.practiceCode}"`));
+   assert.ok(!csv.includes(unassignedJob.title));
+  }
+  await checkReport(h);
+  await h.json('/team',coordinator,h.owner);
+  await h.json(base+'/access',{email:coordinator.email},h.owner);
+  const accessTask=workflow.steps[0].title,evidence='Site manager confirmed access at 07:00';
+  async function checkAssistant(source,completeAccessTask=false){
+   await source.json('/team/invite',{email:coordinator.email},source.owner);
+   const staff=await source.login(coordinator.email);
+   const state=await source.json('/state',undefined,staff);
+   assert.deepEqual(state.matters.map(m=>m.id),[assigned.id]);
+   await source.json('/matters/'+unassigned.id+'/workflows',undefined,staff,404);
+   await source.json('/workflows/'+template.id+'/versions',{},staff,403);
+   assert.equal((await source.request('/api/satchel/backup',undefined,staff)).status,403);
+   let task=(await source.json(base+'/tasks',undefined,staff)).find(task=>task.title===accessTask);
+   if(completeAccessTask)task=await source.json('/tasks/'+task.id+'/complete',{evidence},staff);
+   assert.deepEqual([task.status,task.completedBy,task.evidence],['done',coordinator.email,evidence]);
+   const context=await browser.newContext({ignoreHTTPSErrors:true});
+   await context.addCookies(staff.split('; ').map(cookie=>{
+    const split=cookie.indexOf('=');
+    return {name:cookie.slice(0,split),value:cookie.slice(split+1),url:source.origin};
+   }));
+   try{
+    const page=await context.newPage();
+    await page.goto(source.origin+'/app');
+    await page.getByLabel('Current matter').selectOption(assigned.id);
+    const run=page.getByRole('article',{name:`Run ${workflow.name} active`});
+    for(const step of workflow.steps)await run.getByText(`Task: ${step.title} · created`,{exact:true}).waitFor();
+    assert.equal(await page.getByText('Edit '+workflow.name,{exact:true}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Preview rollout of '+workflow.name}).count(),0);
+   }finally{await context.close();}
+  }
+  await checkAssistant(h,true);
+  const archive=await (await h.request('/api/satchel/backup',undefined,h.owner)).text();
+  await restored.json('/restore',{archive,confirm:'RESTORE'},restored.owner);
+  const restoredForm=await restored.json('/intake/public/'+form.id);
+  assert.deepEqual([restoredForm.firmName,restoredForm.accentColor,restoredForm.summaryLabel],[intake.firmName,intake.accentColor,intake.summaryLabel]);
+  await checkReport(restored);
+  await checkAssistant(restored);
  }finally{await browser.close();await restored.close();await h.close();}
 });

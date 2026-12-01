@@ -42,7 +42,13 @@ export async function saveIntakeForm(db:D1Database,actor:Actor,body:Data){
  insist(typeof body.published==='boolean','Choose whether the form is published');
  const assignedEmail=text(body.assignedEmail,'Publication assignee',254).toLowerCase();
  insist(await stmt(db,`SELECT 1 WHERE ${activeIntakeAssigneeSql}`,assignedEmail,assignedEmail).first(),'Choose an active lawyer, assistant or principal');
- const snapshot={title:text(body.title,'Form title',160),practice:text(body.practice,'Practice',160),practiceCode:await leadPractice(db,body.practiceCode),firmName:text(body.firmName,'Firm name',160),logoDataUrl:body.logoDataUrl??'',assignedEmail,consentText:text(body.consentText,'Review consent',2000),questions:questions(body.questions)};
+ const previousSnapshot=previous?JSON.parse(previous.snapshot):{};
+ const accent=body.accentColor===undefined?previousSnapshot.accentColor??'':body.accentColor;
+ const accentColor=accent===''?'':text(accent,'Accent colour',7);
+ insist(!accentColor||/^#[0-9a-f]{6}$/i.test(accentColor),'Use a six-digit hex accent colour, such as #286044');
+ const label=body.summaryLabel===undefined?previousSnapshot.summaryLabel??'':body.summaryLabel;
+ const summaryLabel=label===''?'':text(label,'Summary label',120);
+ const snapshot={title:text(body.title,'Form title',160),practice:text(body.practice,'Practice',160),practiceCode:await leadPractice(db,body.practiceCode),firmName:text(body.firmName,'Firm name',160),logoDataUrl:body.logoDataUrl??'',assignedEmail,consentText:text(body.consentText,'Review consent',2000),questions:questions(body.questions),...(accentColor?{accentColor}:{}),...(summaryLabel?{summaryLabel}:{})};
  insist(typeof snapshot.logoDataUrl==='string'&&snapshot.logoDataUrl.length<=300000&&(!snapshot.logoDataUrl||/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(snapshot.logoDataUrl)),'Use a PNG or JPEG logo up to 300,000 encoded characters');
  const formId=previous?.id??id(),revision=id(),version=(previous?.version??0)+1,at=now(),encoded=JSON.stringify(snapshot);
  await atomic(db,actor,[guard(db,activeIntakeAssigneeSql,assignedEmail,assignedEmail),...(previous?[guard(db,'EXISTS(SELECT 1 FROM s_intake_forms WHERE id=? AND revision=?)',formId,previous.revision)]:[]),

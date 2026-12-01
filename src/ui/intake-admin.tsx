@@ -3,7 +3,7 @@ import {LeadPractice} from './lead-practice';
 import {api,Field,Form,type Row,type Run} from './common';
 
 type Question={key:string;label:string;type:'text'|'select'|'date'|'yesno';required:boolean;options?:string[];when?:{key:string;equals:string}};
-type Draft={id?:string;revision?:string;version?:number;title:string;practice:string;practiceCode?:string|null;firmName:string;logoDataUrl:string;assignedEmail:string;consentText:string;questions:Question[];published:boolean};
+type Draft={id?:string;revision?:string;version?:number;title:string;practice:string;practiceCode?:string|null;firmName:string;accentColor?:string;summaryLabel?:string;logoDataUrl:string;assignedEmail:string;consentText:string;questions:Question[];published:boolean};
 const consent='I consent to this firm receiving and reviewing this inquiry. This does not authorize automated contact.';
 const blank=(state:Row):Draft=>({title:'',practice:'',practiceCode:null,firmName:state.firm?.name??'',logoDataUrl:'',assignedEmail:state.actor.email??'',consentText:consent,questions:[],published:false});
 const newQuestion=():Question=>({key:'q_'+crypto.randomUUID().replaceAll('-',''),label:'',type:'text',required:false});
@@ -57,6 +57,8 @@ export function IntakeAdmin({state,run,tick}:{state:Row;run:Run;tick:number}){
     <Field label="Practice" name="practice"><input required maxLength={160} value={draft.practice} onChange={e=>patch({practice:e.target.value})}/></Field>
     <LeadPractice areas={state.firm?.practiceAreas??[]} code={draft.practiceCode} onChange={practiceCode=>patch({practiceCode})}/>
     <Field label="Firm name" name="firmName"><input required maxLength={160} value={draft.firmName} onChange={e=>patch({firmName:e.target.value})}/></Field>
+    <Field label="Public accent colour (optional hex)" name="accentColor" required={false}><input pattern="#[0-9a-fA-F]{6}" maxLength={7} placeholder="#286044" value={draft.accentColor??''} onChange={e=>patch({accentColor:e.target.value})}/></Field>
+    <Field label="Public summary label (optional)" name="summaryLabel" required={false}><input maxLength={120} value={draft.summaryLabel??''} onChange={e=>patch({summaryLabel:e.target.value})}/></Field>
     <Field label="Assigned email" name="assignedEmail"><input required type="email" value={draft.assignedEmail} onChange={e=>patch({assignedEmail:e.target.value})}/></Field>
     <Field label="Firm logo (optional PNG or JPEG)" name="logo" required={false}><input key={draft.id??'new'} type="file" accept="image/png,image/jpeg" onChange={e=>{
      const file=e.target.files?.[0],request=++logoGeneration.current;setError('');if(!file){setLogoBusy(false);return;}

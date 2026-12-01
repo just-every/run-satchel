@@ -62,7 +62,23 @@ Record communication evidence against its exact source identity and channel, wit
 
 ## Publish an intake form
 
-In **Matters → Intake forms**, a principal or lawyer sets the firm's name and optional logo, practice, lead assignee and inquiry-review consent. Add text, date, choice or yes/no questions; a question may depend on an earlier choice or yes/no answer. Create a draft, then **Publish form** and share its `/intake/…` link. Editing saves a new version; unpublishing stops new inquiries without deleting earlier submissions.
+In **Matters → Intake forms**, a principal or lawyer sets the firm's name,
+public form title, practice, lead assignee and inquiry-review consent. Optional
+logo, six-digit hex **Public accent colour** and **Public summary label**
+customize the form. The receipt repeats the firm name. Blank accent and summary
+fields use Satchel's default styling and label. The form and its versions
+travel in firm archives, including these values.
+
+Add text, date, choice or yes/no questions. A question may depend on an earlier
+choice or yes/no answer. Create a draft, then **Publish form** and share its
+`/intake/…` link. Editing saves a new version. Unpublishing stops new inquiries
+while preserving earlier submissions.
+
+To carry a work category through the register's reporting path, configure a
+**Practice area** in **Firm**, select it when opening a matter and use
+**Reports → Report practice → Apply report filters → Show Case status**.
+**Export Case status** downloads the same filtered rows with a `practiceCode`
+column. The principal and lawyers can use this report on matters they can access.
 
 Prospects can complete the form on a phone and attach up to three PDF/PNG/JPEG originals, 10 MiB each. Successful submission displays an opaque receipt; it does not send an acknowledgment email. Consent is for receiving and reviewing that inquiry, and does not authorize automated contact.
 
