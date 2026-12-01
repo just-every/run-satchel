@@ -7,7 +7,7 @@ The principal or a lawyer opens a matter after reviewing a fresh conflict search
 1. Open **Matters**. Under **Open a matter**, enter **Client name** and **Adverse party name**.
 2. Enter known names in **Additional names or aliases (separate with ;)**. For example, include a previous company name and a trading name separated by a semicolon.
 3. Choose **Run conflict search**. Read every possible match, including its aliases. Complete any further checks your firm requires.
-4. Enter a **Matter title** and **Review conclusion and any conflict clearance**. Record the actual conclusion and any clearance supporting it.
+4. Enter a **Matter title** and **Review conclusion and any conflict clearance**. Record the actual conclusion and any clearance supporting it. Choose a **Practice area** if one applies or your [matter number pattern](#matter-numbers) requires it.
 5. Check **I reviewed these results and am authorized to open this matter.** Choose **Open reviewed matter**.
 
 If the app says the search is stale, run it again and review the current results. Adding parties or importing contacts can change the records against which the search was made.
@@ -51,6 +51,14 @@ numbers and new allocations skip them. Changing the pattern or starting number
 never renumbers existing matters. The saved number accompanies matter searches,
 documents, calendar records and reviewed bill packages. Search **Matters** by
 name or number; only matters you can access appear.
+
+## Search and export by practice area
+
+Set up the categories under **Firm → Practice areas**. The **Matter register**
+shows a matter's practice code and name. Enter either in **Find a matter** or
+**Search the firm** to find the matters you can access. Under **Reports**,
+select a **Report practice**, choose **Apply report filters**, then **Export Case
+status**. The CSV includes the practice code in `practiceCode`.
 
 ## Maintain legal contacts
 

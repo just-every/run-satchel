@@ -1,0 +1,44 @@
+{
+  "format": "satchel-firm-settings/1",
+  "settings": {
+    "name": "Atlas Robotics",
+    "email": "contracts@atlas-robotics.example",
+    "phone": "+1 617 555 0142",
+    "address": {
+      "line1": "10 Example Wharf",
+      "city": "Boston",
+      "state": "MA",
+      "zip": "02210"
+    },
+    "timezone": "Europe/Berlin",
+    "currency": "USD",
+    "billing": {
+      "defaultRateCents": 0,
+      "incrementMinutes": 15,
+      "paymentTermsDays": 30
+    },
+    "fiscal": {
+      "yearStartMonth": 1,
+      "basis": "accrual"
+    },
+    "offices": [
+      {
+        "name": "US deployments office",
+        "phone": "+1 617 555 0142",
+        "timezone": "America/New_York",
+        "address": {
+          "line1": "10 Example Wharf",
+          "city": "Boston",
+          "state": "MA",
+          "zip": "02210"
+        }
+      }
+    ],
+    "practiceAreas": [
+      {
+        "code": "RBT",
+        "name": "Robot deployment agreements"
+      }
+    ]
+  }
+}

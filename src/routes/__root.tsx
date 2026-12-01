@@ -1,12 +1,13 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 import { fontLinks } from '../base/font-head'
 import { introCss, introGuardScript } from '../base/hydration/intro-guard'
+import { brand } from '../brand'
 
 // Hydration units (src/base/hydration/README.md): every page section and any
 // root chrome sits in a HydrationUnit. Never set shellComponent, wrapInSuspense
 // or pendingComponent on this root route.
 export const Route = createRootRoute({
-  head: () => ({ meta: [{ title: 'Satchel' }, { charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }] }),
+  head: () => ({ meta: [{ title: brand.name }, { charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }] }),
   notFoundComponent: () => <h1>Not found</h1>,
   component: () => <html lang="en"><head>
     {fontLinks.map(link => <link key={link.href} {...link} />)}

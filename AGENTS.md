@@ -14,12 +14,13 @@ rer dev
   minutes. If the tool times out, run the same `rer dev` again: it resumes.
 - Never run install, setup, reset or deploy for this, and never ask for an
   email, port, password or answers file.
+- If RER fails to download pinned Node or pnpm, use the README's user-local
+  toolchain fallback, then retry `rer dev` from the checkout root.
 - Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
-  nothing. `RER_OPEN` is a credential: share it only with the owner, in this
-  chat. A seed without dev identity prints `RER_SIGN_IN` (its local outbox)
-  instead.
-- Stop the app with `rer dev --stop`. If a start is refused, the message names
-  the cause and the next command: run that command.
+  nothing. `RER_OPEN` is a credential. Share it only with the owner, in this chat.
+- Stop the app with `rer dev --stop`. If a start is refused, follow the recovery
+  command it prints. For the generic failure after owner claim, see the pinned
+  launcher fallback in README.md.
 
 Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
@@ -42,7 +43,11 @@ no pin tests or mock application implementations. Build and deploy do not run
 tests. CI is the full wall. Never change package, project, Worker or D1 IDs.
 Do not commit private settings, local state, credentials, research or screenshots.
 Before public pushes, use Base's publication scan on the exact tree with zero
-findings and no added exclusions. Do not alter sibling repositories.
+findings and no added exclusions. Run the pinned scanner with
+`node node_modules/@runeditrun/rer/scripts/publish-check.mjs --repo CHECKOUT --ref HEAD`
+from the working checkout, passing a clean checkout of the commit to publish as
+`CHECKOUT`. The scanner needs Gitleaks 8.30.1 and uses the GitHub CLI to verify
+repository-link visibility. Do not alter sibling repositories.
 
 ## Contract projections and source lock
 

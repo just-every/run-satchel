@@ -11,6 +11,7 @@ type Section = { title: string; pages: [slug: string, title: string, summary: st
 const SECTIONS: Section[] = [
   { title: 'Start here', pages: [
     ['getting-started', 'Get started', 'Start Satchel on your computer and work one matter through to its first bill.', 'docs/getting-started.md'],
+    ['adapting-satchel', 'Adapt Satchel', 'Set an installation brand, a matter category and a numbering rule.', 'docs/adapting-satchel.md'],
   ] },
   { title: 'Run your practice', pages: [
     ['matters', 'Matters and conflict review', 'Search the firm’s records, record your conclusion and open a reviewed matter.', 'docs/matters.md'],
