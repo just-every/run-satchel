@@ -87,6 +87,19 @@ pnpm --version
 rer dev
 ```
 
+If launch reports `Your application is running locally failed (Error)` after
+the setup log says the first owner was claimed, try the checkout's pinned
+command directly from its root:
+
+```sh
+node node_modules/@runeditrun/rer/bin/rer.mjs dev --foreground
+```
+
+This uses the owner and database that setup already prepared. Check for
+`RER_READY` and use the new private owner entry link. Stop the foreground
+process with Ctrl+C in its terminal. Wait for that process to exit before
+restarting Satchel or running verification.
+
 ### Sign in locally
 
 After `RER_READY`, a seed with dev identity normally prints `RER_SIGNED_IN EMAIL`

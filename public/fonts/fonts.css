@@ -13,7 +13,7 @@
 :root {
   --paper: #f4f7f6; --paper-white: #ffffff; --paper-client: #e9f1f1; --surface: #ffffff; --surface-sunk: #eef3f2;
   --ink: #0e333c; --text: #10232e; --muted: #5a6670; --muted-2: #7c838c; --hairline: #dfe6e7; --line-strong: #c8d3d5;
-  --petrol: #0f5c66; --petrol-deep: #0e3f47; --petrol-night: #0f3b42; --teal: #0e7c76; --ink-pill: var(--petrol);
+  --petrol: #0f5c66; --petrol-deep: #0e3f47; --petrol-night: #0f3b42; --teal: #0e7c76; --ink-pill: var(--satchel-primary, var(--petrol));
   --walnut: #6b3e22; --walnut-edge: #8a6247; --brass: #dca03c; --brass-shade: #a8741f; --brass-glow: #fcbc4b;
   --cognac: #8a4a24; --cognac-ink: #7a3f1d; --cognac-tint: #f4e3cc; --leather: #854224; --leather-shade: #6c3218;
   --amber: #d18a1d; --amber-bg: #fdf1df; --amber-ink: #874810; --amber-pill: #f4b858;

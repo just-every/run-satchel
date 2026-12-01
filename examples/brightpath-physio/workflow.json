@@ -1,0 +1,21 @@
+{
+  "name": "First-visit booking checklist",
+  "trigger": "opening",
+  "steps": [
+    {
+      "key": "availability",
+      "kind": "task",
+      "title": "Confirm clinic and practitioner availability",
+      "offsetDays": 0,
+      "priority": "high"
+    },
+    {
+      "key": "arrival",
+      "kind": "task",
+      "title": "Review arrival and access instructions",
+      "offsetDays": 1,
+      "priority": "normal"
+    }
+  ],
+  "note": "First-visit hand-off to the bookings team"
+}

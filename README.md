@@ -149,7 +149,11 @@ rer verify
 
 Verify builds, typechecks, runs the public Worker journeys and ordinary email-link
 sign-in, then Base checks hosted assets and hydration. Tests use fresh local D1
-through real HTTP routes; no provider account is needed. One GitHub **Verify**
+through real HTTP routes. The LEDES XML test requires `xmllint`
+(`libxml2-utils` on Debian and Ubuntu). One GitHub **Verify**
 workflow runs per push. [SOURCES.md](SOURCES.md) records Base and sibling reuse.
 
-Company agents: see [native preparation jobs and authority](docs/agents.md) and the declared registry in `agent-surface.json`.
+Company agents adapting the seed can follow [the adaptation guide](docs/adapt-satchel.md)
+and run the [Brightpath Physio example](examples/brightpath-physio/README.md).
+For agents operating an installation, see [native preparation jobs and authority](docs/agents.md)
+and the declared registry in `agent-surface.json`.
