@@ -127,7 +127,7 @@ test('AGENT-005 scheduled review ranks cited recommendations and preserves couns
   await treatmentCard.getByText('Owner Principal').waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
   await panel.getByRole('link',{name:missing.title,exact:true}).click();
-  await page.getByRole('article',{name:'Request '+missing.title,exact:true}).getByText(/due/).waitFor();
+  await page.getByRole('article',{name:'Request '+missing.title,exact:true}).getByText('Open · due '+old,{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>document.activeElement?.id),'request-'+missing.id);
   await agenda();
   await treatmentCard.getByRole('button',{name:'Dismiss recommendation',exact:true}).click();

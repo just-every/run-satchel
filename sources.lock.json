@@ -5728,7 +5728,7 @@
       "executable": false
     },
     "tests/satchel/overnight-review-journey.test.mjs": {
-      "sha256": "aa2fd81a86ba92cd9a3d29e37da031396917acb17a3d53341192edeeb8605d16",
+      "sha256": "ce087150d808c17843b76c48cd6949bb6483a4fe4039e905517ac3c474ae2076",
       "executable": false
     },
     "tests/satchel/payment-money-browser.mjs": {
