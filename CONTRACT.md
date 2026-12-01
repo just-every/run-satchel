@@ -690,8 +690,8 @@ DOC-003 builder assessment: judged from the implementation and sanity journeys a
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 14 | 0 | 0 | 14 |
-| Target and push further | 62 | 38 | 41 | 141 |
-| All | 76 | 38 | 41 | 155 |
+| Target and push further | 62 | 39 | 40 | 141 |
+| All | 76 | 39 | 40 | 155 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -830,7 +830,7 @@ DOC-003 builder assessment: judged from the implementation and sanity journeys a
 | `AGENT-001` | Build evidence-closed matter plans | push-further | missing |  | The matter agent reads permitted engagement terms, orders, correspondence, records and workflow dependencies to maintain an editable obligations map with milestone, evidence needed, owner, next due action and completion criteria. Counsel approves legal interpretation; no milestone closes because a job merely ran. |
 | `AGENT-002` | Chase authorized evidence to acceptance | push-further | missing |  | Within a delegated recipient/channel/time/contact budget, the agent requests missing client/provider records, handles replies and routine calls through contracted Twilio/voice services, files returned originals and asks staff to accept sufficiency. Expired authority, failed contact, legal uncertainty or a limit stops and escalates. |
 | `AGENT-003` | Explain deadline changes before propagation | push-further | partial | `src/satchel/deadlines.ts`; `src/satchel/proposals.ts`; `tests/satchel/flows.test.mjs` | Source-linked proposals and supersession exist; extraction, provider comparison, dependent scheduling and acknowledgment are missing. |
-| `AGENT-004` | Draft substantive work with verified sources | push-further | missing |  | Using authorized matter evidence, approved templates and licensed research access such as Westlaw, LexisNexis or vLex, the agent drafts demands, complaints, discovery, deposition outlines and responses. Each factual/legal proposition links to source version/page or licensed authority; unsupported assertions remain flagged and lawyers approve all external work. |
+| `AGENT-004` | Draft substantive work with verified sources | push-further | partial | `src/satchel/agent-preparations.ts`; `src/satchel/assembly.ts`; `src/ui/settlement-demands.tsx`; `tests/satchel/demand-journey.test.mjs`; `agent-surface.json` | Factual settlement demands cite delegated PDF and text originals by exact version, hash and page. Counsel can resolve unsupported claims and approve the current factual draft after acknowledging missing legal authority. Licensed research, firm template approval, other substantive document types and external delivery or filing remain unimplemented. |
 | `AGENT-005` | Review active matters every night | push-further | missing |  | A scheduled agent checks permitted active matters for missing evidence, treatment/billing gaps, approaching limitations, stalled work and inconsistent facts, producing ranked next actions with exact sources and a responsible person. Counsel tunes practice-specific policy, suppresses false positives and chooses execution scope. |
 | `AGENT-006` | Reconcile matter work to collected cash | push-further | missing |  | The agent joins permitted document/email activity, confirmed time, fee agreements, costs, bills, settlements and books to find unbilled work or payment mismatches. Timekeepers confirm billability, counsel reviews bills and finance alone authorizes transfers, refunds and write-offs; the agent pursues only approved collection actions. |
 | `AGENT-007` | Keep client promises through delivery | push-further | missing |  | From approved updates the agent extracts a reviewed promise and date, tracks underlying tasks and evidence, prompts the owner before a miss and prepares the next source-cited update. Counsel approves wording, privilege and recipients; delivery and replies are reconciled before the promise closes. |

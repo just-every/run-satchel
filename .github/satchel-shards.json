@@ -73,6 +73,7 @@
   ],
   [
     "assembly.test.mjs",
+    "demand-journey.test.mjs",
     "client-shares-journey.test.mjs",
     "client-shares.test.mjs",
     "contacts-journey.test.mjs",

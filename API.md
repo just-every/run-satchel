@@ -20,9 +20,11 @@ empty aggregate context and cannot prepare work.
 | `POST /api/satchel/agent/prepare-matter` | `{title,client,adverse,aliases?}` |
 | `POST /api/satchel/agent/prepare-bill` | `{matterId,title,date,entryIds}` |
 | `POST /api/satchel/agent/prepare-deadline` | `{matterId,title,date,timezone,source,documentId?,version?}` |
+| `GET /api/satchel/agent/matters/:id/demand-source?documentId=…&version=…&page=…` | Exact delegated PDF or text page, marked untrusted |
+| `POST /api/satchel/agent/prepare-demand` | `{matterId,amountCents,claims:[{text,source?:{documentId,version,page}}]}` |
 | `POST /api/satchel/agent/jobs` | `{action,requestKey,dueAt,payload}` reserves one scheduled preparation; the same identity and request returns the same job |
 
-`action` is an explicitly delegated `prepare-matter`, `prepare-bill` or
+`action` for scheduled work is an explicitly delegated `prepare-matter`, `prepare-bill` or
 `prepare-deadline`. `dueAt` is an ISO instant before delegation expiry. A
 document-bound preparation uses its selected version; another version is
 refused. Uploaded text and caller-supplied authority fields never expand scope.
@@ -50,11 +52,19 @@ Recipients are restricted to the key sponsor, and escalations are retained for
 the approving principal. Agreement, delegation, source and outcome provenance
 is retained in the append-only action audit. Keys are excluded from archives.
 
-A preparation returns `{id,kind,status:'pending',payload}`. It does not open a
+A matter, bill or deadline preparation returns `{id,kind,status:'pending',payload}`. It does not open a
 matter, reserve bill sources or activate a deadline. The person opens
 **Preparations**, reviews it and approves or declines. The server records their
 identity, decision time and result ID in the same transaction as acceptance.
 Agent credentials cannot reach human approval, export, import, backup or erasure.
+
+A demand preparation uses the immediate `prepare-demand` delegation action and
+returns the draft ID, revision ID, revision hash and review flags. Submit factual
+statements as text quoted from the exact delegated PDF or text page. Satchel flags
+uncited text and text absent from a cited page. A lawyer or principal can revise
+the draft in **Documents → Settlement demands**, then approve the current exact
+revision after resolving unsupported claims and acknowledging missing legal
+authority. Approval records an internal decision in Satchel.
 
 Human routes are under `/api/satchel`: `state`, `conflicts`, `matters`,
 `matters/:id/access`, `matters/:id/entries`, `matters/:id/bills`,
