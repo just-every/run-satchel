@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8af2c472d2a9e5ca09e1d88b7740f291bcc7848651fd15f97635f892de04c4b3",
+      "sha256": "38702b337378a9d1e9df5f83c086325c6b02f21cbd828cc74a841d2e9d06abbb",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fd03cc85b0953a2b26fc867b6ec3875f2628b858b68aa737ab6bc4ea789694b9",
+      "sha256": "d4a73c5572170fe1f2136ec9ff3bd497acf7ca8f8468eb231d40a438490ce542",
       "executable": false
     },
     "DEMO.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "fb360cd33692ac1c5e4ba8bffcf8d754acf539544884707743c4c7ee3838235e",
+      "sha256": "5e4e6a76ec569787d672d27f08a2e112304459716d607f94e3008693d0dd912e",
       "executable": false
     },
     "docs/client-portal.md": {
@@ -3648,7 +3648,7 @@
       "executable": false
     },
     "src/satchel/agent-context.ts": {
-      "sha256": "97c7b7f7f8b8f45f41d8fb8d027ec3c557394ddc8f107401d66e7711da71b7cf",
+      "sha256": "a3cb9dcaa7ce3d93cd15b50bae94af15ebc01aa08bcb435e5ce5c765d5eb49fb",
       "executable": false
     },
     "src/satchel/agent-jobs.ts": {
@@ -3716,7 +3716,7 @@
       "executable": false
     },
     "src/satchel/billing.ts": {
-      "sha256": "4b7346f38c93ba68682a517dd532251e0fc84e2b44132377b99508ea9fbbcd75",
+      "sha256": "5c7ade8083a9fc41435d3e42d015556f011f3b8b5a7706518705ddcc4ec589eb",
       "executable": false
     },
     "src/satchel/bulk-work.ts": {
@@ -4300,7 +4300,7 @@
       "executable": false
     },
     "src/satchel/revenue-sources.ts": {
-      "sha256": "9888c94ced561c25fb892f73c8871fdf706ee0f9ad676e98bd48e935a7166f4d",
+      "sha256": "380c3b0b1d83361f7791d1cc4331cb9697b0640e158de2c598df0e0b4dad18a3",
       "executable": false
     },
     "src/satchel/revenue.ts": {
@@ -4364,7 +4364,7 @@
       "executable": false
     },
     "src/satchel/settlements.ts": {
-      "sha256": "8c4109bce9b84daeb3a202fbfdc669b7228b0899ce98d3624d90e805b1c237fd",
+      "sha256": "f14f16267e76f6561582dd69065f8caf5897c6426173d19a3b540b52e5e6ad10",
       "executable": false
     },
     "src/satchel/staff-costs.ts": {
@@ -4708,7 +4708,7 @@
       "executable": false
     },
     "src/ui/billing.tsx": {
-      "sha256": "6d8aca210aad6af0b49f5538ebeb98e42dd81342e6026768b7ee821ed0b1932f",
+      "sha256": "452dc2fadcf196dffaec2f6fa8ddeeae666a565247ae42c34a8557c6c8ccbf60",
       "executable": false
     },
     "src/ui/booking-public.tsx": {
@@ -5052,7 +5052,7 @@
       "executable": false
     },
     "src/ui/settlements.tsx": {
-      "sha256": "863fc9dd83644deb9f78c6b790c0fb9f32317fca50e587da9d74889e2ad3c64d",
+      "sha256": "5928f126ae8244927b704540e5d39a87fbca48787ffd7e8b5fe52ed8a71622e9",
       "executable": false
     },
     "src/ui/stripe-settings.tsx": {
@@ -5756,7 +5756,7 @@
       "executable": false
     },
     "tests/satchel/work-to-cash.test.mjs": {
-      "sha256": "45b142ed90e22ca0010fc64453b811890607ad57d69e63f4bab402d05fd7bf6a",
+      "sha256": "0d833b2a75c040c6a0f99d8cd4528f193760ddf57e329b4fc1d0c08a26ea0a94",
       "executable": false
     },
     "tests/satchel/workflows-journey.test.mjs": {

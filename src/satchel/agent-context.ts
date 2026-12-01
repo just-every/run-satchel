@@ -1,15 +1,35 @@
 import {atomic,audit,digest,human,insist,matter,rows,stmt,type Actor,type Data} from './model';
 import {activeDelegations,authorizedDelegation,guard,liveAgentArgs,liveAgentSql} from './agent-authority';
 import {decode,documentGuard,listDocuments,visibleDocument} from './documents';
-import {listBilling,unbilledWork} from './billing';
+import {listBilling,liveInvoice,unbilledWork} from './billing';
 import {listDeadlines} from './deadlines';
 import {agentForKey} from './session';
-import {gateGrants} from './role-areas';
+import {allows,gateGrants} from './role-areas';
 import {redact} from './role-redaction';
+import {latestApprovedSettlementFee} from './settlements';
+import {collectedSettlementFee} from './revenue-sources';
+
+async function settlementFeeGaps(db:D1Database,matterId:string,bills:Awaited<ReturnType<typeof listBilling>>['bills']){
+ const statement=await latestApprovedSettlementFee(db,matterId);
+ if(!statement?.feeCents)return [];
+ const bill=bills.find(b=>{
+  const plan=b.snapshot.feePlan;
+  return b.status!=='void'&&!b.correctsBillId&&plan?.kind==='settlement'
+   &&plan.settlementStatementId===statement.id&&plan.settlementVersion===statement.version;
+ });
+ const receivedCents=bill&&liveInvoice(bill)
+  ?await collectedSettlementFee(db,matterId,bill.id,bill.trustPayment.earned_cents,bill.trustPayment.tax_cents)
+  :0;
+ const missingCents=statement.feeCents-receivedCents;
+ if(missingCents<=0)return [];
+ return [{statementId:statement.id,version:statement.version,billId:bill?.id??null,feeCents:statement.feeCents,receivedCents,missingCents}];
+}
 
 export async function matterBillingReview(db:D1Database,actor:Actor,matterId:string){
  const billing=await listBilling(db,actor,matterId);
- return {...billing,workToCash:{unbilledWork:unbilledWork(billing)}};
+ const canReviewSettlements=['owner','lawyer','trust_officer'].includes(actor.role)&&allows(actor,'bank','full');
+ const settlementFees=canReviewSettlements?await settlementFeeGaps(db,matterId,billing.bills):null;
+ return {...billing,workToCash:{unbilledWork:unbilledWork(billing),settlementFees}};
 }
 
 export async function agentContext(db:D1Database,actor:Actor){
