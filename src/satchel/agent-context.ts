@@ -1,7 +1,7 @@
 import {atomic,audit,digest,human,insist,matter,rows,stmt,type Actor,type Data} from './model';
 import {activeDelegations,authorizedDelegation,guard,liveAgentArgs,liveAgentSql} from './agent-authority';
 import {decode,documentGuard,listDocuments,visibleDocument} from './documents';
-import {listBilling,liveInvoice,unbilledWork} from './billing';
+import {listBilling,unbilledWork} from './billing';
 import {listDeadlines} from './deadlines';
 import {agentForKey} from './session';
 import {allows,gateGrants} from './role-areas';
@@ -17,7 +17,8 @@ async function settlementFeeGaps(db:D1Database,matterId:string,bills:Awaited<Ret
   return b.status!=='void'&&!b.correctsBillId&&plan?.kind==='settlement'
    &&plan.settlementStatementId===statement.id&&plan.settlementVersion===statement.version;
  });
- const receivedCents=bill&&liveInvoice(bill)
+ // Operating receipts can be posted to the approved fee before invoice issue.
+ const receivedCents=bill&&['approved','exported'].includes(bill.status)
   ?await collectedSettlementFee(db,matterId,bill.id,bill.trustPayment.earned_cents,bill.trustPayment.tax_cents)
   :0;
  const missingCents=statement.feeCents-receivedCents;

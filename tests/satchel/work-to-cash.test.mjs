@@ -54,6 +54,19 @@ test('AGENT-006 Billing links both gaps and clears them through invoice approval
   const key=await h.json('/keys',{label:'Work and cash review'},h.owner),{auth}=await authorizeAgent(h,key,m.id);
   assert.deepEqual((await h.json('/agent/matters/'+m.id,undefined,'',200,auth)).billing.workToCash,await review());
   await h.json('/agent/matters/'+other.id,undefined,'',403,auth);
+  await h.json(settlements+'/approve',{statementId:statement.id,capacity:'finance',note:'Attempted agent approval'},'',401,auth);
+  await h.json('/trust/transfers',{billId:'unapproved'},'',401,auth);
+
+  const lawyerEmail='review-counsel@example.test';
+  const role=await h.json('/roles',{name:'Counsel without bank access',permissions:{rates:'all',bank:'balances',reports:'firm',contacts:'write',documents:'write',billing:'write',settings:'none'},reason:'Counsel may review billing without reading operating receipt amounts'},h.owner);
+  await h.json('/team',{email:lawyerEmail,name:'Review Counsel',role:'lawyer',customRoleId:role.id},h.owner);
+  await h.json('/team/invite',{email:lawyerEmail},h.owner);
+  const lawyer=await h.login(lawyerEmail);
+  await h.json(path+'/billing',undefined,lawyer,404);
+  await h.json(path+'/access',{email:lawyerEmail},h.owner);
+  await h.json(settlements,undefined,lawyer,403);
+  const restricted=(await h.json(path+'/billing',undefined,lawyer)).workToCash;
+  assert.deepEqual(restricted,{unbilledWork:(await review()).unbilledWork,settlementFees:null});
 
   const context=await browser.newContext({viewport:{width:1440,height:1000},ignoreHTTPSErrors:true}),page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(String(error)));
@@ -134,6 +147,7 @@ test('AGENT-006 Billing links both gaps and clears them through invoice approval
   await recordReceipt((await billing()).find(b=>b.snapshot.title===workTitle).id,25000,'Correspondence check');
   assert.equal((await review()).settlementFees[0].receivedCents,0,'An equal receipt for the same matter and a different invoice does not match');
 
+  await h.json('/invoice-numbering',scheme(),h.owner);
   const draft=await h.json(settlements+'/bill',{statementId:statement.id,reviewed:true,date,trustDraw:'prohibited'},h.owner);
   const approve='/bills/'+draft.id+'/approve';
   await h.json(approve,{revision:draft.revision,reviewNote:'Reviewed the exact earned settlement fee',earnedConfirmed:true,milestoneCompleted:true,earningEvidence:'Reviewed the signed release',taxReviewId:await exemptTaxReview(h,approve)},h.owner);
@@ -149,6 +163,7 @@ test('AGENT-006 Billing links both gaps and clears them through invoice approval
   await recordReceipt(draft.id,10000,'First settlement check');
   await panel.getByText(/\$150\.00 missing of \$250\.00 approved · \$100\.00 received/).waitFor();
   await recordReceipt(draft.id,15000,'Second settlement check');
+  assert.equal((await billing()).find(b=>b.id===draft.id).issue,null,'The fee was collected before numbered issue');
   for(const width of [390,1440]){
    await page.setViewportSize({width,height:844});
    await noWork.waitFor();await noFee.waitFor();
