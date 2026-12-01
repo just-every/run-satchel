@@ -38,7 +38,7 @@
  --rer-font-body:'Figtree', 'Helvetica Neue', Arial, sans-serif; --rer-font-heading:'Figtree', 'Helvetica Neue', Arial, sans-serif;
  --rer-page:#f4f7f6; --rer-surface:#ffffff; --rer-text:#0e333c;
  --rer-muted:#5a6670; --rer-border:#8c9798; --rer-focus:#0e7c76;
- --rer-link:#0f5c66; --rer-accent:#0f5c66; --rer-accent-text:#fff;
+ --rer-link:#0f5c66;
  --rer-radius:14px;
  --rer-logo:url('/brand/mark.svg');
  /* Base's /contract page: done in green, partial in brass, missing in quiet slate (not built yet, not an alarm). */

@@ -7,6 +7,16 @@ test('REPORT-001 seven filtered dashboards drill and export identical permitted 
   const f=await reportFoundation(h),q=new URLSearchParams({practice:'LIT',owner:'lawyer@example.test'}),report=await h.json('/reports?'+q,undefined,f.lawyer),dash=id=>report.dashboards.find(d=>d.id===id);
   assert.equal(report.cohortCount,2);assert.equal(report.dashboards.length,7);
   assert.deepEqual(dash('status').rows.map(r=>[r.matterId,r.status]),[[f.active.id,'open'],[f.closed.id,'closed']]);
+  const workspace=await h.json('/state',undefined,f.lawyer);
+  const practice=workspace.practiceAreas.find(p=>p.code==='LIT');
+  assert.ok(practice);
+  assert.equal(workspace.matters.find(m=>m.id===f.active.id).practice_name,practice.name);
+  for(const query of [practice.name,practice.code]){
+   const search=await h.json('/search?q='+encodeURIComponent(query),undefined,f.lawyer);
+   const hits=search.groups.find(g=>g.type==='Matters').items;
+   assert.deepEqual(new Set(hits.map(m=>m.id)),new Set([f.active.id,f.closed.id]));
+   assert.ok(hits.every(m=>m.snippet.includes(practice.name)));
+  }
   assert.deepEqual(dash('outcomes').rows.map(r=>[r.matterId,r.status,r.detail]),[[f.closed.id,'settled','Settled']]);
   assert.equal(dash('conversion').count,2);assert.equal(dash('conversion').total,1);assert.equal(dash('conversion').rows.filter(r=>r.practiceCode===null).length,1);
   assert.deepEqual(dash('evidence').rows.map(r=>[r.matterId,r.detail]),[[f.active.id,'Medical record'],[f.closed.id,'Medical record']]);
@@ -16,6 +26,7 @@ test('REPORT-001 seven filtered dashboards drill and export identical permitted 
   for(const d of report.dashboards){
    assert.equal(d.count,d.rows.length);const response=await h.request('/api/satchel/reports/export?'+q+'&dashboard='+d.id,undefined,f.lawyer);assert.equal(response.status,200);
    const text=await response.text(),csv=csvRows(text);assert.deepEqual(csv.map(r=>r.id),d.rows.map(r=>r.id));assert.equal(csv.length,d.count);
+   if(d.id==='status')assert.deepEqual(csv.map(r=>r.practiceCode),['LIT','LIT']);
    for(const banned of [f.hidden.id,f.hidden.title,f.privateDeadline.title])assert.ok(!text.includes(banned));
   }
   assert.equal((await h.json('/leads/report',undefined,f.lawyer)).converted,1,'The existing conversion report also excludes the inaccessible converted matter');

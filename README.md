@@ -21,6 +21,12 @@ rer dev just-every/run-satchel
 
 The first line installs `rer` for you alone, with its own Node if you have no Node 22 or later; if it prints an `export PATH=…` line, run that line before the second. The second clones Satchel into `run-satchel`, installs everything and starts it. With Node 22 or later, `npx -y @runeditrun/rer dev just-every/run-satchel` does both in one line. These are the same two lines as https://run-satchel.com/run. To start it again later, run `cd run-satchel && rer dev`.
 
+Already have a checkout? From its root, run `rer dev` without a repository
+argument. Install the launcher with `npx -y @runeditrun/rer cli install` if
+needed and add `$HOME/.local/bin` to the current shell's PATH. If automatic
+runtime acquisition fails in a managed container, use the
+[pinned npm fallback](RUN-LOCALLY.md#when-runtime-downloads-fail).
+
 `rer dev` installs the locked dependencies, selects pinned Node 22.20.0 and
 pnpm 10.12.4, prepares local D1, and claims a local review owner on a free port.
 Allow several minutes for the first launch. If interrupted, repeat the same
@@ -181,7 +187,11 @@ rer verify
 
 Verify builds, typechecks, runs the public Worker journeys and ordinary email-link
 sign-in, then Base checks hosted assets and hydration. Tests use fresh local D1
-through real HTTP routes; no provider account is needed. One GitHub **Verify**
+through real HTTP routes. The LEDES XML test requires `xmllint`
+(`libxml2-utils` on Debian and Ubuntu). One GitHub **Verify**
 workflow runs per push. [SOURCES.md](SOURCES.md) records Base and sibling reuse.
 
-Company agents: see [native preparation jobs and authority](docs/agents.md) and the declared registry in `agent-surface.json`.
+Company agents adapting the seed can follow [the adaptation guide](docs/adapt-satchel.md)
+and run the [Brightpath Physio example](examples/brightpath-physio/README.md).
+For agents operating an installation, see [native preparation jobs and authority](docs/agents.md)
+and the declared registry in `agent-surface.json`.

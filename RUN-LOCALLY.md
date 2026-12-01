@@ -72,11 +72,41 @@ this computer set differently (each distinct pin keeps its own copy), and about
 a checkout on another volume than your home folder, where pnpm cannot clone
 packages from its store.
 
+### When runtime downloads fail
+
+If rer cannot fetch Node or pnpm directly and npm can reach its registry, install
+Satchel's exact pins into a user-owned prefix and retry from the checkout root.
+Keep the same PATH for subsequent test and build commands.
+
+```sh
+satchel_runtime="$HOME/.rer/satchel-runtime"
+npm install --prefix "$satchel_runtime" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$satchel_runtime/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer dev
+```
+
+If launch reports `Your application is running locally failed (Error)` after
+the setup log says the first owner was claimed, try the checkout's pinned
+command directly from its root:
+
+```sh
+node node_modules/@runeditrun/rer/bin/rer.mjs dev --foreground
+```
+
+This uses the owner and database that setup already prepared. Check for
+`RER_READY` and use the new private owner entry link. Stop the foreground
+process with Ctrl+C in its terminal. Wait for that process to exit before
+restarting Satchel or running verification.
+
+### Sign in locally
+
 After `RER_READY`, a seed with dev identity normally prints `RER_SIGNED_IN EMAIL`
 and `RER_OPEN URL`: open that URL on this computer and the app opens signed in
 as the owner, at `/setup` until first-run is finished. Treat `RER_OPEN` as a
 credential and open it only on this computer. Until first-run completion is
-stored durably, app routes send the signed-in owner to `/setup`. Once complete,
+stored durably through **Finish setup**, app routes send the signed-in owner to `/setup`. Once complete,
 `/setup` opens the app or settings. Local owner entry sends no email.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
@@ -121,8 +151,8 @@ Queue waits report their reason and live position while the command waits. Packa
 For the real owner mailbox, `rer setup` can prompt instead of receiving
 `--owner-email` on the command line. Setup builds the app, applies local
 migrations, prepares the first owner and stops its temporary app before it
-exits. Existing owner data and private
-settings are preserved on a repeated setup.
+exits. Existing owner data and private settings are preserved on a repeated
+setup.
 
 Dev starts the real local app with assets and HMR and prints `RER_READY URL`
 after the application health check. With dev identity it then prints

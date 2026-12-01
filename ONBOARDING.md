@@ -39,6 +39,7 @@ rotate secrets. It performs the real build and local migrations, prepares the
 first owner through operator-auth and stops its temporary Worker before setup
 exits. `rer dev` then opens the existing owner through the private local
 entry link. Local owner entry sends no email.
+The email-link test exercises ordinary sign-in through the test harness.
 
 The shared adapter lifecycle captures declared child commands, redacts
 credential values from output and private logs, stops owned descendants on

@@ -17,7 +17,7 @@ rer dev
 - If RER fails to download pinned Node or pnpm, use the README's user-local
   toolchain fallback, then retry `rer dev` from the checkout root.
 - Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
-  nothing. `RER_OPEN` is a credential. Share it only with the owner, in this chat.
+  nothing. `RER_OPEN` is a credential. Share it only with the owner, in this chat. Local dev identity signs in without email.
 - Stop the app with `rer dev --stop`. If a start is refused, follow the recovery
   command it prints. For the generic failure after owner claim, see the pinned
   launcher fallback in README.md.
@@ -25,12 +25,14 @@ rer dev
 Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+For a pinned runtime download error, see [the npm fallback](RUN-LOCALLY.md#when-runtime-downloads-fail).
 
 ## Work in Satchel
 
 This is a runnable package-mode seed. The checkout pins RER in package.json.
 README.md covers a real owner installation, development, backup and deployment.
 Run `rer dev --stop` before builds or verification. `rer reset --yes` is destructive.
+For company adaptations, start with [the adaptation guide](docs/adapt-satchel.md).
 
 Keep product scope in ACCEPTANCE.md. Private handlers must check the native
 session, firm role and matter access themselves. Agents prepare only; people

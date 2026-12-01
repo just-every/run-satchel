@@ -46,6 +46,6 @@ export function MatterFields({matterId,state,run,tick}:{matterId:string;state:Ro
   </article>
   <details><summary>Field history</summary>{detail.history.map((e:Row)=><p key={e.id}>{e.kind} · {e.actor} · {e.at}</p>)}</details>
  </>}
- {state.actor.role==='owner'&&<details><summary>Configure matter types</summary>{types.map(t=><TypeForm key={t.revision} label={'Save new version of '+t.name} type={t} areas={state.firm?.practiceAreas??[]} run={run}/>)}<TypeForm label="Create matter type" areas={state.firm?.practiceAreas??[]} run={run}/></details>}
+ {state.actor.role==='owner'&&<details><summary>Configure matter types</summary>{types.map(t=><TypeForm key={t.revision} label={'Save new version of '+t.name} type={t} areas={state.practiceAreas} run={run}/>)}<TypeForm label="Create matter type" areas={state.practiceAreas} run={run}/></details>}
  </fieldset></section>;
 }

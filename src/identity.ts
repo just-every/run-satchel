@@ -3,6 +3,14 @@
 import type { EditionIdentity } from './base/identity'
 import { brand } from './brand'
 
+export const workspaceLabel = brand.workspaceLabel ?? 'Practice workspace'
+export const practiceAreaLabel = brand.practiceAreaLabel ?? 'Practice area'
+export const inquiryCopy = {
+  intro: brand.inquiryIntro ?? 'Share your inquiry with the firm for review.',
+  summaryLabel: brand.inquirySummaryLabel ?? 'Matter summary',
+  receipt: brand.inquiryReceipt ?? 'The firm received your inquiry for review. No email acknowledgment was sent.',
+}
+
 export const identity: EditionIdentity = {
   product: brand.name,
   deployment: brand.name,

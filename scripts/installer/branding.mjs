@@ -5,7 +5,7 @@ import {accentInk, configureBranding} from '../../src/modules/operator-auth/bran
 export const readBranding = async root => JSON.parse(await readFile(join(root, 'src/branding.json'), 'utf8'));
 
 export async function writeBranding(root, branding) {
- const {name, primaryColor, purpose, workspaceLabel, source} = branding;
+ const {name, primaryColor, purpose, workspaceLabel, source, practiceAreaLabel, inquiryIntro, inquirySummaryLabel, inquiryReceipt} = branding;
  if (typeof primaryColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(primaryColor)) {
   throw new Error('Supply a primaryColor in #rrggbb format.');
  }
@@ -27,5 +27,5 @@ export async function writeBranding(root, branding) {
  const colors = {'--rer-accent': primaryColor.toLowerCase(), '--rer-accent-text': accentInk(primaryColor).slice(0, 4)};
  const updatedTheme = theme.replace(/(--rer-accent(?:-text)?):[^;]+;/g, (_, token) => `${token}:${colors[token]};`);
  await writeFile(themePath, updatedTheme);
- await writeFile(join(root, 'src/branding.json'), JSON.stringify({name: productName, primaryColor, purpose, workspaceLabel, source}, null, 2) + '\n');
+ await writeFile(join(root, 'src/branding.json'), JSON.stringify({name: productName, primaryColor, purpose, workspaceLabel, practiceAreaLabel, inquiryIntro, inquirySummaryLabel, inquiryReceipt, source}, null, 2) + '\n');
 }

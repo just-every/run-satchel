@@ -97,7 +97,7 @@ test('FIRM-008 custom roles gate bank, contacts, documents, settings, agent keys
   await h.json('/contacts',undefined,lawyer,403);await h.json('/leads',undefined,lawyer,403);await h.json('/conflicts',{client:'A',adverse:'B'},lawyer,403);
   await h.json(base+'/documents',undefined,lawyer,403);assert.equal((await h.request('/api/satchel/documents/'+doc.id+'/file',undefined,lawyer)).status,403);
   await h.json('/firm',undefined,lawyer,403);await h.json('/audit',undefined,lawyer,403);
-  const state=await h.json('/state',undefined,lawyer);assert.deepEqual(Object.keys(state.firm).sort(),['currency','name','timezone']);
+  const state=await h.json('/state',undefined,lawyer);assert.deepEqual(Object.keys(state.firm).sort(),['currency','name','timezone']);assert.deepEqual(state.practiceAreas,[]);
   await apply({...everything,contacts:'read',documents:'read',settings:'read'});
   await h.json('/contacts',undefined,lawyer);await h.json('/contacts',{name:'Denied Contact'},lawyer,403);await h.json(base+'/documents',undefined,lawyer);
   await h.json(base+'/documents',{name:'Denied.txt',mime:'text/plain',contentBase64:Buffer.from('x').toString('base64'),visibility:'matter'},lawyer,403);await h.json('/firm',undefined,lawyer);
