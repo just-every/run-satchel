@@ -200,7 +200,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "327907a65296304f3e8a4d011dc91eed1252b823cdbea65ffe02009b44c74504",
+      "sha256": "e8c375730e39481a49efaaa2b9acce928fbcc59abacc0aee9dcd8834a0ab1010",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -4856,7 +4856,7 @@
       "executable": false
     },
     "src/ui/firm.tsx": {
-      "sha256": "a64d45bb02ec814a3a2815295168889826ece613ea6f533d51b22ff380c50709",
+      "sha256": "dfb3df1f51e5fcf59290b2438f9e570cf592bf48781dc06edd5e4ed9c3961ffd",
       "executable": false
     },
     "src/ui/followups.tsx": {
@@ -5376,7 +5376,7 @@
       "executable": false
     },
     "tests/satchel/intake-journey.test.mjs": {
-      "sha256": "400eb0443ae124308ba00cf540cc0a60f12d51acc6ddaed34bb862d71caa45f5",
+      "sha256": "b430a7b378e8de5c7633c3aa36b0c8a25c48037ff3cc29923fb35fd52d0673dc",
       "executable": false
     },
     "tests/satchel/intake.test.mjs": {

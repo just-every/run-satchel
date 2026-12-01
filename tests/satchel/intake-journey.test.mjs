@@ -55,9 +55,14 @@ test('Fernleaf configures customer intake, filters and exports jobs, and hands o
   const nav=ownerPage.getByRole('navigation',{name:'Workspace'});
   const done=text=>ownerPage.getByRole('status').getByText(text,{exact:true}).waitFor();
   await ownerPage.getByText('Import a firm settings file',{exact:true}).click();
+  const fileInput=ownerPage.getByLabel('Settings file');
+  const importSettings=ownerPage.getByRole('button',{name:'Import settings',exact:true});
+  await fileInput.setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from([0xff])});
+  await importSettings.click();
+  await ownerPage.getByRole('alert').getByText('Choose a UTF-8 JSON settings file.',{exact:true}).waitFor();
   const settingsBytes=Buffer.concat([Buffer.from('\uFEFF'),await readFile(firmFile)]);
-  await ownerPage.getByLabel('Settings file').setInputFiles({name:'firm-settings.json',mimeType:'application/json',buffer:settingsBytes});
-  await ownerPage.getByRole('button',{name:'Import settings',exact:true}).click();
+  await fileInput.setInputFiles({name:'firm-settings.json',mimeType:'application/json',buffer:settingsBytes});
+  await importSettings.click();
   await done('Firm settings imported with their source recorded');
   const firm=await h.json('/firm',undefined,h.owner);
   assert.equal(firm.settings.name,intake.firmName);

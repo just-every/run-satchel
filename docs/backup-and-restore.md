@@ -63,9 +63,11 @@ rer dev
 ```
 
 Use the same owner email when possible so email-based historical assignments
-still identify the same person. Re-enter private configuration and create new
-agent preparation keys as needed. Have staff sign in through the destination's
-mail flow and verify their restored grants. Check a known matter, its category
+still identify the same person. If the email changes, assign public forms to
+an active destination user before accepting inquiries. Re-enter private
+configuration and create new agent preparation keys as needed. Have staff
+sign in through the destination's mail flow and verify their restored grants.
+Check a known matter, its category
 and workflow, a downloaded original against its expected bytes or SHA-256, a
 reviewed bill package and an import journal before resuming work.
 
