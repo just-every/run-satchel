@@ -97,7 +97,7 @@ function ReceiptDetails({receiptId,billId,tick,run}:{receiptId:string;billId:str
 type ReceiptTarget={billId:string;payer:string;title:string;dueCents:number};
 export function OperatingReceipt({state,targets,run,tick}:{state:Row;targets?:ReceiptTarget[];run:Run;tick:number}){
  const [requestKey,setRequestKey]=useState(()=>crypto.randomUUID()),[latest,setLatest]=useState<{id:string;billId:string}>();
- const targetKey=(target:ReceiptTarget)=>target.billId+':'+target.payer;
+ const targetKey=(target:ReceiptTarget)=>targets?target.billId+':'+target.payer:target.billId;
  const choices=(targets??state.bills.filter((b:Row)=>!b.payerSplit).map((b:Row)=>({billId:b.id,payer:state.client,title:b.title,dueCents:b.dueCents}))).filter((b:ReceiptTarget)=>b.dueCents>0);
  return <details><summary>Record operating receipt</summary>
   <p>Record money already received in an operating account and apply an exact amount to one live invoice. Any excess remains credit for that payer.</p>

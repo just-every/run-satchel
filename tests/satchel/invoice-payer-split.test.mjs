@@ -101,8 +101,23 @@ test('BILL-003 billing approves one USD invoice, isolates payer PDFs and credits
   await h.restart();
   await detail(client,40000,0,40000,'unpaid');
   await detail(insurer,60000,60000,0,'paid');
+  const archive=await (await h.request('/api/satchel/backup',undefined,h.owner)).text(),restored=await harness();
+  try{
+   await restored.json('/restore',{archive,confirm:'RESTORE'},restored.owner);
+   const restoredSplit=await restored.json(path,undefined,restored.owner);
+   assert.deepEqual(restoredSplit.shares.map(x=>[x.kind,x.paidCents,x.dueCents]),[['client',0,40000],['insurer',60000,0]]);
+   for(const {deliveryPdfUrl} of [c,i]){
+    const original=await h.request(deliveryPdfUrl,undefined,h.owner),copy=await restored.request(deliveryPdfUrl,undefined,restored.owner);
+    assert.equal(copy.status,200);assert.deepEqual(await copy.arrayBuffer(),await original.arrayBuffer());
+   }
+  }finally{await restored.close();}
   await h.json('/offline-payments/'+receipt.id+'/actions',{requestKey:'coverage-check-return',kind:'bounce',reason:'Bank returned the insurer check'},billing);
   await detail(insurer,60000,0,60000,'unpaid');
+  await detail(client,40000,0,40000,'unpaid');
+  const resubmitted=await h.json('/offline-payments',{...payment,allocations:undefined,oldestFirst:true,reference:'Replacement check',requestKey:'replacement-coverage-check',cents:61000},billing);
+  assert.deepEqual(resubmitted.allocations.map(a=>[a.bill_id,a.cents]),[[bill.id,60000]]);
+  assert.equal(resubmitted.creditCents,1000);
+  await detail(insurer,60000,60000,0,'paid');
   await detail(client,40000,0,40000,'unpaid');
 
   const second=await approvedBill(h,m,100001,'Test percentage rounding');
