@@ -7,6 +7,7 @@ import { matterGuard } from './documents';
 import {guard} from './trust-guards';
 import { calendarDate, timezone, visibility } from './deadlines';
 import { clock, localInstant } from './reminder-time';
+import { reminderOverride, reminderOverrideJson } from './staff-reminders';
 
 const gap = 'An occurrence falls on a local time that does not exist because of a timezone transition; choose another start time';
 const seeable = (matterSql: string) => matterScope(matterSql);
@@ -26,10 +27,10 @@ function occurrences(a: Data, changes: Data[]) {
  });
 }
 function appointmentJson(a: Data, attendees: Data[], changes: Data[]) {
- return { id: a.id, matterId: a.matter_id, matterNumber: a.matter_number, matterTitle: a.matter_title, title: a.title, location: a.location, videoUrl: a.video_url, timezone: a.timezone, durationMinutes: a.duration_minutes, frequency: a.frequency, interval: a.repeat_interval, createdBy: a.created_by, createdAt: a.created_at, attendees: attendees.filter(x => x.appointment_id === a.id).map(x => ({ email: x.email, name: x.name })), occurrences: occurrences(a, changes) };
+ return { id: a.id, matterId: a.matter_id, matterNumber: a.matter_number, matterTitle: a.matter_title, title: a.title, location: a.location, videoUrl: a.video_url, timezone: a.timezone, durationMinutes: a.duration_minutes, frequency: a.frequency, interval: a.repeat_interval, createdBy: a.created_by, createdAt: a.created_at, reminder: reminderOverrideJson(a), attendees: attendees.filter(x => x.appointment_id === a.id).map(x => ({ email: x.email, name: x.name })), occurrences: occurrences(a, changes) };
 }
 async function load(db: D1Database, where: string, ...params: unknown[]) {
- const list = await rows(db, `SELECT p.*,m.matter_number,m.title matter_title FROM s_appointments p JOIN s_matters m ON m.id=p.matter_id WHERE ${where} ORDER BY p.start_date,p.start_time,p.id`, ...params);
+ const list = await rows(db, `SELECT p.*,m.matter_number,m.title matter_title,r.mode reminder_mode,r.offset_minutes reminder_offset FROM s_appointments p JOIN s_matters m ON m.id=p.matter_id LEFT JOIN s_staff_reminder_overrides r ON r.kind='appointment' AND r.item_id=p.id WHERE ${where} ORDER BY p.start_date,p.start_time,p.id`, ...params);
  if (!list.length) return [];
  const ids = list.map(a => a.id), marks = ids.map(() => '?').join(',');
  const attendees = await rows(db, `SELECT x.appointment_id,x.email,COALESCE(o.display_name,x.email) name FROM s_appointment_attendees x LEFT JOIN oa_operators o ON o.email=x.email WHERE x.appointment_id IN (${marks}) ORDER BY name,x.email`, ...ids);
@@ -45,7 +46,8 @@ async function deadlinesIn(db: D1Database, actor: Actor, where: string, ...param
 export async function matterCalendar(db: D1Database, actor: Actor, matterId: string) {
  const m = await matter(db, actor, matterId);
  const candidates = await rows(db, `SELECT c.email,c.display_name name FROM oa_operators c WHERE ${attendable('c.email')} ORDER BY c.display_name,c.email`, m.id);
- return { appointments: await load(db, 'p.matter_id=?', m.id), deadlines: await deadlinesIn(db, actor, 't.matter_id=?', m.id), attendeeCandidates: candidates };
+ const preferences = await rows(db, 'SELECT c.appointment_id FROM s_appointment_calendar_only c JOIN s_appointments p ON p.id=c.appointment_id WHERE p.matter_id=? AND c.recipient=?', m.id, actor.email);
+ return { appointments: await load(db, 'p.matter_id=?', m.id), calendarOnlyAppointmentIds: preferences.map(p => p.appointment_id), deadlines: await deadlinesIn(db, actor, 't.matter_id=?', m.id), attendeeCandidates: candidates };
 }
 
 function range(query: { from?: string; to?: string }) {
@@ -75,9 +77,35 @@ export async function bookAppointment(db: D1Database, actor: Actor, matterId: st
  const fences = attendees.flatMap(email => { const f = id(); return [stmt(db, `INSERT INTO s_guard(id,ok) SELECT ?,CASE WHEN ${attendable()} THEN 1 ELSE 0 END`, f, email, m.id), stmt(db, 'DELETE FROM s_guard WHERE id=?', f)]; });
  await atomic(db, actor, [...matterGuard(db, actor, m.id), ...fences,...occurrences(a,[]).map(o=>guard(db,"NOT EXISTS(SELECT 1 FROM s_consultations WHERE lawyer_email IN(SELECT value FROM json_each(?)) AND status='booked' AND busy_start<? AND busy_end>?)",JSON.stringify([...new Set([a.created_by,...attendees])]),o.end,o.start)),
   stmt(db, 'INSERT INTO s_appointments(id,matter_id,title,location,video_url,timezone,start_date,start_time,duration_minutes,frequency,repeat_interval,occurrences,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', a.id, a.matter_id, a.title, a.location, a.video_url, a.timezone, a.start_date, a.start_time, a.duration_minutes, a.frequency, a.repeat_interval, a.occurrences, a.created_by, a.created_at),
+  ...reminderOverride(db, 'appointment', a.id, body.reminder),
   ...attendees.map(email => stmt(db, 'INSERT INTO s_appointment_attendees(appointment_id,email) VALUES(?,?)', a.id, email)),
   audit(db, actor, 'appointment.booked', a.id, JSON.stringify({ matterId: m.id, attendees }), { matterId: m.id })]);
  return (await load(db, 'p.id=?', a.id))[0];
+}
+
+export async function setAppointmentReminder(db: D1Database, actor: Actor, appointmentId: string, body: Data) {
+ human(actor); need(actor, 'owner', 'lawyer', 'assistant');
+ const a = await stmt(db, 'SELECT matter_id FROM s_appointments WHERE id=?', appointmentId).first<Data>();
+ insist(a, 'Appointment not found', 404);
+ await matter(db, actor, a.matter_id);
+ insist(body.reminder !== undefined, 'Choose appointment reminder settings');
+ await atomic(db, actor, [...matterGuard(db, actor, a.matter_id),
+  ...reminderOverride(db, 'appointment', appointmentId, body.reminder),
+  audit(db, actor, 'staff_reminder.appointment_settings_saved', appointmentId, '', {matterId: a.matter_id})]);
+ return {id: appointmentId};
+}
+
+export async function setCalendarOnly(db: D1Database, actor: Actor, appointmentId: string, body: Data) {
+ human(actor);
+ insist(typeof body.calendarOnly === 'boolean', 'Choose whether to use calendar-only reminders');
+ const a = await stmt(db, `SELECT p.matter_id FROM s_appointments p WHERE p.id=? AND ${seeable('p.matter_id')}
+  AND (p.created_by=? OR EXISTS(SELECT 1 FROM s_appointment_attendees x WHERE x.appointment_id=p.id AND x.email=?))`,
+  appointmentId, actor.role, actor.email, actor.email, actor.email).first<Data>();
+ insist(a, 'Appointment not found', 404);
+ await atomic(db, actor, [...matterGuard(db, actor, a.matter_id),
+  stmt(db, body.calendarOnly ? 'INSERT OR IGNORE INTO s_appointment_calendar_only VALUES(?,?)' : 'DELETE FROM s_appointment_calendar_only WHERE appointment_id=? AND recipient=?', appointmentId, actor.email),
+  audit(db, actor, 'staff_reminder.calendar_preference_saved', appointmentId, JSON.stringify({calendarOnly: body.calendarOnly}), {matterId: a.matter_id})]);
+ return {id: appointmentId, calendarOnly: body.calendarOnly};
 }
 
 export async function changeOccurrence(db: D1Database, actor: Actor, appointmentId: string, index: number, kind: string, body: Data) {

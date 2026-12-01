@@ -1,14 +1,19 @@
 import {wallAllows} from './matter-scope';
 import type {Bindings} from '../auth.server';
 import {MAIL_OFF,mailOff,operatorMail} from '../mail.server.mjs';
-import {audit,id,now,rows,stmt,type Data} from './model';
+import {audit,Fault,id,now,rows,stmt,type Data} from './model';
 import {eligible} from './reminder-access';
-import {isQuiet} from './reminder-time';
+import {isQuiet,localInstant} from './reminder-time';
+import {sameReminderSource,staffReminderAccess} from './staff-reminders';
 const live=`r.status='active' AND t.status='confirmed' AND EXISTS(SELECT 1 FROM oa_operators so WHERE so.id=r.created_by AND so.status='active' AND ${wallAllows('t.matter_id','so.email',"'agent'")} AND (so.role='owner' OR EXISTS(SELECT 1 FROM s_members sm JOIN s_matter_access sa ON sa.email=sm.email WHERE sm.email=so.email AND sm.active=1 AND sm.role='lawyer' AND sa.matter_id=t.matter_id)))`;
 async function outcome(db:D1Database,d:Data,claim:string,status:string,provider:string,providerId:string|null,detail:string){
  await db.batch([stmt(db,"UPDATE s_reminder_deliveries SET status=?,provider=?,provider_id=?,detail=? WHERE id=? AND claim=? AND status='sending'",status,provider,providerId,detail,d.id,claim),audit(db,{id:'scheduled-reminders',email:'scheduler',role:'system',channel:'automation'},'deadline.reminder_result',d.id,JSON.stringify({recipient:d.recipient,status,provider,providerId,detail}))]);
 }
 export async function runReminders(env:Bindings,at=Date.now()){
+ await Promise.all([runDeadlineReminders(env,at),runStaffReminders(env,at)]);
+}
+
+async function runDeadlineReminders(env:Bindings,at:number){
  const db=env.DB;
  // A claimed send interrupted by a Worker restart is uncertain, never retried.
  await stmt(db,"UPDATE s_reminder_deliveries SET status='uncertain',detail='Worker stopped before recording the provider outcome. Reconcile before any new send.' WHERE status='sending' AND claimed_at<=?",at-600000).run();
@@ -40,4 +45,49 @@ export async function runReminders(env:Bindings,at=Date.now()){
   }catch{await outcome(db,d,claim,'uncertain',env.MAIL_PROVIDER??'unconfigured',null,'The provider outcome is uncertain. Check the provider before resolving; no automatic resend.');}
  }
  return {processed:pending.length};
+}
+
+const minute=60_000,day=1440*minute;
+async function runStaffReminders(env:Bindings,at:number){
+ const db=env.DB;
+ await db.batch([
+  stmt(db,"UPDATE s_staff_reminder_deliveries SET email_status='uncertain' WHERE email_status='sending' AND shown_at<=?",at-10*minute),
+  stmt(db,"UPDATE s_staff_reminder_deliveries SET snoozed_until=NULL WHERE snoozed_until<=? AND dismissed_at IS NULL",at),
+ ]);
+ const date=(ms:number)=>new Date(ms).toISOString().slice(0,10);
+ const candidates=await rows(db,`SELECT s.* FROM s_staff_reminder_sources s
+  WHERE s.event_date BETWEEN ? AND ? AND ${staffReminderAccess('s','agent')}
+  AND NOT EXISTS(SELECT 1 FROM s_staff_reminder_deliveries r WHERE ${sameReminderSource('s','r')})`,
+  date(at-2*day),date(at+32*day));
+ const due=candidates.flatMap(s=>{
+  let starts:number;
+  try{starts=localInstant(s.event_date,s.event_time,s.timezone);}
+  catch(error){if(error instanceof Fault)return [];throw error;}
+  const scheduledFor=starts-s.offset_minutes*minute;
+  // A missed tick can catch up through the event's first scheduled interval.
+  return scheduledFor<=at&&starts>at-15*minute?[{source:s,scheduledFor}]:[];
+ }).sort((a,b)=>a.scheduledFor-b.scheduledFor);
+ for(const {source:s,scheduledFor} of due.slice(0,100)){
+  const deliveryId=id(),email=s.mode==='both';
+  // This write makes the inbox entry and claims the only email attempt. Match
+  // the live schedule again in case an item or its access changed while reading.
+  const claim=await stmt(db,`INSERT OR IGNORE INTO s_staff_reminder_deliveries
+   (id,kind,item_id,occurrence,recipient,scheduled_for,shown_at,email_status)
+   SELECT ?,kind,item_id,occurrence,recipient,?,?,? FROM s_staff_reminder_sources s
+   WHERE kind=? AND item_id=? AND occurrence=? AND recipient=? AND event_date=? AND event_time=?
+   AND timezone=? AND mode=? AND offset_minutes=? AND ${staffReminderAccess('s','agent')}`,
+   deliveryId,scheduledFor,at,email?'sending':'off',s.kind,s.item_id,s.occurrence,s.recipient,
+   s.event_date,s.event_time,s.timezone,s.mode,s.offset_minutes).run();
+  if(!claim.meta.changes||!email)continue;
+  let status='failed';
+  try{
+   const sender=operatorMail(env);
+   if(sender&&env.MAIL_FROM){
+    const result=await sender.send({deliveryId,from:env.MAIL_FROM,to:[s.recipient],
+     subject:'Satchel reminder',text:new URL('/app?reminders=1',env.AUTH_ORIGIN).href,html:'',headers:{}});
+    status=result.status==='accepted'||result.status==='development'||result.status==='uncertain'?result.status:'failed';
+   }
+  }catch{status='uncertain';}
+  await stmt(db,"UPDATE s_staff_reminder_deliveries SET email_status=? WHERE id=? AND email_status='sending'",status,deliveryId).run();
+ }
 }

@@ -9,6 +9,7 @@
     "lifecycle-journey.test.mjs",
     "portal-identities-journey.test.mjs",
     "reminders.test.mjs",
+    "staff-reminders.test.mjs",
     "report-schedules.test.mjs",
     "roles.test.mjs",
     "tasks.test.mjs",
