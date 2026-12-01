@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "319c81dbc49edd2e32134384815e20835be61fbc9b2438c95391303f1b75f963",
+      "sha256": "6dbdd5dc4e2a92ef4feae7ed3da5fe2aa31acfb6b94d22a85852b52a1a0f5279",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f30722a910cdc1731a5f06ee860442e279f092dc716bf5fc79f5a9ab32b83c59",
+      "sha256": "c1ee03304b0c327a101fcfb460b917970c00e891169a4e15ce05952fb2fb9d7b",
       "executable": false
     },
     "DEMO.md": {
@@ -212,7 +212,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "cd2ddbaa7d0a2b59fb6313a1073aca549c5d8b1ebfb9d836e1ae0b6abe5d26de",
+      "sha256": "42744f87226ba583318cf4641d28335b695e40bc47253cdd51c9a650b6d756ec",
       "executable": false
     },
     "docs/client-portal.md": {
@@ -3784,7 +3784,7 @@
       "executable": false
     },
     "src/satchel/agent-authority.ts": {
-      "sha256": "787248e2502eb2eb544764121de3fd714a415ced9bedc4606fce59a321a87fd2",
+      "sha256": "5a0ecd0e59cf2da90f3954c366998659d926abab32f3ae57381a85aa1dc400fe",
       "executable": false
     },
     "src/satchel/agent-context.ts": {
@@ -3880,7 +3880,7 @@
       "executable": false
     },
     "src/satchel/client-shares.ts": {
-      "sha256": "28c08f66eff700653cda749daeba9255f9c046d37382479c1003fdac0fbe93e5",
+      "sha256": "330637a66e15b98044fd442314d7f43241bd8361ecd05f2af5d6f36353055402",
       "executable": false
     },
     "src/satchel/collection-state.ts": {
@@ -4096,7 +4096,7 @@
       "executable": false
     },
     "src/satchel/imports/native.ts": {
-      "sha256": "2567db0acfe51349a920e08dc2b2af8102dd0973bfa755014eb4c85bc3e03891",
+      "sha256": "88781dd23d90c6b853283778a00f77a86eaeb703e4ccf7e2fb4055b487349df0",
       "executable": false
     },
     "src/satchel/imports/package.ts": {
@@ -4372,7 +4372,7 @@
       "executable": false
     },
     "src/satchel/portal.ts": {
-      "sha256": "196bd4fe9dee2f6b5838646f390fce2b84ffd52a32a47d5af5c7625ca18e8799",
+      "sha256": "e521f26120dae8e651b664f535cba664ce54b263bc341b0f604b1f9392455d67",
       "executable": false
     },
     "src/satchel/prebill-fee-occurrences.ts": {
@@ -5540,7 +5540,7 @@
       "executable": false
     },
     "tests/satchel/filevine-import.test.mjs": {
-      "sha256": "f4440c73a300e8983b8ddfb8f9d35ef1ee01c33a38f5c7e8ef1c8bd60df51c42",
+      "sha256": "81392baa99afd18585ff66bc7e21315901ecb78ff7c3ded8b5c131fd771559c1",
       "executable": false
     },
     "tests/satchel/fixtures/synthetic-video.mp4": {
@@ -5748,7 +5748,7 @@
       "executable": false
     },
     "tests/satchel/portal-identities.test.mjs": {
-      "sha256": "fe2e6e2f177d5570592a4d4d2c10b4a3064f1e9c84198b34fd15d5c5c8efce5b",
+      "sha256": "bb27bc61cbff3840776d1819c2212402a774231c745179aab58ffea6977a7ca9",
       "executable": false
     },
     "tests/satchel/portal-threads-journey.test.mjs": {

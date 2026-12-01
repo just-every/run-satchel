@@ -133,14 +133,14 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | MOVE-003 | Migrate 8am MyCase completely | partial |
 | MOVE-004 | Migrate Smokeball completely | partial |
 | MOVE-005 | Migrate PracticePanther completely | partial |
-| MOVE-006 | Migrate Filevine completely | missing |
+| MOVE-006 | Migrate Filevine completely | partial |
 | MOVE-007 | Migrate Eve work and source references | missing |
 | MOVE-008 | Prove finance and authority at cutover | partial |
 | AGENT-001 | Build evidence-closed matter plans | partial |
 | AGENT-002 | Chase authorized evidence to acceptance | partial |
 | AGENT-003 | Explain deadline changes before propagation | partial |
 | AGENT-004 | Draft substantive work with verified sources | partial |
-| AGENT-005 | Review active matters every night | done |
+| AGENT-005 | Review active matters every night | partial |
 | AGENT-006 | Reconcile matter work to collected cash | missing |
 | AGENT-007 | Keep client promises through delivery | partial |
 | AGENT-008 | Coordinate milestones with billing and collection | partial |

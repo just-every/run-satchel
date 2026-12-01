@@ -2,7 +2,7 @@
 // the portal door returns only shared records and exposes only acknowledge and (for a client task) mark done. It has
 // no door that changes an event, a deadline or the firm's own task, so a confirmed court date cannot be altered here.
 import {atomic,audit,digest,human,id,insist,matter,need,now,rows,stmt,text,type Actor,type Data} from './model';
-import {currentReaderGrant,portalAccess,readerKinds} from './portal';
+import {currentReaderGrant,portalAccess,sharedItemAccess} from './portal';
 import {deliveredInvoiceFile} from './invoice-delivery';
 import {invoiceSplit} from './invoice-splits';
 import {invoiceReaders} from './invoice-delivery-access';
@@ -54,7 +54,7 @@ export async function portalShares(db:D1Database,actor:Actor,matterId:string,gra
 }
 async function record(db:D1Database,actor:Actor,shareId:string,kind:'acknowledged'|'completed',body:Data,grantId?:string) {
  human(actor);need(actor,'client');
- const visibleShare=`FROM s_client_shares s WHERE s.id=? AND s.revoked_at IS NULL AND ${portalAccess('s.matter_id',readerKinds,'?',grantId===undefined?undefined:'?')}`;
+ const visibleShare=`FROM s_client_shares s WHERE s.id=? AND s.revoked_at IS NULL AND ${sharedItemAccess('s.matter_id',grantId)}`;
  const params=grantId===undefined?[shareId,actor.email]:[shareId,actor.email,grantId];
  const s=await stmt(db,`SELECT * ${visibleShare}`,...params).first<Data>();insist(s,'Item not found',404);
  if(kind==='completed')insist(s.kind==='task','Only a client task can be marked done here; the firm keeps its dates and deadlines',400);
@@ -66,18 +66,19 @@ async function record(db:D1Database,actor:Actor,shareId:string,kind:'acknowledge
 export const acknowledgeShare=(db:D1Database,actor:Actor,shareId:string,body:Data,grantId?:string)=>record(db,actor,shareId,'acknowledged',body,grantId);
 export const completeShare=(db:D1Database,actor:Actor,shareId:string,body:Data,grantId?:string)=>record(db,actor,shareId,'completed',body,grantId);
 
-const sharedOriginal=`FROM s_client_shares s JOIN s_documents d ON d.id=s.record_id AND d.matter_id=s.matter_id
- JOIN s_document_versions v ON v.document_id=d.id AND v.version=d.current_version
- WHERE s.id=? AND s.kind='document' AND s.revoked_at IS NULL AND d.visibility='matter' AND d.erased_at IS NULL
- AND v.content_base64 IS NOT NULL AND ${portalAccess('s.matter_id',readerKinds,'?','?')}`;
 export async function portalFile(db:D1Database,actor:Actor,shareId:string,grantId?:string) {
- human(actor);need(actor,'client');insist(grantId,'Item not found',404);
- const v=await stmt(db,`SELECT v.*,s.matter_id ${sharedOriginal}`,shareId,actor.email,grantId).first<Data>();
+ human(actor);need(actor,'client');
+ const sharedOriginal=`FROM s_client_shares s JOIN s_documents d ON d.id=s.record_id AND d.matter_id=s.matter_id
+  JOIN s_document_versions v ON v.document_id=d.id AND v.version=d.current_version
+  WHERE s.id=? AND s.kind='document' AND s.revoked_at IS NULL AND d.visibility='matter' AND d.erased_at IS NULL
+  AND v.content_base64 IS NOT NULL AND ${sharedItemAccess('s.matter_id',grantId)}`;
+ const params=grantId===undefined?[shareId,actor.email]:[shareId,actor.email,grantId];
+ const v=await stmt(db,`SELECT v.*,s.matter_id ${sharedOriginal}`,...params).first<Data>();
  insist(v,'Item not found',404);
  const bytes=decode(v.content_base64);insist(bytes.length===v.size&&await digest(bytes)===v.sha256,'Stored original failed its integrity check',503);
  // Recheck the exact grant and original in the audit transaction before releasing bytes.
  await atomic(db,actor,[
-  guard(db,`EXISTS(SELECT 1 ${sharedOriginal} AND v.version=? AND v.sha256=?)`,shareId,actor.email,grantId,v.version,v.sha256),
+  guard(db,`EXISTS(SELECT 1 ${sharedOriginal} AND v.version=? AND v.sha256=?)`,...params,v.version,v.sha256),
   audit(db,actor,'client.file_downloaded',shareId,JSON.stringify({documentId:v.document_id,version:v.version,sha256:v.sha256,grantId}),{matterId:v.matter_id}),
  ]);
  const filename=encodeURIComponent(v.name).replace(/['()*]/g,c=>`%${c.charCodeAt(0).toString(16).toUpperCase()}`);

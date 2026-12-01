@@ -132,6 +132,7 @@ test('CLIENT-011 a reviewed delegate replacement revokes its old download links 
   const items=async()=>(await h.json('/portal'+base+'/shares',undefined,delegate)).items;
   const download=async name=>(await items()).find(i=>i.title===name).fileUrl;
   const oldUrl=await download(files[0][0]);
+  const legacyUrl=oldUrl.split('?')[0];
   const shareId=(await items()).find(i=>i.title===files[0][0]).id;
   const checkBytes=async(url,content)=>{
    const response=await h.request(url,undefined,delegate);
@@ -139,6 +140,7 @@ test('CLIENT-011 a reviewed delegate replacement revokes its old download links 
    assert.deepEqual(Buffer.from(await response.arrayBuffer()),Buffer.from(content));
   };
   await checkBytes(oldUrl,files[0][1]);
+  await checkBytes(legacyUrl,files[0][1]);
   const documents=()=>h.json(base+'/documents',undefined,h.owner);
   const beforeReplacement=await documents();
 
@@ -185,7 +187,9 @@ test('CLIENT-011 a reviewed delegate replacement revokes its old download links 
   await h.json('/portal'+base+'/shares?grant='+former.id,undefined,delegate,404);
   await h.json('/portal/shares/'+shareId+'/acknowledge?grant='+former.id,{},delegate,404);
   assert.deepEqual(await snapshot(),beforeRefusal,'A stale portal view cannot record an acknowledgment under the successor');
-  assert.equal((await h.request(oldUrl.split('?')[0],undefined,delegate)).status,404,'A legacy link without a grant is refused');
+  assert.equal((await h.request(legacyUrl,undefined,delegate)).status,404,'A legacy link cannot use a successor grant');
+  await h.json('/portal/shares/'+shareId+'/acknowledge',{},delegate,404);
+  assert.deepEqual(await snapshot(),beforeRefusal);
   for(const action of ['portal.granted','portal.revoked']){
    const records=beforeRefusal.audit.records.filter(r=>r.action===action&&r.detail.replacementId===reviewed.id);
    assert.equal(records.length,1);

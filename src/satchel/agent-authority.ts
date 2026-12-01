@@ -22,7 +22,7 @@ export async function portalEvidenceGrant(db:D1Database,actor:Actor,matterId:str
  const grant=await stmt(db,`SELECT p.id FROM s_portal_grants p WHERE p.email=? AND p.matter_id=? AND ${portalAccess('p.matter_id',portalEvidenceReaders,'p.email','p.id')}`,recipient,matterId).first<Data>();
  insist(grant,'Choose a client or co-client with current access to this matter',409);
  const authority=`EXISTS(SELECT 1 FROM s_matters m WHERE m.id=? AND m.lifecycle_status='open' AND ${matterScope('m.id',"'agent'")}) AND ${portalAccess('?',portalEvidenceReaders,'?','?')}`;
- return {recipient,maxContacts,expires,grantId:grant.id,writes:guard(db,authority,matterId,actor.role,actor.email,recipient,grant.id,matterId)};
+ return {recipient,maxContacts,expires,grantId:grant.id,writes:guard(db,authority,matterId,actor.role,actor.email,recipient,matterId,grant.id)};
 }
 
 // Used inside the scheduled write as well as the initial decision read.

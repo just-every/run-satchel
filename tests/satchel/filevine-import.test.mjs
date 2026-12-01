@@ -24,6 +24,12 @@ test('Filevine project CSV previews source rows, imports reviewed native matters
   const asOwner = (op, body, status) => firm.json('/migration/' + op, body, firm.owner, status);
   const preview = (csv, archivedPhases) => asOwner('preview', { package: report(csv, archivedPhases) });
   try {
+    const address={line1:'200 Park Avenue',city:'New York',state:'NY',zip:'10166'};
+    const timezone='America/New_York';
+    await firm.json('/firm',{settings:{name:'Harbor & Pine Law',email:'office@example.test',phone:'212-555-0100',
+      address,timezone,billing:{defaultRateCents:30000,incrementMinutes:6,paymentTermsDays:30},
+      fiscal:{yearStartMonth:1,basis:'cash'},offices:[{name:'Main',phone:'212-555-0100',timezone,address}],
+      practiceAreas:[{code:'LIT',name:'Litigation'}]}},firm.owner);
     const rejected = await preview(invalid);
     assert.ok(rejected.errors.some(error => /line 17: Duplicate Project ID/.test(error)));
     assert.ok(rejected.errors.some(error => /line 18: Create Date must be a valid Filevine date/.test(error)));
@@ -90,7 +96,9 @@ test('Filevine project CSV previews source rows, imports reviewed native matters
     const first = native.find(row => row.matter_number === 'PI-2024-011');
     assert.equal(first.title, 'Ramos, bicycle collision');
     assert.equal(first.client, 'Lucía Ramos');
-    assert.equal(first.opened_at, '2024-02-29T00:00:00.000Z');
+    assert.equal(first.opened_at, '2024-02-29T17:00:00.000Z');
+    const cases=await firm.json('/reports?from=2024-02-29&to=2024-02-29',undefined,firm.owner);
+    assert.equal(cases.dashboards.find(dashboard=>dashboard.id==='status').rows.find(row=>row.id===first.id)?.date,'2024-02-29');
     assert.equal(first.adverse, 'Horizon Transit Co.');
     const closed = native.find(row => row.matter_number === 'EST-2023-052');
     assert.equal(closed.lifecycle_status, 'closed');

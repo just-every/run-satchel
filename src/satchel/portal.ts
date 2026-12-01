@@ -12,10 +12,12 @@ const activeDelegate="EXISTS(SELECT 1 FROM s_portal_grants WHERE id=? AND kind='
 const latestReplacement=(formerGrant:string)=>`FROM s_portal_replacements r WHERE r.former_grant_id=${formerGrant}
  ORDER BY r.revision DESC,r.recorded_at DESC,r.id DESC LIMIT 1`;
 
-function eligibleGrant(fromMatter:string,kinds:readonly string[],emailSql='?',grantIdSql?:string){
+function eligibleGrant(fromMatter:string,kinds:readonly string[],emailSql='?',grantIdSql?:string,allowLegacyGrant=false){
  return `FROM s_portal_grants g JOIN s_matters portal_matter ON portal_matter.id=g.matter_id
   JOIN s_members reader ON reader.email=g.email AND reader.active=1 AND reader.role='client'
   WHERE g.email=${emailSql} ${fromMatter} ${grantIdSql?`AND g.id=${grantIdSql}`:''} AND g.revoked_at IS NULL
+  ${allowLegacyGrant?`AND NOT EXISTS(SELECT 1 FROM s_portal_grants previous
+   WHERE previous.matter_id=g.matter_id AND previous.email=g.email AND previous.revoked_at IS NOT NULL)`:''}
   AND g.kind IN (${kinds.map(k=>`'${k}'`).join(',')})
   AND (g.kind<>'delegate' OR EXISTS(
    SELECT 1 FROM s_portal_grants p JOIN s_members represented ON represented.email=p.email AND represented.active=1 AND represented.role='client'
@@ -25,6 +27,11 @@ function eligibleGrant(fromMatter:string,kinds:readonly string[],emailSql='?',gr
 }
 export function portalAccess(matterSql:string,kinds:readonly string[],emailSql='?',grantIdSql?:string){
  return `EXISTS(SELECT 1 ${eligibleGrant('AND g.matter_id='+matterSql,kinds,emailSql,grantIdSql)})`;
+}
+export function sharedItemAccess(matterSql:string,grantId?:string){
+ // A pre-upgrade URL can only act under an uninterrupted grant. After any
+ // withdrawal, the client must open the item from the current portal view.
+ return `EXISTS(SELECT 1 ${eligibleGrant('AND g.matter_id='+matterSql,readerKinds,'?',grantId===undefined?undefined:'?',grantId===undefined)})`;
 }
 export async function currentReaderGrant(db:D1Database,actor:Actor,matterId:string,grantId?:string){
  const grant=await stmt(db,`SELECT g.id ${eligibleGrant('AND g.matter_id=?',readerKinds,'?',grantId===undefined?undefined:'?')}`,
