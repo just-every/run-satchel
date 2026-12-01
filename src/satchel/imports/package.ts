@@ -14,7 +14,7 @@ export type Kind=typeof kinds[number]|typeof mycaseExtraKinds[number];
 export const kindsFor=(p:{schema:string})=>p.schema==='satchel-mycase-v1'?[...kinds.slice(0,kinds.indexOf('invoices')),'fees',...kinds.slice(kinds.indexOf('invoices')),'financial','portal','sms'] as Kind[]:[...kinds];
 export type MoveRow={kind:Kind;id:string;identity:string;hash:string;value:Data;line:number};
 export type MoveFile={id:string;name:string;sha256:string;contentBase64:string;modifiedAt:string;mime:string;size:number};
-export type MovePackage={schema:string;account:string;phase:string;currency?:string;previousFingerprint?:string;extractedAt?:string;datasets:Record<Kind,string>;files:MoveFile[];staff:Record<string,string>;clientRepairs:Record<string,string>;coverage:Record<string,string>;counts:Record<Kind,number>;balances:Data;trustAccountId?:string;calendarMatters?:Record<string,string>;binaryArchive?:Data;mycase?:MyCaseSource;mycaseReview?:Data;sourceAccount?:string;mappingRevision?:string;sourceExports?:Data[];sourceWarnings?:string[];sourceFiles?:Data[];filevine?:{filename:string;csv:string;archivedPhases:string[]};filevineErrors?:string[]};
+export type MovePackage={schema:string;account:string;phase:string;currency?:string;previousFingerprint?:string;extractedAt?:string;datasets:Record<Kind,string>;files:MoveFile[];staff:Record<string,string>;clientRepairs:Record<string,string>;coverage:Record<string,string>;counts:Record<Kind,number>;balances:Data;trustAccountId?:string;trustControls?:string;calendarMatters?:Record<string,string>;binaryArchive?:Data;mycase?:MyCaseSource;mycaseReview?:Data;sourceAccount?:string;mappingRevision?:string;sourceExports?:Data[];sourceWarnings?:string[];sourceFiles?:Data[];filevine?:{filename:string;csv:string;archivedPhases:string[]};filevineErrors?:string[]};
 const columns:Record<Kind,string[]>={
  contacts:['id','name'],matters:['id','display_number','description','client_id','adverse_party','status','opened_at'],
  relationships:['id','matter_id','contact_id','relation'],documents:['id','matter_id','file_id','date','visibility'],
@@ -26,6 +26,22 @@ const columns:Record<Kind,string[]>={
  fees:['id','matter_id','date','description','amount_cents','invoice_id','terms'],financial:['id','matter_id','client_id','ledger','kind','date','amount_cents','invoice_id','document_id','source_reference'],portal:['id','matter_id','title','body','occurred_at','visibility','thread_id','author','recipient'],sms:['id','matter_id','title','body','occurred_at','visibility','thread_id','author','recipient'],
 };
 export const money=(v:unknown,label:string)=>{const s=String(v);insist(/^\d{1,12}$/.test(s)&&Number.isSafeInteger(Number(s)),`${label} must be exact nonnegative USD cents`);return Number(s);};
+const trustControlColumns=['client_id','matter_id','trust_account_id','balance_cents','source_reference'];
+export function parseTrustControls(csv:string){
+ insist(typeof csv==='string','Clio trust controls must be CSV text');
+ const {headers,rows}=parseCsv(csv);
+ insist(trustControlColumns.every(c=>headers.includes(c)),'Trust controls need client_id, matter_id, trust_account_id, balance_cents and source_reference');
+ const ledgers=new Set<string>();
+ const controls=rows.map(({line,value:v})=>{
+  insist(!v.currency?.trim()||v.currency.trim()==='USD',`Trust controls row ${line}: only USD is supported`);
+  const clientId=text(v.client_id,'Trust control client ID',300),matterId=text(v.matter_id,'Trust control matter ID',300),bankAccountId=text(v.trust_account_id,'Trust control bank mapping',100);
+  const key=canonicalJson([matterId,bankAccountId]);
+  insist(!ledgers.has(key),`Trust controls row ${line}: duplicate matter and bank account`);
+  ledgers.add(key);
+  return {clientId,matterId,bankAccountId,sourceCents:money(v.balance_cents,`Trust controls row ${line} balance`),sourceReference:text(v.source_reference,`Trust controls row ${line} source reference`),sourceLine:line};
+ });
+ return {rows:controls,unmappedColumns:headers.filter(c=>c!=='currency'&&!trustControlColumns.includes(c))};
+}
 export function timestamp(v:unknown,label:string){const s=text(v,label,40);insist(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===(s.includes('.')?s:s.slice(0,-1)+'.000Z'),`${label} must be a UTC timestamp`);return s;}
 export function parsePackage(input:unknown){
  insist(input&&typeof input==='object'&&!Array.isArray(input),'Supply a prepared migration package');
@@ -43,6 +59,9 @@ export function parsePackage(input:unknown){
  insist(p.datasets&&p.counts&&p.coverage&&p.balances&&p.staff&&p.clientRepairs,'Supply datasets, counts, coverage, balances and explicit staff and client mappings');
  insist(Array.isArray(p.files)&&p.files.length<=500,'Supply at most 500 small originals per package');
  insist(JSON.stringify(p).length<=12_000_000,'Split packages larger than 12 MB into reviewed deltas');
+ insist(p.trustControls===undefined||p.schema==='satchel-clio-v1','Trust controls are supported for Clio packages');
+ insist(p.trustControls===undefined||p.currency===undefined||p.currency==='USD','Clio trust controls require USD');
+ const trustControls=p.trustControls===undefined?undefined:parseTrustControls(p.trustControls);
  const errors:string[]=[...(p.mycaseReview?.errors??[]),...(filevine?p.filevineErrors??[]:[])],warnings:string[]=[...(p.mycaseReview?.warnings??[]),...(p.sourceWarnings??[])],records:MoveRow[]=[];
  const fail=(message:string)=>errors.push(message);
  const files=new Map<string,MoveFile>();
@@ -111,7 +130,7 @@ export function parsePackage(input:unknown){
   if(!Number.isSafeInteger(p.counts[kind])||p.counts[kind]<ids.size)fail(`${kind}: cumulative source count cannot be below package count`);
   if(p.coverage[kind]!=='complete')warnings.push(`${kind}: source history is not complete; retrieve an authorized supplemental export before cutover`);
  }
- insist((records.length>0||filevine&&errors.length>0)&&records.length<=1000,'Supply 1–1,000 records per package');
+ insist(records.length<=1000&&(records.length>0||(filevine&&errors.length>0)||(p.phase==='delta'&&trustControls!==undefined)),'Supply 1–1,000 records or a Clio trust controls delta');
  if(p.mycase&&records.some(r=>['time','expenses','fees','invoices','trust','financial'].includes(r.kind))&&p.currency!=='USD')fail('Money datasets require explicitly reviewed source currency USD; currency conversion is not supported');
  const byKind=(kind:Kind)=>records.filter(r=>r.kind===kind),contactIds=new Set(byKind('contacts').map(r=>r.id)),matterIds=new Set(byKind('matters').map(r=>r.id));
  const references=records.flatMap(r=>r.kind==='matters'?[{row:r,kind:'contacts' as Kind,id:p.clientRepairs[r.value.client_id]??r.value.client_id}]:r.value.matter_id?[{row:r,kind:'matters' as Kind,id:r.value.matter_id}]:[]);
@@ -120,5 +139,5 @@ export function parsePackage(input:unknown){
  for(const r of [...byKind('time'),...byKind('expenses'),...byKind('fees'),...byKind('financial')])if(r.value.invoice_id)references.push({row:r,kind:'invoices',id:r.value.invoice_id});
  for(const r of byKind('financial')){references.push({row:r,kind:'contacts',id:p.clientRepairs[r.value.client_id]??r.value.client_id});references.push({row:r,kind:'documents',id:r.value.document_id});}
  for(const k of ['billedCents','unbilledCents','arCents','trustCents'])money(p.balances[k],k);
- return {package:p,records,files,references,errors,warnings,fingerprint:sha256(canonicalJson(p)),kinds:kindsFor(p),mappingVersion:p.mycase?`${p.schema}:${p.mycase.mappingRevision}`:p.schema+(p.mappingRevision?':'+p.mappingRevision:''),columns,contactIds,matterIds,filevineRetainedFields:filevine?.retainedFields};
+ return {package:p,records,files,references,errors,warnings,trustControls,fingerprint:sha256(canonicalJson(p)),kinds:kindsFor(p),mappingVersion:p.mycase?`${p.schema}:${p.mycase.mappingRevision}`:p.schema+(p.mappingRevision?':'+p.mappingRevision:''),columns,contactIds,matterIds,filevineRetainedFields:filevine?.retainedFields};
 }

@@ -288,7 +288,28 @@ For the final delta, use `phase: "delta"` and `previousFingerprint` naming the
 preceding completed package. Include new records and complete cumulative counts,
 balances and coverage; unchanged source identities may be repeated. Reconcile
 source counts, mapped matter fields, originals, native invoice balances, unbilled
-work and each native trust ledger. The principal can sign only a completed final
+work and each native trust ledger. For Clio, include `trustControls` as CSV text
+in the uploaded JSON. Supply one cumulative control per client, matter and bank
+ledger, including any zero-balance ledger. The headers are
+`client_id,matter_id,trust_account_id,balance_cents,source_reference`. Use the
+mapped Clio contact ID, the original matter ID, the native trust bank account ID,
+the exact USD cents and a reference to the Clio report page or row. Older
+packages use their retained opening rows as controls. Once you supply the
+separate controls, include the complete CSV in each final delta.
+
+Open **Uploaded Clio trust controls** in the package preview to check the mapped
+IDs, source references and amounts before committing. An optional `currency`
+column must use USD when filled in. The archive retains the full CSV, and
+the preview names any additional columns that serve as evidence only.
+
+Open **Move in → Whole firm move**, apply the package and select **Reconcile
+whole firm move**. The report shows the Clio balance, Satchel ledger balance and
+signed difference for each row. An amount difference or an unmatched row
+blocks signing even if the two grand totals agree. To submit corrected controls,
+upload a new delta that names the preceding package fingerprint and carries the
+corrected CSV. A controls-only delta includes the usual cumulative totals and
+coverage, with header-only datasets and no files. It preserves prior trust
+postings and reports. The principal can sign only the latest completed final
 delta with no remaining gap, the exact current report fingerprint and an explicit
 signed declaration. The signature and report are retained with the archive.
 
