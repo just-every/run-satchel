@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f7863f6073f1b2c14c12022dd20e9d2fc2ffb187161a5a5a90ef64cc59512929",
+      "sha256": "788e96bdb3de7e19504297d556d87235abe199afff7272b32481eb37504e104b",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "7a67119977451e5c0c5847298911ed2fa6463b7e23e8b5b82387ebd421e19c0b",
+      "sha256": "889d35c0279b4e84d9374519fcaa99969e4b6ac27d8e376142a52a7341257fb8",
       "executable": false
     },
     "DEMO.md": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "docs/client-portal.md": {
-      "sha256": "3034102a19a84b1661d5763c81e67e4937095e2e39c8f57fe4af59e47ac901b0",
+      "sha256": "034bd9a3230417af6b036b58780bbad5a75da62e1bc139056100920300f73273",
       "executable": false
     },
     "docs/contract/CLIENT-011-rubric.md": {
@@ -300,7 +300,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "28f32f13b8b22af84afc6a57e4ece722a6c0ba2c05248b991b7b3804d4ff3463",
+      "sha256": "4429f14261f081035759d81de00b2e4a257ac25e9074d3af1dd2be79c7dfb533",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -825,6 +825,10 @@
     },
     "migrations/core/0136_portal_evidence_escalation.sql": {
       "sha256": "a4972d2ca200567b66617fb0f4cd3bce7509a0c72a4450f2ed9ec6baf418cd27",
+      "executable": false
+    },
+    "migrations/core/0137_portal_upload_originals.sql": {
+      "sha256": "aa8a558fef10e1ea10bbbd9a124d13672ef5a75caffa4bf902b48acbb4f37d24",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3680,7 +3684,7 @@
       "executable": false
     },
     "src/satchel/archive-policy.mjs": {
-      "sha256": "fcd23b84c8af61af0e42842994b05e8c5eb588c66229c601e601158f899e4444",
+      "sha256": "a9af76c2b9b5074dbb13c24d1c20a239b64903121dde7d6b7506a9fd1adc83be",
       "executable": false
     },
     "src/satchel/archive-transport.ts": {
@@ -3744,7 +3748,7 @@
       "executable": false
     },
     "src/satchel/client-requests.ts": {
-      "sha256": "20658bec87facf086fa6b578bb2ab612e29fbcac8735be56841d253fc45ee3d0",
+      "sha256": "5ce1adec2242f2022265dd7c5e61e17b1ea53a6feecc9db32132c8ffb7ad006a",
       "executable": false
     },
     "src/satchel/client-shares.ts": {
@@ -5236,7 +5240,7 @@
       "executable": false
     },
     "tests/satchel/client-requests.test.mjs": {
-      "sha256": "2324cb3d57fe7f8c23f9b3987cd45ab8457b67c134210ceadedc8fb640364150",
+      "sha256": "7071be19fd4849f6a84468f64438d9007ba0deeef638e9174499bdabd523fa65",
       "executable": false
     },
     "tests/satchel/client-shares-journey.test.mjs": {

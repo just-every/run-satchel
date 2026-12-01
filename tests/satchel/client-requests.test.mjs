@@ -108,7 +108,16 @@ test('AGENT-002 a native archive preserves request and contact history and stops
   assert.deepEqual((await target.json(base+'/requests',undefined,target.owner)).requests,expected);
   const restored=expected.find(q=>q.id===active.id);
   const reviewed=(await target.json('/requests/'+active.id+'/review',{decision:'accept',uploadId:restored.uploads[0].id},target.owner)).requests.find(q=>q.id===active.id);
-  assert.equal(await(await target.request('/api/satchel/documents/'+reviewed.documentId+'/file',undefined,target.owner)).text(),'Statement to review');
+  const file='/api/satchel/documents/'+reviewed.documentId+'/file',original='Statement to review';
+  assert.equal(await(await target.request(file,undefined,target.owner)).text(),original);
+  const archived=async()=>await(await target.request('/api/satchel/backup',undefined,target.owner)).text();
+  const encoded=Buffer.from(original).toString('base64');
+  assert.equal((await archived()).split(encoded).length-1,1,'Only the filed document carries the accepted bytes');
+  await target.json('/documents/'+reviewed.documentId+'/erase',{confirm:'statement.txt',reason:'Approved disposal'},target.owner);
+  assert.equal((await target.request(file,undefined,target.owner)).status,404);
+  assert.ok(!(await archived()).includes(encoded),'The old request must not retain a second copy after document erasure');
+  const erased=(await target.json(base+'/requests',undefined,target.owner)).requests.find(q=>q.id===active.id);
+  assert.deepEqual(erased.uploads,reviewed.uploads,'Erasure preserves the upload receipt and review history');
  }finally{if(target)await target.close();await source.close();}
 });
 

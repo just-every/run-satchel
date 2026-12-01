@@ -14,6 +14,8 @@ Counsel then shares exact records: **Matters → Shared with the client** shares
 
 In **Document requests → Authorize agent to chase a record**, counsel picks one client or co-client with current portal access, sets an expiry and sets the total number of portal contacts. The first request counts toward the cap. Follow-ups wait for counsel to review a submitted upload. An outstanding request escalates after the last contact's one-day reply window, or earlier if authority ends or the client has an unanswered question. On an open matter, escalation creates a review task and notifies the request owner in Satchel if they still have access. Counsel can stop the chase or accept an upload and file it. An archive retains the request and its history and stops any chase that was active at export. Counsel can authorize a new request after restore.
 
+After acceptance, the filed document holds the original bytes and the request holds the upload receipt, hash and review history. When an older archive carries a second copy on an accepted upload linked to its filed document, restore clears that duplicate upload content. Submitted and deficient uploads retain their own bytes and review history.
+
 Threads are assigned only to active staff who can currently see the matter. If the assigned person loses access, later client messages stay in the retained thread and no notification is sent to that person; counsel can assign a current reader to take over the unread work.
 
 Email notifications contain no message content and are sent only to current readers, after the principal records the mail provider review in **Provider charges**.

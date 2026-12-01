@@ -796,6 +796,12 @@
       "name": "0136_portal_evidence_escalation.sql",
       "sha256": "a4972d2ca200567b66617fb0f4cd3bce7509a0c72a4450f2ed9ec6baf418cd27",
       "sql": "ALTER TABLE s_portal_evidence_chases ADD COLUMN escalation_task_id TEXT REFERENCES s_tasks(id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0137_portal_upload_originals.sql",
+      "sha256": "aa8a558fef10e1ea10bbbd9a124d13672ef5a75caffa4bf902b48acbb4f37d24",
+      "sql": "-- A filed upload keeps its receipt and review history. The document keeps the original bytes.\nDROP TRIGGER s_request_upload_once;\nUPDATE s_request_uploads AS upload SET content_base64=''\nWHERE review='accepted' AND content_base64<>'' AND (\n EXISTS(SELECT 1 FROM s_document_versions v WHERE v.document_id=upload.document_id AND v.sha256=upload.sha256\n  AND v.size=upload.size AND v.content_base64=upload.content_base64)\n OR EXISTS(SELECT 1 FROM s_documents d WHERE d.id=upload.document_id AND d.erased_at IS NOT NULL)\n);\nCREATE TRIGGER s_request_upload_once BEFORE UPDATE ON s_request_uploads\nWHEN OLD.review<>'submitted' OR NEW.id IS NOT OLD.id OR NEW.request_id IS NOT OLD.request_id\n OR NEW.uploader_email IS NOT OLD.uploader_email OR NEW.name IS NOT OLD.name OR NEW.mime IS NOT OLD.mime\n OR NEW.size IS NOT OLD.size OR NEW.sha256 IS NOT OLD.sha256 OR NEW.uploaded_at IS NOT OLD.uploaded_at\n OR (NEW.content_base64 IS NOT OLD.content_base64 AND NOT (\n  NEW.review='accepted' AND NEW.content_base64='' AND EXISTS(\n   SELECT 1 FROM s_document_versions v WHERE v.document_id=NEW.document_id AND v.sha256=OLD.sha256\n    AND v.size=OLD.size AND v.content_base64=OLD.content_base64\n  )\n ))\nBEGIN SELECT RAISE(ABORT,'constraint: an uploaded original is final and reviewed once'); END;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
