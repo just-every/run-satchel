@@ -1,19 +1,19 @@
-import {wallAllows,matterScope} from './matter-scope';
+import {wallAllows} from './matter-scope';
 // MATTER-003: dependent matter work. A task linked to a legal deadline takes its date
 // from that deadline; reassignment, coverage and bulk updates never change a deadline.
 import { atomic, audit, human, id, insist, integer, matter, need, now, rows, stmt, text, type Actor, type Data } from './model';
 import { calendarDate, visibleDeadline, visibility } from './deadlines';
-import { matterGuard } from './documents';
+import { documentGuard, matterGuard, visibleDocument } from './documents';
 import { firmToday } from './retention';
 import {promiseTaskSlipWrites,refreshPromiseDrafts} from './matter-update-followups';
 import {updateVisibleSources} from './matter-update-authority';
-import {accessGuard,guard} from './trust-guards';
+import {guard} from './trust-guards';
+import { reminderOverride, reminderOverrideJson, staffReminderAccess, taskNotificationWrites } from './staff-reminders';
 
 const priorities = ['low', 'normal', 'high', 'urgent'], recurrences = ['none', 'daily', 'weekly', 'monthly'];
 const sees = `EXISTS(SELECT 1 FROM oa_operators o LEFT JOIN s_members m ON m.email=o.email WHERE o.email=? AND o.status='active' AND EXISTS(SELECT 1 FROM s_matters scope_matter WHERE scope_matter.id=? AND ${wallAllows('scope_matter.id','o.email')} AND (o.role='owner' OR (m.active=1 AND EXISTS(SELECT 1 FROM s_matter_access a WHERE a.matter_id=scope_matter.id AND a.email=o.email)))))`;
 function fence(db: D1Database, sql: string, ...params: unknown[]) { const g = id(); return [stmt(db, `INSERT INTO s_guard(id,ok) SELECT ?,CASE WHEN ${sql} THEN 1 ELSE 0 END`, g, ...params), stmt(db, 'DELETE FROM s_guard WHERE id=?', g)]; }
 const event = (db: D1Database, actor: Actor, taskId: string, kind: string, detail: Data, eventId=id()) => stmt(db, 'INSERT INTO s_task_events VALUES(?,?,?,?,?,?)', eventId, taskId, kind, JSON.stringify(detail), actor.email, now());
-const notify = (db: D1Database, taskId: string, recipient: string, message: string) => stmt(db, 'INSERT INTO s_task_notifications(id,task_id,recipient,message,created_at) VALUES(?,?,?,?,?)', id(), taskId, recipient, message, now());
 async function assignee(db: D1Database, email: unknown, matterId: string) {
  const e = text(email, 'Task owner', 254).toLowerCase();
  insist(await stmt(db, `SELECT ${sees} ok`, e, matterId).first<Data>().then(r => r?.ok), `${e} cannot see this matter; grant matter access first`);
@@ -29,7 +29,7 @@ function nextDue(day: string, recurrence: string) {
 
 export async function listTasks(db: D1Database, actor: Actor, matterId: string) {
  const m = await matter(db, actor, matterId), today = await firmToday(db), access = visibility(actor);
- const tasks = await rows(db, `SELECT t.*,d.date deadline_date,d.status deadline_status,d.title deadline_title,o.display_name owner_name FROM s_tasks t LEFT JOIN s_deadlines d ON d.id=t.deadline_id LEFT JOIN oa_operators o ON o.email=t.owner_email WHERE t.matter_id=? AND (t.deadline_id IS NULL OR EXISTS(SELECT 1 FROM s_deadlines t WHERE t.id=d.id AND ${access.sql})) ORDER BY t.status DESC,COALESCE(d.date,t.due_date,'9999'),t.created_at,t.id`, m.id, ...access.params);
+ const tasks = await rows(db, `SELECT t.*,r.mode reminder_mode,r.offset_minutes reminder_offset,d.date deadline_date,d.status deadline_status,d.title deadline_title,o.display_name owner_name FROM s_tasks t LEFT JOIN s_deadlines d ON d.id=t.deadline_id LEFT JOIN oa_operators o ON o.email=t.owner_email LEFT JOIN s_staff_reminder_overrides r ON r.kind='task' AND r.item_id=t.id WHERE t.matter_id=? AND (t.deadline_id IS NULL OR EXISTS(SELECT 1 FROM s_deadlines t WHERE t.id=d.id AND ${access.sql})) ORDER BY t.status DESC,COALESCE(d.date,t.due_date,'9999'),t.created_at,t.id`, m.id, ...access.params);
  const deps = await rows(db, 'SELECT x.* FROM s_task_dependencies x JOIN s_tasks t ON t.id=x.task_id WHERE t.matter_id=?', m.id);
  const events = await rows(db, 'SELECT e.* FROM s_task_events e JOIN s_tasks t ON t.id=e.task_id WHERE t.matter_id=? ORDER BY e.at,e.id', m.id);
  const absences = await rows(db, "SELECT a.*,(SELECT covering_email FROM s_absence_coverage c WHERE c.absence_id=a.id ORDER BY assigned_at DESC,id DESC LIMIT 1) covering_email FROM s_absences a");
@@ -40,7 +40,7 @@ export async function listTasks(db: D1Database, actor: Actor, matterId: string) 
   const prerequisites = tasks.filter(p => deps.some(d => d.task_id === t.id && d.prerequisite_id === p.id));
   const subtasks = tasks.filter(s => s.parent_id === t.id);
   const blockers = [...prerequisites.filter(p => p.status === 'open').map(p => ({ id: p.id, title: p.title, kind: 'prerequisite' })), ...subtasks.filter(s => s.status === 'open').map(s => ({ id: s.id, title: s.title, kind: 'subtask' }))];
-  return { id: t.id, matterId: t.matter_id, parentId: visibleIds.has(t.parent_id) ? t.parent_id : null, title: t.title, priority: t.priority, dueDate: due, legalDate: t.deadline_id ? { deadlineId: t.deadline_id, title: t.deadline_title, status: t.deadline_status } : null, owner: t.owner_email, ownerName: t.owner_name ?? t.owner_email, recurrence: t.recurrence, seriesId: t.series_id, status: t.status, completedBy: t.completed_by, completedAt: t.completed_at, evidence: t.completion_evidence, revision: t.revision, prerequisites: prerequisites.map(p => ({ id: p.id, title: p.title, status: p.status })), subtasks: subtasks.map(s => s.id), blockers, coverage: away ? { absent: away.email, coveredBy: away.covering_email ?? null } : null, history: events.filter(e => e.task_id === t.id).map(e => { const detail = JSON.parse(e.detail); if (Array.isArray(detail.prerequisites)) detail.prerequisites = detail.prerequisites.filter((p: string) => visibleIds.has(p)); if (detail.parentId && !visibleIds.has(detail.parentId)) detail.parentId = null; return { kind: e.kind, actor: e.actor, at: e.at, detail }; }) };
+  return { id: t.id, matterId: t.matter_id, parentId: visibleIds.has(t.parent_id) ? t.parent_id : null, title: t.title, priority: t.priority, dueDate: due, legalDate: t.deadline_id ? { deadlineId: t.deadline_id, title: t.deadline_title, status: t.deadline_status } : null, owner: t.owner_email, ownerName: t.owner_name ?? t.owner_email, recurrence: t.recurrence, seriesId: t.series_id, status: t.status, completedBy: t.completed_by, completedAt: t.completed_at, evidence: t.completion_evidence, revision: t.revision, reminder: reminderOverrideJson(t), prerequisites: prerequisites.map(p => ({ id: p.id, title: p.title, status: p.status })), subtasks: subtasks.map(s => s.id), blockers, coverage: away ? { absent: away.email, coveredBy: away.covering_email ?? null } : null, history: events.filter(e => e.task_id === t.id).map(e => { const detail = JSON.parse(e.detail); if (Array.isArray(detail.prerequisites)) detail.prerequisites = detail.prerequisites.filter((p: string) => visibleIds.has(p)); if (detail.parentId && !visibleIds.has(detail.parentId)) detail.parentId = null; return { kind: e.kind, actor: e.actor, at: e.at, detail }; }) };
  });
 }
 
@@ -65,9 +65,10 @@ export async function createTask(db: D1Database, actor: Actor, matterId: string,
  await atomic(db, actor, [...matterGuard(db, actor, m.id), ...(owner ? fence(db, sees, owner, m.id) : []),
   ...(deadline ? fence(db, "EXISTS(SELECT 1 FROM s_deadlines WHERE id=? AND status<>'superseded')", deadline.id) : []),
   stmt(db, 'INSERT INTO s_tasks(id,matter_id,parent_id,title,priority,due_date,deadline_id,owner_email,recurrence,series_id,status,revision,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', t.id, m.id, parent?.id ?? null, t.title, priority, due, deadline?.id ?? null, owner, recurrence, t.id, 'open', id(), actor.email, now()),
+  ...reminderOverride(db, 'task', t.id, body.reminder),
   ...prerequisites.map(p => stmt(db, 'INSERT INTO s_task_dependencies VALUES(?,?)', t.id, p)),
   event(db, actor, t.id, 'created', { owner, priority, due, deadlineId: deadline?.id ?? null, prerequisites, parentId: parent?.id ?? null, recurrence }),
-  ...(owner && owner !== actor.email ? [notify(db, t.id, owner, `Assigned to you: ${t.title}`)] : []),
+  ...(owner && owner !== actor.email ? taskNotificationWrites(db, t.id, owner, `Assigned to you: ${t.title}`) : []),
   audit(db, actor, 'task.created', t.id, JSON.stringify({ matterId: m.id, owner }), { matterId: m.id })]);
  return (await listTasks(db, actor, m.id)).find(x => x.id === t.id);
 }
@@ -78,13 +79,28 @@ async function openTask(db: D1Database, actor: Actor, taskId: string) {
  await matter(db, actor, t.matter_id); return t;
 }
 
+export async function setTaskReminder(db: D1Database, actor: Actor, taskId: string, body: Data) {
+ const t = await openTask(db, actor, taskId);
+ const deadline = t.deadline_id ? await visibleDeadline(db, actor, t.deadline_id) : null;
+ const source = deadline?.document_id ? await visibleDocument(db, actor, deadline.document_id) : null;
+ insist(t.status === 'open', 'Only open tasks can be reminded', 409);
+ insist(body.reminder !== undefined, 'Choose task reminder settings');
+ await atomic(db, actor, [...matterGuard(db, actor, t.matter_id),
+  ...(source ? documentGuard(db, actor, source) : []),
+  ...fence(db, "EXISTS(SELECT 1 FROM s_tasks WHERE id=? AND status='open' AND revision=?)", t.id, t.revision),
+  ...reminderOverride(db, 'task', t.id, body.reminder),
+  audit(db, actor, 'staff_reminder.task_settings_saved', t.id, '', {matterId: t.matter_id})]);
+ return (await listTasks(db, actor, t.matter_id)).find(x => x.id === t.id);
+}
+
 export async function assignTask(db: D1Database, actor: Actor, taskId: string, body: Data) {
  const t = await openTask(db, actor, taskId); insist(t.status === 'open', 'A completed task keeps its owner', 409);
  const owner = await assignee(db, body.email, t.matter_id), reason = text(body.reason, 'Reassignment reason', 500);
  insist(body.revision === undefined || body.revision === t.revision, 'The task changed. Refresh before reassigning.', 409);
  await atomic(db, actor, [...matterGuard(db, actor, t.matter_id), ...fence(db, sees, owner, t.matter_id),
+  ...fence(db, "EXISTS(SELECT 1 FROM s_tasks WHERE id=? AND status='open' AND revision=?)", t.id, t.revision),
   stmt(db, 'UPDATE s_tasks SET owner_email=?,revision=? WHERE id=? AND revision=?', owner, id(), t.id, t.revision),
-  event(db, actor, t.id, 'reassigned', { from: t.owner_email, to: owner, reason }), notify(db, t.id, owner, `Reassigned to you: ${t.title} (${reason})`),
+  event(db, actor, t.id, 'reassigned', { from: t.owner_email, to: owner, reason }), ...taskNotificationWrites(db, t.id, owner, `Reassigned to you: ${t.title} (${reason})`),
   audit(db, actor, 'task.reassigned', t.id, JSON.stringify({ matterId: t.matter_id, from: t.owner_email, to: owner, reason }), { matterId: t.matter_id })]);
  return (await listTasks(db, actor, t.matter_id)).find(x => x.id === t.id);
 }
@@ -103,12 +119,19 @@ export async function completeTask(db: D1Database, actor: Actor, taskId: string,
  // Owners of dependent work learn what was finished and what still blocks them.
  const all = await listTasks(db, actor, t.matter_id);
  for (const d of all.filter(x => x.status === 'open' && x.prerequisites.some((p: Data) => p.id === t.id) && x.owner)) {
-  const remaining = d.blockers.filter((b: Data) => b.id !== t.id).map((b: Data) => b.title);
-  writes.push(notify(db, d.id, d.owner, remaining.length ? `${t.title} is done; ${d.title} is still blocked by ${remaining.join(', ')}` : `${t.title} is done; ${d.title} is ready to start`));
+  const blockers = d.blockers.filter((b: Data) => b.id !== t.id);
+  const privateBlockers = blockers.length ? await rows(db, `SELECT t.id FROM json_each(?) x
+   JOIN s_tasks t ON t.id=x.value JOIN s_deadlines d ON d.id=t.deadline_id JOIN s_documents doc ON doc.id=d.document_id
+   WHERE doc.visibility<>'matter' AND doc.created_by<>?
+   AND NOT EXISTS(SELECT 1 FROM oa_operators WHERE email=? AND role='owner' AND status='active')`,
+   JSON.stringify(blockers.map((b: Data) => b.id)),d.owner,d.owner) : [];
+  const remaining = blockers.map((b: Data) => privateBlockers.some(item => item.id === b.id) ? 'a task with a private source' : b.title);
+  writes.push(...taskNotificationWrites(db, d.id, d.owner, remaining.length ? `${t.title} is done; ${d.title} is still blocked by ${remaining.join(', ')}` : `${t.title} is done; ${d.title} is ready to start`, t.id));
  }
  if (t.recurrence !== 'none') {
   const next = id(), due = nextDue(t.due_date, t.recurrence);
-  writes.push(stmt(db, 'INSERT INTO s_tasks(id,matter_id,parent_id,title,priority,due_date,deadline_id,owner_email,recurrence,series_id,status,revision,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', next, t.matter_id, t.parent_id, t.title, t.priority, due, null, t.owner_email, t.recurrence, t.series_id, 'open', id(), actor.email, at), event(db, actor, next, 'recurred', { previous: t.id, due }));
+  writes.push(stmt(db, 'INSERT INTO s_tasks(id,matter_id,parent_id,title,priority,due_date,deadline_id,owner_email,recurrence,series_id,status,revision,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', next, t.matter_id, t.parent_id, t.title, t.priority, due, null, t.owner_email, t.recurrence, t.series_id, 'open', id(), actor.email, at), event(db, actor, next, 'recurred', { previous: t.id, due }),
+   stmt(db, "INSERT INTO s_staff_reminder_overrides(kind,item_id,mode,offset_minutes) SELECT kind,?,mode,offset_minutes FROM s_staff_reminder_overrides WHERE kind='task' AND item_id=?", next, t.id));
  }
  await atomic(db, actor, writes);
  return (await listTasks(db, actor, t.matter_id)).find(x => x.id === t.id);
@@ -138,7 +161,7 @@ export async function bulkTasks(db: D1Database, actor: Actor, matterId: string, 
    stmt(db, 'UPDATE s_tasks SET owner_email=?,priority=?,due_date=?,revision=? WHERE id=? AND revision=?', owner ?? t.owner_email, priority ?? t.priority, due, id(), t.id, t.revision),
    event(db, actor, t.id, 'bulk', { ...change, reason },eventId));
   if(change.due){movedEvents.push(eventId);movedTasks.push(t.id);}
-  if (change.owner) writes.push(notify(db, t.id, owner!, `Reassigned to you: ${t.title} (${reason})`));
+  if (change.owner) writes.push(...taskNotificationWrites(db, t.id, owner!, `Reassigned to you: ${t.title} (${reason})`));
  }
  if(movedEvents.length)writes.push(refreshPromiseDrafts(db,movedTasks),...promiseTaskSlipWrites(db,actor,m.id,movedEvents));
  writes.push(audit(db, actor, 'task.bulk_updated', m.id, JSON.stringify({ matterId: m.id, tasks: tasks.map(t => t.id), owner, priority, shift, skipped: skipped.map(s => s.id), reason }), { matterId: m.id }));
@@ -149,18 +172,18 @@ export async function bulkTasks(db: D1Database, actor: Actor, matterId: string, 
 export async function myNotifications(db: D1Database, actor: Actor) {
  human(actor);
  const source=updateVisibleSources(actor);
- const list = await rows(db, `SELECT n.*,t.matter_id FROM s_task_notifications n JOIN s_tasks t ON t.id=n.task_id
-  WHERE n.recipient=? AND (${matterScope('t.matter_id')}) AND (n.promise_draft_id IS NULL OR EXISTS(SELECT 1 FROM s_matter_updates u WHERE u.id=n.promise_draft_id AND ${source.sql}))
-  ORDER BY n.created_at DESC,n.id`, actor.email, actor.role, actor.email,...source.params);
+ const list = await rows(db, `SELECT n.*,s.matter_id FROM s_task_notifications n JOIN s_staff_task_notification_sources s ON s.id=n.id
+  WHERE s.recipient=? AND ${staffReminderAccess('s','person',true)} AND (n.promise_draft_id IS NULL OR EXISTS(SELECT 1 FROM s_matter_updates u WHERE u.id=n.promise_draft_id AND ${source.sql}))
+  ORDER BY n.created_at DESC,n.id`, actor.email,...source.params);
  return list.map(n => ({ id: n.id, taskId: n.task_id, matterId: n.matter_id, message: n.message, createdAt: n.created_at, readAt: n.read_at, ...(n.promise_draft_id?{promiseDraftId:n.promise_draft_id}:{}) }));
 }
 export async function readNotification(db: D1Database, actor: Actor, notificationId: string) {
  human(actor);
- const note=await stmt(db,`SELECT n.promise_draft_id,t.matter_id FROM s_task_notifications n JOIN s_tasks t ON t.id=n.task_id
+ const note=await stmt(db,`SELECT n.promise_draft_id,s.matter_id FROM s_task_notifications n JOIN s_staff_task_notification_sources s ON s.id=n.id
   WHERE n.id=? AND n.recipient=? AND n.read_at IS NULL`,notificationId,actor.email).first<Data>();
  insist(note,'The notification changed or is no longer available.',409);
- const checks=[accessGuard(db,actor,note.matter_id),guard(db,
-  'EXISTS(SELECT 1 FROM s_task_notifications WHERE id=? AND recipient=? AND read_at IS NULL AND promise_draft_id IS ?)',
+ const checks=[guard(db,`EXISTS(SELECT 1 FROM s_task_notifications n JOIN s_staff_task_notification_sources s ON s.id=n.id
+  WHERE n.id=? AND s.recipient=? AND n.read_at IS NULL AND n.promise_draft_id IS ? AND ${staffReminderAccess('s','person',true)})`,
   notificationId,actor.email,note.promise_draft_id)];
  if(note.promise_draft_id){
   const source=updateVisibleSources(actor);

@@ -72,7 +72,7 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | CAL-008 | Show firm deadline coverage | done |
 | CAL-009 | File and serve through InfoTrack | missing |
 | CAL-010 | Track court docket changes | missing |
-| CAL-011 | Remind staff of appointments and tasks | missing |
+| CAL-011 | Remind staff of appointments and tasks | partial |
 | CLIENT-001 | Invite a secure client portal | done |
 | CLIENT-002 | Retain secure two-way messages | done |
 | CLIENT-003 | Chase document requests to receipt | done |

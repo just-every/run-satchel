@@ -11,6 +11,7 @@
     "reminders.test.mjs",
     "report-schedules.test.mjs",
     "roles.test.mjs",
+    "staff-reminders.test.mjs",
     "tasks.test.mjs",
     "trust.test.mjs",
     "workflows-journey.test.mjs",

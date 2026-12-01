@@ -15,6 +15,8 @@ export const areaRules:[RegExp,string[]][]=[
  rule('/security/microsoft(?:/jobs(?:/'+seg+'/run)?|/revoke)?',['settings']),
  rule('/(agent-controls|agent-agreements(?:/'+seg+'/withdraw)?|agent-delegations(?:/'+seg+'/(?:revoke|context))?|agent-jobs/'+seg+'/run)',['settings']),
  rule('/(matters/'+seg+'/overnight-review|agenda/recommendations/'+seg+'/dismiss)',['documents:read']),
+ rule('/staff-reminders/defaults',['settings']),
+ rule('/(staff-reminders|staff-reminders/'+seg+'/actions|tasks/'+seg+'/reminder|appointments/'+seg+'/(reminder|calendar-only))',open),
  rule('/settlement-policy',['settings']),
  rule('/(bills/'+seg+'/reconciliation|stripe/collections/'+seg+'/(reconcile|refund|settlement|bank-match|bank-reversal))',['billing','bank:full']),
  rule('/(bills/'+seg+'/payment-plans|payment-plans/'+seg+'(?:/actions|/mandate|/mandate/confirm)?)',['billing']),

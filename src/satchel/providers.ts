@@ -3,6 +3,10 @@ import {atomic,audit,human,id,insist,need,now,rows,stmt,text,type Actor,type Dat
 // Satchel adds no software, license, seat, matter or resale charge to any of them. A provider is connected
 // only after the principal records the provider's own terms page and confirms that direct billing.
 export const disclosureVersion=1;
+export const staffReminderMailAuthorized = `EXISTS(
+ SELECT 1 FROM s_staff_reminder_mail_authority a JOIN s_provider_reviews r ON r.id=a.review_id
+ WHERE r.provider_id='mail' AND r.disclosure_version=${disclosureVersion}
+)`;
 export const statement='Satchel is free, MIT-licensed software with no license fee, subscription, paywall, seat charge or matter limit. Providers bill the firm directly under their own terms, and Satchel adds no charge or markup to them.';
 export const providers=[
  {id:'microsoft',name:'Microsoft Entra',kind:'Directory access'},
@@ -30,7 +34,9 @@ export async function reviewProvider(db:D1Database,actor:Actor,providerId:string
  let url:URL;try{url=new URL(text(body.termsUrl,'Provider terms page',500));}catch{insist(false,'Enter the provider’s own terms page as an https address');}
  insist(url.protocol==='https:'&&!url.username&&!url.password,'Enter the provider’s own terms page as an https address');
  const reviewId=id(),at=now();
- await atomic(db,actor,[stmt(db,'INSERT INTO s_provider_reviews(id,provider_id,terms_url,disclosure_version,reviewed_by,reviewed_at) VALUES(?,?,?,?,?,?)',reviewId,p.id,url.href,disclosureVersion,actor.email,at),audit(db,actor,'provider.reviewed',p.id,`Provider terms and direct firm billing reviewed; Satchel charge none: ${url.href}`)]);
+ await atomic(db,actor,[stmt(db,'INSERT INTO s_provider_reviews(id,provider_id,terms_url,disclosure_version,reviewed_by,reviewed_at) VALUES(?,?,?,?,?,?)',reviewId,p.id,url.href,disclosureVersion,actor.email,at),
+  ...(p.id==='mail'?[stmt(db,'DELETE FROM s_staff_reminder_mail_authority'),stmt(db,'INSERT INTO s_staff_reminder_mail_authority(review_id) VALUES(?)',reviewId)]:[]),
+  audit(db,actor,'provider.reviewed',p.id,`Provider terms and direct firm billing reviewed; Satchel charge none: ${url.href}`)]);
  return {id:reviewId,providerId:p.id,termsUrl:url.href,reviewedAt:at};
 }
 export async function reviewOf(db:D1Database,providerId:ProviderId) {
