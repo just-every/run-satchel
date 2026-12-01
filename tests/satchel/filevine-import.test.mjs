@@ -99,6 +99,8 @@ test('Filevine project CSV previews source rows, imports reviewed native matters
     assert.equal(first.opened_at, '2024-02-29T17:00:00.000Z');
     const cases=await firm.json('/reports?from=2024-02-29&to=2024-02-29',undefined,firm.owner);
     assert.equal(cases.dashboards.find(dashboard=>dashboard.id==='status').rows.find(row=>row.id===first.id)?.date,'2024-02-29');
+    const clearance=await firm.json('/conflicts/'+first.conflict_id+'/review',undefined,firm.owner);
+    assert.ok(clearance.review.created_at>=clearance.search.at,'The review uses its actual timestamp, separate from the source opening date');
     assert.equal(first.adverse, 'Horizon Transit Co.');
     const closed = native.find(row => row.matter_number === 'EST-2023-052');
     assert.equal(closed.lifecycle_status, 'closed');

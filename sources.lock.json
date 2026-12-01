@@ -4296,7 +4296,7 @@
       "executable": false
     },
     "src/satchel/matters.ts": {
-      "sha256": "26827dccff09ac9c740320e4be8f8a6c1806bdb37d1adea8be7fb30305bcb893",
+      "sha256": "7ca13732d952935dcb49accc68eb1bebaa960a028263b910eafeaa9705a86301",
       "executable": false
     },
     "src/satchel/microsoft-authority.ts": {
@@ -5540,7 +5540,7 @@
       "executable": false
     },
     "tests/satchel/filevine-import.test.mjs": {
-      "sha256": "81392baa99afd18585ff66bc7e21315901ecb78ff7c3ded8b5c131fd771559c1",
+      "sha256": "e935fdcb2da1b6dea9b90bfa869f2c7d8ef2fa328c9e50ac9fdb70bcedb49bc1",
       "executable": false
     },
     "tests/satchel/fixtures/synthetic-video.mp4": {
