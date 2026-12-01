@@ -32,11 +32,10 @@ sign-in and workspace show **Brightpath Physio**. In **Matters → Intake forms*
 create a draft titled **Request a first appointment** with **Physiotherapy
 bookings** as the practice, **HEA · Headingley** as the **Clinic site** and
 the local owner as assignee. The form's clinic is recorded on each inquiry it
-receives. Use the prefilled business name, set review consent to “I agree that
-Brightpath Physio may use these details to contact me about this booking
-enquiry”, then choose **Publish form** and open the public link in a signed-out
-browser. Check the green button,
-booking wording and receipt with a synthetic submission. In the owner's
+receives. Use the prefilled business name and set review consent to “I agree
+that Brightpath Physio may receive and review this booking enquiry.” Choose
+**Publish form** and open the public link in a signed-out browser. Check the
+green button, booking wording and receipt with a synthetic submission. In the owner's
 **Lead pipeline**, open **Intake submissions** on the resulting lead and
 check its receipt and clinic code.
 

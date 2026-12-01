@@ -44,10 +44,18 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`INTAKE-001 author and 
   const file=page.waitForEvent('download');await lead.getByRole('link',{name:'parenting-orders.png',exact:true}).click();assert.deepEqual(await downloaded(file),original);await shot(lead,'intake-private-history');
   await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Team & safety',exact:true}).click();const archiveDownload=page.waitForEvent('download');await page.getByRole('link',{name:'Download firm archive',exact:true}).click();const archive=await downloaded(archiveDownload);
   const context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true}),restorePage=await context.newPage();restorePage.setDefaultTimeout(15000);await signIn(restorePage,restored);await restorePage.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Team & safety',exact:true}).click();
-  const backup=restorePage.locator('section.panel',{has:restorePage.getByRole('heading',{name:'Backup & restore',exact:true})});await backup.getByText('Restore into this empty firm',{exact:true}).click();await backup.getByLabel('Satchel archive',{exact:true}).setInputFiles({name:'satchel.rer',mimeType:'application/x-ndjson',buffer:archive});await backup.getByLabel('Type RESTORE',{exact:true}).fill('RESTORE');await backup.getByRole('button',{name:'Restore archive',exact:true}).click();await restorePage.getByRole('status').getByText('Archive restored',{exact:true}).waitFor();await shot(backup,'intake-restore');
+  const backup=restorePage.locator('section.panel',{has:restorePage.getByRole('heading',{name:'Backup & restore',exact:true})});await backup.getByText('Restore into this empty firm',{exact:true}).click();await backup.getByLabel('Satchel archive',{exact:true}).setInputFiles({name:'satchel.rer',mimeType:'application/x-ndjson',buffer:archive});await backup.getByLabel('Type RESTORE',{exact:true}).fill('RESTORE');
+  const restoreResponse=restorePage.waitForResponse(r=>r.url().endsWith('/api/satchel/restore')&&r.request().method()==='POST',{timeout:60000});
+  await backup.getByRole('button',{name:'Restore archive',exact:true}).click();
+  const restoredArchive=await restoreResponse;
+  assert.equal(restoredArchive.status(),200,await restoredArchive.text());
+  await restorePage.getByRole('status').getByText('Archive restored',{exact:true}).waitFor();await shot(backup,'intake-restore');
   await restorePage.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();const recovered=restorePage.getByRole('article',{name:'Lead Elena Rivera',exact:true});await recovered.getByText('Intake submissions',{exact:true}).click();await recovered.getByText(receipt.receipt,{exact:true}).waitFor();assert.deepEqual(errors,[]);
   const recoveredLead=(await restored.json('/leads',undefined,restored.owner)).leads.find(record=>record.name==='Elena Rivera');
   assert.equal(recoveredLead.practiceCode,'HOR');
+  const originalIntake=await h.json('/leads/'+recoveredLead.id+'/intake',undefined,h.owner);
+  assert.equal(originalIntake.submissions[0].practiceCode,'HEA');
+  assert.deepEqual(await restored.json('/leads/'+recoveredLead.id+'/intake',undefined,restored.owner),originalIntake);
   const state=await restored.json('/state',undefined,restored.owner);
   assert.equal(state.firm,null);
   assert.deepEqual(state.practiceAreas,[
