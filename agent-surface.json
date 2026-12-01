@@ -7,7 +7,10 @@
     "policy",
     "pause",
     "audit",
-    "idempotency"
+    "idempotency",
+    "events",
+    "resources",
+    "subscriptions"
   ],
   "tools": [
     {
@@ -86,6 +89,17 @@
         "SAT-009",
         "AGENT-010"
       ]
+    },
+    {
+      "name": "satchel.events.list",
+      "scope": "events:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "BASE-AGENT-010"
+      ]
     }
   ],
   "notTools": [
@@ -124,7 +138,10 @@
       "reason": "connector"
     }
   ],
-  "resources": [],
+  "resources": [
+    "satchel://matters/{id}",
+    "satchel://proposals/{id}"
+  ],
   "journey": [
     {
       "id": "identity",
@@ -177,6 +194,13 @@
         "internal": true,
         "confirmExternal": true,
         "risk": "standard"
+      },
+      "target": {
+        "kind": "delegation",
+        "id": {
+          "$from": "context",
+          "pointer": "/delegations/0/id"
+        }
       }
     },
     {
@@ -205,6 +229,17 @@
         "internal": true,
         "confirmExternal": true,
         "risk": "standard"
+      },
+      "resource": {
+        "uriTemplate": "satchel://proposals/{id}",
+        "state": {
+          "id": {
+            "$from": "matter0",
+            "pointer": "/id"
+          },
+          "status": "pending",
+          "kind": "matter"
+        }
       }
     },
     {
@@ -305,6 +340,13 @@
         "internal": true,
         "confirmExternal": true,
         "risk": "standard"
+      },
+      "target": {
+        "kind": "delegation",
+        "id": {
+          "$from": "context",
+          "pointer": "/delegations/1/id"
+        }
       }
     },
     {
@@ -421,6 +463,21 @@
         "confirmExternal": true,
         "risk": "standard"
       }
+    },
+    {
+      "id": "events",
+      "tool": "satchel.events.list",
+      "args": {
+        "limit": 10
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
     }
   ],
   "witness": {

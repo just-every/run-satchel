@@ -1,4 +1,4 @@
-import type { AgentEvent, Principal, Runtime } from './types.ts'
+import type { AgentEvent, Principal, PolicyState, Runtime } from './types.ts'
 import { authenticate } from './credentials.ts'
 import { decide } from './policy/decide.ts'
 import { eventVisible } from './events.ts'
@@ -8,6 +8,12 @@ import { templateMatches } from './registry.ts'
 import { answered } from './policy/document.ts'
 import { rpcError, type Rpc } from './wire.ts'
 import { offers } from './capabilities.mjs'
+
+export function mayDeliver(rt: Runtime, state: PolicyState, person: Principal) {
+  if (policyRefusal(rt, state, ['standard'])) return false
+  const decision = decide({ document: state.document, revision: state.revision, call: { seed: rt.options.seed, specialist: person.agent.specialist ?? null, agent: person.agent.id, classes: [{ class: 'standard', facts: { measure: 1 } }] }, usageToday: () => 0 })
+  return decision.result === 'autonomous' || decision.result === 'review'
+}
 
 export const subscriptionLifetimeMs = 120000
 export async function subscriptions(rt: Runtime, request: Request, rpc: Rpc, principal: Principal): Promise<Response> {
@@ -33,7 +39,7 @@ export async function subscriptions(rt: Runtime, request: Request, rpc: Rpc, pri
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       const send = (value: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(value)}\n\n`))
-      const notify = (method: string, params: object) => send({ jsonrpc: '2.0', method, params: { ...params, _meta: meta } })
+      const notify = (method: string, params: object, extraMeta: object = {}) => send({ jsonrpc: '2.0', method, params: { ...params, _meta: { ...meta, ...extraMeta } } })
       const close = () => {
         if (stopped) return
         stopped = true
@@ -47,14 +53,18 @@ export async function subscriptions(rt: Runtime, request: Request, rpc: Rpc, pri
         try {
           const state = await policyState(rt), authenticated = await authenticate(rt.options, request, state.business)
           const person = authenticated && await livePrincipal(rt, authenticated)
-          if (!person || policyRefusal(rt, state, ['standard']) || rt.now() - started >= subscriptionLifetimeMs) return close()
-          const decision = decide({ document: state.document, revision: state.revision, call: { seed: rt.options.seed, specialist: person.agent.specialist ?? null, agent: person.agent.id, classes: [{ class: 'standard', facts: { measure: 1 } }] }, usageToday: () => 0 })
-          if (decision.result === 'blocked' || decision.result === 'approval') return close()
+          if (!person || rt.now() - started >= subscriptionLifetimeMs || !mayDeliver(rt, state, person)) return close()
           const rows = (await rt.options.db.prepare('SELECT sequence,event FROM agent_door_events WHERE sequence>? ORDER BY sequence LIMIT 200').bind(cursor).all<{ sequence: number; event: string }>()).results
           for (const row of rows) {
             cursor = row.sequence
             const event: AgentEvent = JSON.parse(row.event)
-            if (uris.includes(event.uri) && await person.scopes.includes('events:read') && await eventVisible(rt, person, event)) notify('notifications/resources/updated', { uri: event.uri })
+            const matterUri = typeof event.matterUri === 'string' && uris.includes(event.matterUri) ? event.matterUri : null
+            if ((!uris.includes(event.uri) && !matterUri) || !person.scopes.includes('events:read') || !await eventVisible(rt, person, event)) continue
+            const receipt = { 'com.runeditrun/eventId': event.id }
+            if (uris.includes(event.uri)) notify('notifications/resources/updated', { uri: event.uri }, receipt)
+            if (matterUri && matterUri !== event.uri && await eventVisible(rt, person, { ...event, type: 'matter.updated', uri: matterUri })) {
+              notify('notifications/resources/updated', { uri: matterUri }, receipt)
+            }
           }
           if (filter.toolsListChanged) {
             const next = await listed()

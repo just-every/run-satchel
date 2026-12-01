@@ -67,8 +67,8 @@ export async function authorizedDelegation(db:D1Database,actor:Actor,delegationI
  for(const s of await rows(db,'SELECT * FROM s_agent_sources WHERE delegation_id=?',d.id))await visibleDocument(db,actor,s.document_id);
  return d;
 }
-export async function activeDelegations(db:D1Database,actor:Actor){
- const result:Data[]=[];for(const d of await rows(db,'SELECT * FROM s_agent_delegations WHERE key_id=? AND sponsor_id=?',actor.agentKeyId??'',actor.id)){try{result.push(await authorizedDelegation(db,actor,d.id,'context'));}catch(error){if(![403,404].includes((error as {status?:number}).status??0))throw error;}}return result;
+export async function activeDelegations(db:D1Database,actor:Actor,matterId?:string){
+ const result:Data[]=[];for(const d of await rows(db,'SELECT * FROM s_agent_delegations WHERE key_id=? AND sponsor_id=?'+(matterId===undefined?'':' AND matter_id=?'),actor.agentKeyId??'',actor.id,...(matterId===undefined?[]:[matterId]))){try{result.push(await authorizedDelegation(db,actor,d.id,'context'));}catch(error){if(![403,404].includes((error as {status?:number}).status??0))throw error;}}return result;
 }
 
 export async function preparationWrites(db:D1Database,actor:Actor,proposalId:string){

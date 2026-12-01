@@ -14,6 +14,7 @@ export async function appendEvents(rt: Runtime, drafts: Array<{ type: string; ur
 }
 export async function eventVisible(rt: Runtime, principal: Principal, event: AgentEvent): Promise<boolean> {
   if (event.tombstone) return false
+  if (rt.options.allowEvent && !await rt.options.allowEvent(event, { ...principal, db: rt.options.db })) return false
   const { person } = principal
   const resource = rt.options.resources?.find(resource => templateMatches(resource.uriTemplate, event.uri))
   if (resource) {

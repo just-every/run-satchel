@@ -110,6 +110,7 @@ export interface AgentDoorOptions {
   companyPolicy?: { decide(input: CompanyPolicyInput, ctx: CompanyPolicyContext): CompanyPolicyDecision | Promise<CompanyPolicyDecision> }
   currentScopes?(principal: Principal): Promise<string[]>
   paths?: string[]; limits?: { requestsPerMinute?: number; maxBodyBytes?: number }
+  allowEvent?(event: AgentEvent, ctx: ResourceContext): Promise<boolean>
   onEvent?(event: AgentEvent): void | Promise<void>; now?(): number
 }
 export interface DecisionMeta { company_policy?: CompanyPolicyDecision; id: string; disposition: string; revision: number | null; classes: Array<{ class: string; facts: object; rule: string | null; do: string }> }
@@ -119,6 +120,7 @@ export interface CallResult {
   approval?: { id: string; url: string; expires_at: string }; receipt?: Record<string, unknown>; requestState?: string; untrusted?: boolean; execution_id?: string
 }
 export interface AgentDoor {
+  canDeliverEvent(event: AgentEvent, principal: Principal): Promise<boolean>
   handle(request: Request): Promise<Response | null>
   invoke(name: string, args: Record<string, unknown>, who: InvocationIdentity, proofReference?: string): Promise<CallResult>
   emit(event: { type: string; uri: string; person: Person; data?: Record<string, unknown> }): Promise<void>

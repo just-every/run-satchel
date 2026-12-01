@@ -294,7 +294,7 @@ api.get('/api/satchel/v1/matters',c=>viaIntegration(c,i=>integrationMatters(db(c
 api.get('/api/satchel/v1/matters/:id',c=>viaIntegration(c,async i=>{capability(i,'matters:read');return integrationMatter(db(c),i,param(c));}));
 api.get('/api/satchel/v1/matters/:id/:resource',c=>viaIntegration(c,i=>integrationRecords(db(c),i,param(c),param(c,'resource'),c.req.query())));
 api.get('/api/satchel/v1/documents/:id/file',async c=>{const i=await integrationAuth(db(c),c.req.raw);await assertStripeEnvironment(runtimeBindings(c.env));gateGrants(i.actor,c.req.method,c.req.path);capability(i,'documents:read');const d=await visibleDocument(db(c),i.actor,param(c));await integrationMatter(db(c),i,d.matter_id);return documentFile(db(c),i.actor,d.id,c.req.query('version')?Number(c.req.query('version')):undefined,c.req.query('sha256'));});
-api.get('/api/satchel/v1/events',c=>viaIntegration(c,i=>integrationEventPage(db(c),i,c.req.query())));
+api.get('/api/satchel/v1/events',c=>viaIntegration(c,i=>integrationEventPage(runtimeBindings(c.env),i,c.req.query())));
 api.post('/api/satchel/v1/prepare/:kind',c=>viaIntegration(c,async i=>integrationPrepare(db(c),i,param(c,'kind'),await body(c),c.req.header('Idempotency-Key')??'')));
 api.get('/api/satchel/trust/checks',as((a,c)=>checkState(db(c),a)));
 api.post('/api/satchel/trust/checks',as(async(a,c)=>prepareCheck(db(c),a,await body(c))));

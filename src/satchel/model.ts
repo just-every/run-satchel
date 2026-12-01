@@ -24,9 +24,12 @@ export function authority(actor: Actor) {
 export function audit(db:D1Database,actor:AuditActor,action:string,objectId:string,detail='',evidence:Data={}){const q=auditQuery(actor,action,objectId,detail,evidence);return stmt(db,q.sql,...q.params);}
 export async function atomic(db: D1Database, actor: Actor, statements: D1PreparedStatement[]) {
  const a = authority(actor), guard = id();
+ const eventActor = actor.channel === 'person'
+  ? {kind:'person',person:{id:actor.id,name:actor.name}}
+  : actor.agentAttribution ? {kind:'agent',...actor.agentAttribution} : null;
  const approval = actor.approval ? [stmt(db, `INSERT INTO s_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM s_proposals WHERE id=? AND (sponsor_id=? OR EXISTS(SELECT 1 FROM s_proposal_sponsor_links ps WHERE ps.proposal_id=s_proposals.id AND ps.operator_id=?) OR (sponsor_id IS NULL AND for_email=?)) AND status='pending') THEN 1 ELSE 0 END)`, 'approval:'+guard, actor.approval.id, actor.id, actor.id, actor.email)] : [];
  const decision = actor.approval ? [stmt(db, "UPDATE s_proposals SET status='approved',result_id=?,decided_by=?,decided_at=? WHERE id=?",actor.approval.resultId,actor.email,now(),actor.approval.id),audit(db,actor,'proposal.approved',actor.approval.id,JSON.stringify({resultId:actor.approval.resultId})),stmt(db,'DELETE FROM s_guard WHERE id=?','approval:'+guard)] : [];
- try { await db.batch([...approval,stmt(db, `INSERT INTO s_guard(id,ok) VALUES(?,CASE WHEN (${a.sql}) THEN 1 ELSE 0 END)`, guard, ...a.params), ...statements, ...decision, stmt(db, 'DELETE FROM s_guard WHERE id=?', guard)]); }
+ try { await db.batch([...approval,stmt(db, `INSERT INTO s_write_actor(singleton,actor,authorized) VALUES(1,?,CASE WHEN (${a.sql}) THEN 1 ELSE 0 END)`, JSON.stringify(eventActor), ...a.params), ...statements, ...decision, stmt(db, 'DELETE FROM s_write_actor WHERE singleton=1')]); }
  catch (error) { if (/constraint|s_guard|UNIQUE|stale conflict|closed trust period|trust statement periods cannot overlap|reopen the signed period first|only the current signed packet/i.test(String(error))) throw new Fault('The record changed or this action is no longer allowed. Refresh and try again.', 409); throw error; }
 }
 export async function digest(value: string | Uint8Array) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', typeof value === 'string' ? new TextEncoder().encode(value) : value as Uint8Array<ArrayBuffer>))].map(x=>x.toString(16).padStart(2,'0')).join(''); }

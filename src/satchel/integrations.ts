@@ -11,7 +11,12 @@ import {agentSponsor} from './role-doors';
 import {parseGrants} from './custom-roles';
 import {randomSecret,seal} from './integration-secrets';
 export const integrationScopes=['matters:read','tasks:read','documents:read','deadlines:read','finance:read','proposals:prepare'];
-export const integrationEvents=['matter.created','matter.updated','task.changed','document.changed','deadline.changed','finance.changed','proposal.decided'];
+export function eventCapability(type:string){
+ if(type.startsWith('proposal.') || type.startsWith('approval.') || type.startsWith('review.'))return 'proposals:prepare'
+ if(type.startsWith('matter.'))return 'matters:read'
+ return type.split('.')[0]+(type.startsWith('finance.')?'':'s')+':read'
+}
+export const integrationEvents=['matter.created','matter.updated','task.changed','document.changed','deadline.changed','finance.changed','proposal.decided','approval.pending','approval.decided','review.flagged'];
 export type Integration={record:Data;actor:Actor;scopes:string[];matters:string[]};
 export function endpoint(value:unknown) {
  try{return validateDestination(text(value,'HTTPS webhook URL',2000)).href;}catch{insist(false,'Use a public HTTPS destination without credentials, fragments or a nonstandard port');}
@@ -28,7 +33,7 @@ export async function createIntegration(env:Bindings,actor:Actor,body:Data) {
  insist(Array.isArray(body.scopes)&&body.scopes.length>0&&body.scopes.every((s:unknown)=>integrationScopes.includes(String(s))),'Choose supported capabilities');
  const scopes=[...new Set<string>(body.scopes)],events=body.eventTypes??[];
  insist(Array.isArray(events)&&events.every((e:unknown)=>integrationEvents.includes(String(e))),'Choose supported events');
- for(const e of events)insist(scopes.includes(e.startsWith('proposal.')?'proposals:prepare':e.startsWith('matter.')?'matters:read':e.split('.')[0]+(e.startsWith('finance.')?'':'s')+':read'),'Each event needs its resource capability');
+ for(const e of events)insist(scopes.includes(eventCapability(e)),'Each event needs its resource capability');
  const destination=body.endpoint?endpoint(body.endpoint):null;insist(destination||events.length===0,'Events need a webhook destination');
  const integrationId=id(),token=['satchel','integration',randomSecret()].join('_'),secret=destination?randomSecret():null,at=now(),label=text(body.label,'Integration name',80);
  await atomic(env.DB,actor,[stmt(env.DB,'INSERT INTO s_integrations(id,label,owner_id,digest,scopes,matter_ids,endpoint,event_types,secret_sealed,enabled_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',integrationId,label,actor.id,await digest(token),JSON.stringify(scopes),JSON.stringify(matters),destination,JSON.stringify([...new Set(events)]),secret?await seal(secret,env.SESSION_SECRET):null,at,at),audit(env.DB,actor,'integration.created',integrationId,JSON.stringify({label,scopes,matters,destination,events}))]);

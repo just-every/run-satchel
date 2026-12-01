@@ -1,14 +1,15 @@
 import type { AgentDoor, AgentDoorOptions, Runtime } from './types.ts'
 import { capabilitySet, offers } from './capabilities.mjs'
 import { registry } from './registry.ts'
-import { eventsTool, appendEvents } from './events.ts'
+import { eventsTool, appendEvents, eventVisible } from './events.ts'
 import { personDoor } from './person-doors.ts'
 import { agentPage } from './pages.ts'
+import { mayDeliver } from './subscriptions.ts'
 import { mcp } from './transport.ts'
 import { adoptPolicy, policyState } from './policy-store.ts'
 import { admit } from './admission.ts'
 import { callTool } from './pipeline.ts'
-import { revoked } from './execution.ts'
+import { livePrincipal, revoked } from './execution.ts'
 import { json } from './errors.ts'
 import { relayDecisions } from './relay.ts'
 import { policyAdoptedData } from './policy-event.ts'
@@ -37,6 +38,11 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
   const rt: Runtime = { options: { ...options, limits }, tools: registry(options), now: options.now ?? Date.now }
   rt.tools = [...rt.tools, ...(offers(options.capabilities, 'events') ? [eventsTool(rt)] : [])].sort((a, b) => a.name.localeCompare(b.name))
   return {
+    async canDeliverEvent(event, saved) {
+      const state = await policyState(rt)
+      const current = await livePrincipal(rt, saved)
+      return !!current && current.scopes.includes('events:read') && mayDeliver(rt, state, current) && await eventVisible(rt, current, event)
+    },
     async handle(request) {
       const path = new URL(request.url).pathname
       if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], scopes_supported: [...new Set([...rt.tools.filter(tool => tool.exposure !== 'invoke').map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'] })
