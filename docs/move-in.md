@@ -1,6 +1,8 @@
-# Move Clio contacts into Satchel
+# Move data into Satchel
 
 The principal uses **Move in** to add contacts to the firm's conflict-search register. Imported contacts still need the normal [matter conflict review](matters.md) before a matter opens.
+
+To bring over a Filevine project register, use the [Filevine import guide](filevine-move-in.md).
 
 ## Prepare the contacts file
 
@@ -17,7 +19,7 @@ For a person, supply both first and last names. Optional `id` preserves the orig
 
 Keep source IDs where possible. Without an ID, identity comes from the normalized name and email, so changing either creates a different identity. If a person has a company value too, the person is imported and the company remains in provenance with a warning. Other columns remain in the retained source file and raw row provenance.
 
-See the repository's [import format reference](https://github.com/just-every/run-satchel/blob/main/IMPORTING.md) and [example CSV](https://github.com/just-every/run-satchel/blob/main/fixtures/clio-contacts.csv) for preparation details.
+See the repository's [import format reference](../IMPORTING.md) and [example CSV](../fixtures/clio-contacts.csv) for preparation details.
 
 ## Preview and commit
 
