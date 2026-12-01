@@ -2,7 +2,7 @@ import {human,insist,matter,need,stmt,type Actor,type Data} from './model';
 import {accessGuard,guard} from './trust-guards';
 import {documentAccess,visibleDocument} from './documents';
 import {parseGrants} from './custom-roles';
-import {gateGrants} from './role-areas';
+import {allows,gateGrants} from './role-areas';
 
 export async function responsibleUpdateCounsel(db:D1Database,actor:Actor,matterId:string){
  human(actor);need(actor,'owner','lawyer');await matter(db,actor,matterId);
@@ -22,8 +22,15 @@ export async function visibleMatterUpdate(db:D1Database,actor:Actor,updateId:str
  if(u.previous_deadline_id){const previous=await stmt(db,'SELECT document_id FROM s_deadlines WHERE id=?',u.previous_deadline_id).first<Data>();if(previous?.document_id)await visibleDocument(db,actor,previous.document_id);}
  return u;
 }
+export function updateVisibleSources(actor:Actor){
+ const access=documentAccess(actor);
+ if(!['owner','lawyer','assistant'].includes(actor.role)||!allows(actor,'contacts','read')||!allows(actor,'documents','read')||!allows(actor,'billing','read'))return {sql:'0',params:[]};
+ return {sql:`EXISTS(SELECT 1 FROM s_documents d WHERE d.id=u.source_document_id AND ${access.sql})
+  AND (u.previous_deadline_id IS NULL OR EXISTS(SELECT 1 FROM s_deadlines p LEFT JOIN s_documents d ON d.id=p.document_id
+   WHERE p.id=u.previous_deadline_id AND (p.document_id IS NULL OR (${access.sql}))))`,params:[...access.params,...access.params]};
+}
 export function updateSourceGuards(db:D1Database,actor:Actor,u:Data){
- const access=documentAccess(actor),checks=[accessGuard(db,actor,u.matter_id),guard(db,"EXISTS(SELECT 1 FROM s_matters WHERE id=? AND lifecycle_status='open')",u.matter_id),guard(db,"EXISTS(SELECT 1 FROM s_deadlines WHERE id=? AND revision=? AND status='confirmed')",u.deadline_id,u.source_revision),guard(db,`EXISTS(SELECT 1 FROM s_documents d JOIN s_document_versions v ON v.document_id=d.id WHERE d.id=? AND d.current_version=? AND v.version=? AND v.sha256=? AND v.content_base64 IS NOT NULL AND d.erased_at IS NULL AND ${access.sql})`,u.source_document_id,u.source_version,u.source_version,u.source_digest,...access.params)];
+ const access=documentAccess(actor),checks=[accessGuard(db,actor,u.matter_id),guard(db,"EXISTS(SELECT 1 FROM s_matters WHERE id=? AND lifecycle_status='open')",u.matter_id),guard(db,"EXISTS(SELECT 1 FROM s_deadlines WHERE id=? AND revision=? AND status='confirmed')",u.deadline_id,u.cited_deadline_revision??u.source_revision),guard(db,`EXISTS(SELECT 1 FROM s_documents d JOIN s_document_versions v ON v.document_id=d.id WHERE d.id=? AND d.current_version=? AND v.version=? AND v.sha256=? AND v.content_base64 IS NOT NULL AND d.erased_at IS NULL AND ${access.sql})`,u.source_document_id,u.source_version,u.source_version,u.source_digest,...access.params)];
  if(u.previous_deadline_id)checks.push(guard(db,`EXISTS(SELECT 1 FROM s_deadlines t LEFT JOIN s_documents d ON d.id=t.document_id WHERE t.id=? AND t.matter_id=? AND t.confirmed_at IS NOT NULL AND (t.document_id IS NULL OR (${access.sql})))`,u.previous_deadline_id,u.matter_id,...access.params));
  return checks;
 }

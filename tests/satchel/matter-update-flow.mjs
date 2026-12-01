@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {harness} from './harness.mjs';
+import {harness,open} from './harness.mjs';
 import {proveUpdateAuthorityChanges} from './matter-update-authority-flow.mjs';
 import {updateFixture,updateEdit,updateTick,updateWording} from './matter-update-fixture.mjs';
 
@@ -10,6 +10,8 @@ export async function proveMatterUpdates(){
  try{
   const f=await updateFixture(h),door='/matter-updates/'+f.draft.id,portal='/portal/matters/'+f.m.id+'/updates';
   const task=await h.json(f.base+'/tasks',{title:'Review checklist before delivery',dueDate:'2026-11-05'},h.owner);
+  const otherMatter=await open(h,'Separate discovery matter');
+  const unrelated=await h.json('/matters/'+otherMatter.id+'/tasks',{title:'Separate discovery review',dueDate:'2026-11-05'},h.owner);
   const promiseText='Deliver the revised hearing preparation checklist by Friday';
   const tracked={text:promiseText,responsibleEmail:'owner@example.test',dueDate:'2026-11-06',taskIds:[task.id]};
   assert.equal(f.draft.previous_date,'2027-01-10');assert.equal(f.draft.new_date,'2027-02-12');assert.equal(f.draft.source_version,2);assert.equal(f.draft.source_digest,f.order.versions[1].sha256);assert.equal(f.draft.source_citation,'Revised order paragraph 7');assert.equal(f.draft.outstandingActions[0].title,'Confirm contact details');
@@ -18,6 +20,7 @@ export async function proveMatterUpdates(){
   let saved=await h.json(door+'/edit',updateEdit(f.draft,{body:updateWording+'\nsynthetic-satchel-11 privileged strategy'}),h.owner);
   await h.json(door+'/approve',{revision:f.draft.revision,confirmed:true,reviewNote:'Stale wording'},h.owner,409);
   await h.json(door+'/edit',updateEdit({...f.draft,revision:saved.revision},{promises:[{...tracked,dueDate:null}]}),h.owner,400);
+  await h.json(door+'/edit',updateEdit({...f.draft,revision:saved.revision},{promises:[{...tracked,taskIds:[unrelated.id]}]}),h.owner,409);
   saved=await h.json(door+'/edit',updateEdit({...f.draft,revision:saved.revision},{promises:[tracked]}),h.owner);
   await h.json(door+'/approve',{revision:saved.revision,confirmed:true,reviewNote:'Consent missing'},h.owner,409);
   await f.consent('allowed');await h.json(door+'/approve',{revision:saved.revision,confirmed:true,reviewNote:'Reviewed exact public wording, recipient, promise and delivery time'},h.owner);
@@ -31,6 +34,31 @@ export async function proveMatterUpdates(){
   await h.json(f.base+'/reopen',{revision:lifecycle.revision,reason:'Counsel explicitly retains this approved schedule',workflows:[job.id],access:[]},h.owner);assert.equal(h.mails.length,before);
   await h.scheduled(updateTick);u=(await f.state()).updates.find(u=>u.id===f.draft.id);assert.equal(u.jobs[0].mail_outcome,'uncertain');assert.ok(u.jobs[0].portal_published_at);assert.equal(h.mails.length,before+1);assert.equal(h.mails.at(-1).text,updateWording);assert.ok(!JSON.stringify(h.mails.at(-1)).includes('synthetic-satchel-11'));
   const visible=(await h.json(portal,undefined,f.client)).updates[0];assert.equal(visible.body,updateWording);assert.equal(visible.previousDate,'2027-01-10');assert.equal(visible.newDate,'2027-02-12');assert.equal(visible.sourceCitation,'Revised order paragraph 7');assert.deepEqual(visible.promises,[{text:promiseText,status:'open',dueDate:tracked.dueDate}]);assert.deepEqual((await h.json(portal,undefined,f.other)).updates,[]);
+  const alerts=async(who=h.owner)=>(await h.json('/notifications',undefined,who)).filter(n=>n.message.startsWith('A client promise is at risk.'));
+  const shift=async days=>h.json(f.base+'/tasks/bulk',{taskIds:[task.id],shiftDays:days,reason:'Adjust internal checklist review'},f.assistant);
+  await shift(1);assert.equal((await alerts()).length,0,'A task still due by the promise date is on track');
+  await shift(3);await shift(1);
+  const [alert,...duplicates]=await alerts();assert.ok(alert);assert.equal(alert.taskId,task.id);assert.equal(duplicates.length,0);assert.equal((await alerts(f.assistant)).length,0);
+  await h.json('/notifications/'+alert.id+'/read',{},f.assistant,409);
+  await h.json('/notifications/'+alert.id+'/read',{},h.owner);
+  assert.ok((await alerts())[0].readAt);
+  const slipDrafts=(await f.state()).updates.filter(x=>x.promiseFollowup);assert.equal(slipDrafts.length,1);
+  const [slip]=slipDrafts;assert.equal(slip.status,'draft');assert.equal(slip.promiseFollowup.promise_id,promise.sourceId);
+  assert.equal(slip.promiseFollowup.previous_due_date,'2026-11-06');assert.equal(slip.promiseFollowup.new_due_date,'2026-11-09');assert.equal(slip.source_digest,f.draft.source_digest);
+  assert.equal((await h.json(portal,undefined,f.client)).updates.length,1,'The draft remains internal');
+  const revisionBody='We will deliver the revised hearing preparation checklist on November 12.';
+  const revised=await h.json('/matter-updates/'+slip.id+'/edit',{revision:slip.revision,title:slip.title,body:revisionBody,recipients:slip.recipients,promises:[],responsibleEmail:slip.responsible_email},h.owner);
+  const approveSlip={revision:revised.revision,confirmed:true,reviewNote:'Reviewed revised wording, source, privilege and portal recipients'};
+  await h.json('/matter-updates/'+slip.id+'/approve',approveSlip,f.lawyer,403);
+  await h.json('/matter-updates/'+slip.id+'/approve',approveSlip,h.owner);
+  await h.json('/matter-updates/'+slip.id+'/approve',approveSlip,h.owner,409);
+  const revisedPortal=(await h.json(portal,undefined,f.client)).updates.find(x=>x.id===slip.id);
+  assert.equal(revisedPortal.body,revisionBody);assert.equal(revisedPortal.sourceCitation,visible.sourceCitation);assert.equal(revisedPortal.newDate,null);
+  assert.deepEqual((await h.json(portal,undefined,f.other)).updates,[]);
+  assert.equal(h.mails.length,before+1,'Portal publication makes no email contact');
+  await h.json('/tasks/'+task.id+'/complete',{evidence:'Checklist reviewed, ready for delivery'},f.assistant);
+  const stillOpen=(await h.json(f.base+'/closure-preview',declarations,h.owner)).checks.find(c=>c.key===promise.key);
+  assert.equal(stillOpen.title,promiseText);assert.equal(stillOpen.state.due_date,tracked.dueDate);
   await h.json('/portal/matter-updates/'+u.id+'/replies',{body:'Another recipient may not reply'},f.other,404);
   await h.restart();await h.scheduled(updateTick);assert.equal(h.mails.length,before+1,'Unknown acknowledgments never retry automatically');
   const retry=await h.json('/mail-attempts/'+u.jobs[0].attempt_id+'/resend-review',{reason:'Provider checked; responsible counsel authorizes one further attempt'},h.owner);lost=false;await h.json('/mail-attempts/'+retry.attemptId+'/send',{},h.owner);assert.equal(h.mails.length,before+2);await h.json('/mail-attempts/'+retry.attemptId+'/send',{},h.owner);assert.equal(h.mails.length,before+2);await h.json('/mail-attempts/'+retry.attemptId+'/reconcile',{},h.owner);
@@ -50,8 +78,12 @@ export async function proveMatterUpdates(){
   await h.json(f.base+'/close',closeBody(p),h.owner,409);p=await h.json(f.base+'/closure-preview',declarations,h.owner);assert.ok(!p.checks.some(c=>c.kind==='client-update-promise'));
   const restricted=await h.json(f.base+'/closure-preview',declarations,f.lawyer);assert.equal(restricted.checks.filter(c=>c.restricted).length,1);assert.ok(!JSON.stringify(restricted).includes(evidence.id));assert.ok(!JSON.stringify(restricted).includes(evidence.title));await h.json(f.base+'/close',closeBody(restricted),f.lawyer,403);
   assert.ok(!JSON.stringify(await h.json(f.base+'/matter-updates',undefined,f.lawyer)).includes(evidence.id));
-  const audit=(await h.json('/audit?matterId='+f.m.id+'&action=matter_update.approved',undefined,h.owner)).records[0];assert.equal(audit.detail.body,updateWording);assert.deepEqual(audit.detail.recipients,['client@example.test']);
+  const audit=(await h.json('/audit?matterId='+f.m.id+'&action=matter_update.approved',undefined,h.owner)).records.find(r=>r.objectId===f.draft.id);assert.equal(audit.detail.body,updateWording);assert.deepEqual(audit.detail.recipients,['client@example.test']);
   await proveUpdateAuthorityChanges(h,f);
-  const archive=await(await h.request('/api/satchel/backup',undefined,h.owner)).text();restored=await harness();await restored.json('/restore',{archive,confirm:'RESTORE'},restored.owner);assert.equal((await restored.json(f.base+'/matter-updates',undefined,restored.owner)).updates.find(x=>x.id===f.draft.id).promises[0].status,'fulfilled');const mails=restored.mails.length;await restored.scheduled(updateTick);assert.equal(restored.mails.length,mails);
+  const archive=await(await h.request('/api/satchel/backup',undefined,h.owner)).text();restored=await harness();await restored.json('/restore',{archive,confirm:'RESTORE'},restored.owner);
+  const restoredUpdates=(await restored.json(f.base+'/matter-updates',undefined,restored.owner)).updates,restoredPromise=restoredUpdates.find(x=>x.id===f.draft.id).promises[0];
+  assert.equal(restoredPromise.status,'fulfilled');assert.equal(restoredPromise.tasks[0].completion_evidence,'Checklist reviewed, ready for delivery');
+  assert.equal(restoredUpdates.find(x=>x.id===slip.id).promiseFollowup.promise_id,promise.sourceId);
+  const mails=restored.mails.length;await restored.scheduled(updateTick);assert.equal(restored.mails.length,mails);
  }finally{await restored?.close();await h.close();}
 }

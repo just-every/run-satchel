@@ -24,6 +24,7 @@ export async function matterUpdateBrowser(){
   const h=await harness({mailReadback:request=>Response.json({id:new URL(request.url).pathname.split('/').at(-1),to:['client@example.test'],last_event:'delivered'})}),browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-mock-keychain','--password-store=basic']});
   try{
    const f=await updateFixture(h);await f.consent('allowed');const proof=await f.upload('Checklist-delivery.txt','Client acknowledged receipt of the revised hearing preparation checklist.',{visibility:'private'});const errors=[];
+   const task=await h.json(f.base+'/tasks',{title:'Check the hearing preparation checklist',dueDate:'2026-11-05'},h.owner);
    const context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true}),page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));
    await signIn(page,h,'owner@example.test');let panel=await staffPanel(page);
    let draft=panel.getByRole('article',{name:'Draft update A confirmed date has changed',exact:true}).filter({hasText:'Previously confirmed: 2027-01-10'});await draft.getByText(/^Prepare draft:/).click();
@@ -31,6 +32,8 @@ export async function matterUpdateBrowser(){
    await draft.getByRole('group',{name:'Update recipients',exact:true}).getByRole('checkbox',{name:'Casey Client · client@example.test',exact:true}).check();
    await draft.getByLabel('Scheduled delivery time').fill('2026-10-01T12:00');await draft.getByLabel('Maximum email contacts in seven days').fill('7');
    await draft.getByRole('button',{name:'Add promise',exact:true}).click();await draft.getByLabel('Promise 1, including its due time',{exact:true}).fill('Deliver the revised hearing preparation checklist by Friday');
+   await draft.getByLabel('Promise 1 due date',{exact:true}).fill('2026-11-06');
+   await draft.getByRole('checkbox',{name:'Check the hearing preparation checklist · 2026-11-05',exact:true}).check();
    await shot(page,draft,'draft',width);await draft.getByRole('button',{name:'Save update draft',exact:true}).click();await page.getByRole('status').getByText('Update draft saved for counsel review').waitFor();
    draft=panel.getByRole('article',{name:'Draft update Reviewed trial update',exact:true});await draft.getByText('Review exact delivery packet: Reviewed trial update',{exact:true}).click();
    await draft.getByRole('paragraph').filter({hasText:updateWording}).waitFor();for(const checkbox of await draft.getByRole('checkbox').all())await checkbox.check();await draft.getByLabel('Counsel approval note').fill('Counsel reviewed exact recipients, dates, promises and wording against the revised order.');
@@ -39,6 +42,21 @@ export async function matterUpdateBrowser(){
    await approved.getByText(/Email: accepted/).waitFor();await approved.getByText('Review email delivery for client@example.test',{exact:true}).click();await approved.getByRole('button',{name:'Reconcile email outcome'}).click();await page.getByRole('status').getByText('Email delivery reconciled').waitFor();await approved.getByText(/Email: delivered/).waitFor();await shot(page,approved,'delivered',width);
    const cp=await(await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true})).newPage();cp.setDefaultTimeout(15000);cp.on('pageerror',e=>errors.push(String(e)));await signIn(cp,h,'client@example.test');
    const client=cp.getByRole('article',{name:'Matter update Reviewed trial update',exact:true});await client.getByText(updateWording,{exact:true}).waitFor();await client.getByText(/Previous confirmed date: 2027-01-10/).waitFor();await client.getByText(/New confirmed date: 2027-02-12/).waitFor();assert.doesNotMatch(await client.innerText(),/Counsel-private strategy/);
+   await h.json(f.base+'/tasks/bulk',{taskIds:[task.id],shiftDays:4,reason:'Checklist review needs more time'},h.owner);
+   await page.reload();panel=await staffPanel(page);
+   const followup=panel.getByRole('article',{name:'Draft update Client promise schedule update',exact:true});
+   await followup.getByText('Review exact delivery packet: Client promise schedule update',{exact:true}).click();
+   await followup.getByRole('paragraph').filter({hasText:/Check the hearing preparation checklist moved from 2026-11-05 to 2026-11-09/}).waitFor();
+   await cp.reload();await client.getByText(updateWording,{exact:true}).waitFor();
+   const revised=cp.getByRole('article',{name:'Matter update Client promise schedule update',exact:true});
+   assert.equal(await revised.count(),0);
+   for(const checkbox of await followup.getByRole('checkbox').all())await checkbox.check();
+   await followup.getByLabel('Counsel approval note').fill('Counsel checked the supporting task and approved the selected portal recipients.');
+   await shot(page,followup,'promise-slip',width);await followup.getByRole('button',{name:'Approve and publish portal update',exact:true}).click();
+   await page.getByRole('status').getByText('Revised update published to the client portal').waitFor();
+   await cp.reload();await revised.getByText(/The original due date was 2026-11-06/).waitFor();
+   await revised.getByText(/Cited order: Revised order paragraph 7/).waitFor();
+   assert.doesNotMatch(await revised.innerText(),/Check the hearing preparation checklist/);
    await client.getByLabel('Your reply about Reviewed trial update',{exact:true}).fill('Please call me to review the new hearing preparations.');await client.getByRole('button',{name:'Send reply about Reviewed trial update',exact:true}).click();await cp.getByText('Reply sent. Your responsible lawyer has an open follow-up.',{exact:true}).waitFor();await client.getByText('Replies and follow-up: Reviewed trial update',{exact:true}).click();await client.getByText('Awaiting your responsible lawyer’s follow-up',{exact:false}).waitFor();await shot(cp,client,'client-reply',width);
    await page.reload();panel=await staffPanel(page);approved=panel.getByRole('article',{name:'Approved update Reviewed trial update',exact:true});await approved.getByText('Approved packet and delivery: Reviewed trial update',{exact:true}).click();await approved.getByText('Open follow-up · owner@example.test',{exact:true}).waitFor();await shot(page,approved,'open-followup',width);
    await approved.getByLabel('Reply completion evidence',{exact:true}).fill('Counsel called the client and recorded the revised preparation steps.');await approved.getByRole('button',{name:'Complete update follow-up',exact:true}).click();await page.getByRole('status').getByText('Reply follow-up completed with evidence').waitFor();await panel.getByText('No unresolved replies.',{exact:true}).waitFor();

@@ -12,6 +12,7 @@ export function updateClosureQueries() {
   matterUpdates: 'SELECT * FROM s_matter_updates WHERE matter_id=?',
   updatePromises: `SELECT * FROM s_matter_update_promises WHERE update_id IN (${updates})`,
   updatePromiseTasks: `SELECT * FROM s_matter_update_promise_tasks WHERE promise_id IN (SELECT id FROM s_matter_update_promises WHERE update_id IN (${updates}))`,
+  updatePromiseSlips: `SELECT * FROM s_matter_update_promise_slips WHERE draft_id IN (${updates})`,
   updateRecipients: `SELECT * FROM s_matter_update_recipients WHERE update_id IN (${updates})`,
   updateJobs: 'SELECT * FROM s_matter_update_jobs WHERE matter_id=?',
   updateReplies: `SELECT * FROM s_matter_update_replies WHERE update_id IN (${updates})`,
