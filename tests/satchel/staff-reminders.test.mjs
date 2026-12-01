@@ -191,8 +191,9 @@ test('CAL-011 native archives retain reminder settings and delivery history whil
   assert.deepEqual(reminderRows(await backup(restored)),reminderRows(archive));
   assert.deepEqual(await inbox(restored,restored.owner),[]);
   assert.equal((await restored.json(defaults,undefined,restored.owner)).emailAuthorized,false);
-  await restored.scheduled('2027-01-05T10:45:00Z');
+  await restored.scheduled('2027-01-05T08:30:00Z');
   assert.deepEqual((await inbox(restored,restored.owner)).map(r=>[r.itemId,r.emailStatus]),[[second.id,'failed']]);
+  await restored.scheduled('2027-01-05T10:45:00Z');
   assert.deepEqual(reminderMail(restored),[]);
   assert.deepEqual(taskMail(restored),[]);
   await reviewMail(restored);

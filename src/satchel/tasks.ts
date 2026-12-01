@@ -3,7 +3,7 @@ import {wallAllows} from './matter-scope';
 // from that deadline; reassignment, coverage and bulk updates never change a deadline.
 import { atomic, audit, human, id, insist, integer, matter, need, now, rows, stmt, text, type Actor, type Data } from './model';
 import { calendarDate, visibleDeadline, visibility } from './deadlines';
-import { matterGuard } from './documents';
+import { documentGuard, matterGuard, visibleDocument } from './documents';
 import { firmToday } from './retention';
 import { reminderOverride, reminderOverrideJson, staffReminderAccess, taskNotificationWrites } from './staff-reminders';
 
@@ -76,13 +76,13 @@ async function openTask(db: D1Database, actor: Actor, taskId: string) {
 
 export async function setTaskReminder(db: D1Database, actor: Actor, taskId: string, body: Data) {
  const t = await openTask(db, actor, taskId);
- if (t.deadline_id) await visibleDeadline(db, actor, t.deadline_id);
+ const deadline = t.deadline_id ? await visibleDeadline(db, actor, t.deadline_id) : null;
+ const source = deadline?.document_id ? await visibleDocument(db, actor, deadline.document_id) : null;
  insist(t.status === 'open', 'Only open tasks can be reminded', 409);
  insist(body.reminder !== undefined, 'Choose task reminder settings');
- const access = visibility(actor);
  await atomic(db, actor, [...matterGuard(db, actor, t.matter_id),
-  ...fence(db, `EXISTS(SELECT 1 FROM s_tasks x WHERE x.id=? AND x.status='open' AND x.revision=? AND
-   (x.deadline_id IS NULL OR EXISTS(SELECT 1 FROM s_deadlines t WHERE t.id=x.deadline_id AND ${access.sql})))`, t.id, t.revision, ...access.params),
+  ...(source ? documentGuard(db, actor, source) : []),
+  ...fence(db, "EXISTS(SELECT 1 FROM s_tasks WHERE id=? AND status='open' AND revision=?)", t.id, t.revision),
   ...reminderOverride(db, 'task', t.id, body.reminder),
   audit(db, actor, 'staff_reminder.task_settings_saved', t.id, '', {matterId: t.matter_id})]);
  return (await listTasks(db, actor, t.matter_id)).find(x => x.id === t.id);
