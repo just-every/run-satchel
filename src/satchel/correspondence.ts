@@ -9,6 +9,7 @@ import {accessGuard,guard} from './trust-guards';
 import {contactData,contactRevisionGuard} from './contact-data';
 import {contactGraph} from './contact-graph';
 import {portalAccess,readerKinds,portalKinds} from './portal';
+import {invoicePayerSql} from './invoice-delivery-access';
 import {requireProviderReview} from './providers';
 
 function counsel(actor:Actor){human(actor);need(actor,'owner','lawyer');}
@@ -20,10 +21,12 @@ export async function eligible(db:D1Database,actor:Actor,m:Data){
  const contact=contacts[0];
  insist(contact.matterRoles.some(r=>r.matter_id===m.matter_id&&r.role==='client'),'Choose a client contact on this matter',409);
  insist((await stmt(db,`SELECT ${portalAccess('?',m.bill_id?portalKinds:readerKinds)} ok`,m.recipient,m.matter_id).first<Data>())?.ok,'Recipient access was withdrawn or is not authorized for this message',409);
- if(m.bill_id)insist(await stmt(db,"SELECT 1 FROM s_invoice_issues i JOIN s_bills b ON b.id=i.bill_id WHERE i.bill_id=? AND b.matter_id=? AND b.status<>'void' AND i.pdf_digest=?",m.bill_id,m.matter_id,m.bill_digest).first(),'Select an existing issued invoice that has not been voided',409);
+ if(m.bill_id)insist(await stmt(db,`SELECT 1 FROM s_invoice_issues i JOIN s_bills b ON b.id=i.bill_id
+  WHERE i.bill_id=? AND b.matter_id=? AND b.status<>'void' AND i.pdf_digest=? AND ${invoicePayerSql('b.id')}`,m.bill_id,m.matter_id,m.bill_digest,m.recipient).first(),
+  'Select an active issued invoice available to this recipient',409);
  return data.revision;
 }
-export function fences(db:D1Database,actor:Actor,m:Data,revision:number){return [accessGuard(db,actor,m.matter_id),...contactRevisionGuard(db,revision),guard(db,portalAccess('?',m.bill_id?portalKinds:readerKinds),m.recipient,m.matter_id),...(m.bill_id?[guard(db,"EXISTS(SELECT 1 FROM s_bills b JOIN s_invoice_issues i ON i.bill_id=b.id WHERE b.id=? AND b.status<>'void' AND i.pdf_digest=?)",m.bill_id,m.bill_digest)]:[])];}
+export function fences(db:D1Database,actor:Actor,m:Data,revision:number){return [accessGuard(db,actor,m.matter_id),...contactRevisionGuard(db,revision),guard(db,portalAccess('?',m.bill_id?portalKinds:readerKinds),m.recipient,m.matter_id),...(m.bill_id?[guard(db,`EXISTS(SELECT 1 FROM s_bills b JOIN s_invoice_issues i ON i.bill_id=b.id WHERE b.id=? AND b.status<>'void' AND i.pdf_digest=? AND ${invoicePayerSql('b.id')})`,m.bill_id,m.bill_digest,m.recipient)]:[])];}
 export async function correspondenceState(db:D1Database,actor:Actor,matterId:string){
  counsel(actor);await matter(db,actor,matterId);
  const messages=await rows(db,'SELECT * FROM s_correspondence WHERE matter_id=? ORDER BY reviewed_at,id',matterId);

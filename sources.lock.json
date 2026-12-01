@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c735684a03b3b90c37f78f5dd9821c9d91985312298a65d1193ea925e5785b46",
+      "sha256": "06a3fc0564d3c2c0268ab78392af15925f60dc4535f6819ceecdcbfe5a64b864",
       "executable": false
     },
     "agent-surface.json": {
@@ -156,7 +156,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "ced826d3f5e31ba6036ad0c84491832d774499a7f215ad932e6783d1ccb9a373",
+      "sha256": "2ca95ba95d74760370fa42f4cf5072fde1f8a6c3bdbe86fe032532d7a8dd094b",
       "executable": false
     },
     "base-copies.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "998543f734c19f16b389f10f58e58e0763ea39d79c6a54f85690309e6dfc5514",
+      "sha256": "386b5239acb0bf9b87f3de447e997dd12c5a1340b3bc4425737622a8deea4f51",
       "executable": false
     },
     "DEMO.md": {
@@ -3708,7 +3708,7 @@
       "executable": false
     },
     "src/satchel/audit-record.ts": {
-      "sha256": "b1575d6e2044ee106e9a4aee3c2c1550ad4bf28c4d7902a34a75deb3eb78e89d",
+      "sha256": "bf1d5cebaa89683ac45eca118aebaf8bb9d75d342e53a731a6bf1e7e3d744536",
       "executable": false
     },
     "src/satchel/audit.ts": {
@@ -3808,7 +3808,7 @@
       "executable": false
     },
     "src/satchel/correspondence.ts": {
-      "sha256": "634f3f4ea7ad7accfed1ab8b5ed448052286d689aaf0ccaeec70331389b19953",
+      "sha256": "e26a8b9d1404b278cbd1bc21f1137b74ca99d03421b8b3c4581afcf5feb28edb",
       "executable": false
     },
     "src/satchel/custom-roles.ts": {
@@ -3900,7 +3900,7 @@
       "executable": false
     },
     "src/satchel/fee-plans.ts": {
-      "sha256": "1b8b69b19c10eb94b678529896f2e98bf030c125414daf920a68e59e0903330f",
+      "sha256": "7ce9373f5fb70e08e165392f5931a1f1f9be8295c99b5fc50c72ef327113d733",
       "executable": false
     },
     "src/satchel/fee-scheduler.ts": {
@@ -4012,7 +4012,7 @@
       "executable": false
     },
     "src/satchel/invoice-pdf.ts": {
-      "sha256": "1e9a748d7bf9c10ae150111bd2328828a66a1b4db33e703aeaaa0b6992de532b",
+      "sha256": "0fe8635f83204f364e47b587d0ed4a0914928a519ada6fd1e0a4059982e78edc",
       "executable": false
     },
     "src/satchel/invoice-qr.ts": {
@@ -4184,11 +4184,11 @@
       "executable": false
     },
     "src/satchel/offline-payments.ts": {
-      "sha256": "7a20f17dd70a659101eb60f0f7de71d58bf250af59653ef3e8a1b38ad68dc8b8",
+      "sha256": "a42ece2b4b3aeb567c4c9cae2568c25d906fe9d424d8d6b15b3b403f58cf7f60",
       "executable": false
     },
     "src/satchel/payer-statements.ts": {
-      "sha256": "d83cb1a1f2673364f82c31e3193cc3299730ac4ed85b4ab9e9809a5d0cf34264",
+      "sha256": "539bbc54f7b296a00b7a951b508e2bf155eee87db6793679186c89892cf51491",
       "executable": false
     },
     "src/satchel/payment-plan-records.ts": {
@@ -4880,7 +4880,7 @@
       "executable": false
     },
     "src/ui/invoice-payer-split.tsx": {
-      "sha256": "2fc6d2e614a784870a25970984056b079843ea539c05c85bfe05ec204243cd30",
+      "sha256": "78dbd2425bd346cefdc6826482a622f02384a540ff5ff454a9faeffbea35416f",
       "executable": false
     },
     "src/ui/invoice-payment.tsx": {
@@ -5040,7 +5040,7 @@
       "executable": false
     },
     "src/ui/revenue.tsx": {
-      "sha256": "ce307c896cfb830ec0fc3462f93e1f1683e420850603c6d25706f2e2c3eda5c3",
+      "sha256": "efacfc23a006e5515d723cb867a799b7f1282e04e88bcf551adacd87ff45ba35",
       "executable": false
     },
     "src/ui/saved-conflicts.tsx": {
@@ -5412,7 +5412,7 @@
       "executable": false
     },
     "tests/satchel/invoice-payer-split.test.mjs": {
-      "sha256": "4d60a718b9a0d5f7903989571e47b0b6859729577cb621e2ac14cbc724fea7bf",
+      "sha256": "0069fc19c1f9e28a7654b384b1a21e2a67b735439690742cbc0ae92b7d055551",
       "executable": false
     },
     "tests/satchel/invoice-qr-scan.swift": {

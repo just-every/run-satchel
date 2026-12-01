@@ -72,11 +72,11 @@ function AllocationApproval({matterId,source,rule,run}:{matterId:string;source:R
  </div>;
 }
 
-function ReceiptDetails({receiptId,billId,tick,run}:{receiptId:string;billId:string;tick:number;run:Run}){
+export function ReceiptDetails({receiptId,billId,tick,run,summary='Receipt details, return, or move to credit'}:{receiptId:string;billId:string;tick:number;run:Run;summary?:string}){
  const [open,setOpen]=useState(false),[receipt,setReceipt]=useState<Row>(),[requestKey,setRequestKey]=useState(()=>crypto.randomUUID());
  useEffect(()=>{let active=true;if(open)api('/offline-payments/'+encodeURIComponent(receiptId)).then(r=>{if(active)setReceipt(r);}).catch(e=>{if(active)void run(async()=>{throw e;});});return()=>{active=false;};},[receiptId,tick,open]);
  const canCredit=receipt?.allocations.some((a:Row)=>a.bill_id===billId&&!a.release_action_id),canReturn=receipt&&['check','ach'].includes(receipt.method);
- return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>Receipt details, return, or move to credit</summary>
+ return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>{summary}</summary>
   {!receipt?<p>Loading receipt…</p>:<>
    <p>{receipt.payer} · {receipt.method} · {receipt.reference} · {dollars(receipt.cents)} · {receipt.status}</p>
    <p>Received {receipt.received_date} · deposited {receipt.deposit_date} · operating account {receipt.operating_account_id}</p>
@@ -107,10 +107,10 @@ export function OperatingReceipt({state,targets,run,tick}:{state:Row;targets?:Re
    const target=choices.find((item:ReceiptTarget)=>targetKey(item)===b.target);
    if(!target)throw new Error('Choose an invoice and payer.');
    const saved=await api('/offline-payments',{purpose:'operating',requestKey,payer:target.payer,method:b.method,reference:b.reference,receivedDate:b.receivedDate,depositDate:b.depositDate,operatingAccountId:b.operatingAccountId,cents,allocations:[{billId:target.billId,cents:allocationCents}]});
-   setLatest({id:saved.id,billId:target.billId});setRequestKey(crypto.randomUUID());
+   if(!targets)setLatest({id:saved.id,billId:target.billId});setRequestKey(crypto.randomUUID());
   },'Operating receipt recorded')}>
    {!targets&&<p>Payer: {state.client}</p>}
-   <Field label={targets?'Receipt payer':'Receipt invoice'} name="target"><select name="target" aria-label={targets?'Receipt payer':'Receipt invoice'} required>{choices.map((b:ReceiptTarget)=><option key={targetKey(b)} value={targetKey(b)}>{b.title} · {dollars(b.dueCents)} due</option>)}</select></Field>
+   <Field label={targets?'Receipt payer':'Receipt invoice'} name="target"><select name="target" aria-label={targets?'Receipt payer':'Receipt invoice'} required>{targets&&<option value="">Choose a payer</option>}{choices.map((b:ReceiptTarget)=><option key={targetKey(b)} value={targetKey(b)}>{b.title} · {dollars(b.dueCents)} due</option>)}</select></Field>
    <div className="inline"><Field label="Received amount (USD cents)" name="cents" type="number"/><Field label="Apply to invoice (USD cents)" name="allocationCents" type="number"/></div>
    <Field label="Payment method" name="method"><select name="method" aria-label="Payment method"><option value="check">Check</option><option value="ach">ACH</option><option value="wire">Wire</option><option value="cash">Cash</option></select></Field>
    <Field label="Check, wire, or receipt reference" name="reference"/>

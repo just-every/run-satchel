@@ -364,7 +364,7 @@ access. Review their agreement, approve the shares, then issue using an approved
 invoice template. Issue retains the original for staff and publishes a PDF for
 each payer under the same invoice number. Payers can see their own amount, paid
 amount and balance in the portal. Billing staff can record each payer’s receipt
-from **Approved payer shares**.
+from **Approved payer shares** and open its retained history to record a return.
 
 `GET /api/satchel/bills/:id/payer-split` returns the approved split and current
 payer balances to authorized staff. `POST` requires the exact approved
@@ -372,7 +372,8 @@ payer balances to authorized staff. `POST` requires the exact approved
 `insurerShare`, an agreement `reference`, and `approve: true`. Fixed shares
 are positive integer cents that sum to the tax-reviewed invoice total.
 Percentage shares are positive integer basis points that sum to 10,000.
-Satchel rounds the client’s amount half up and gives the insurer the remaining
+The Billing form accepts percentages with up to two decimal places. Satchel
+rounds the client’s amount half up and gives the insurer the remaining
 cents. Both amounts must be positive. The approval is immutable. Split
 invoices use payer-specific offline operating receipts.
 
@@ -392,7 +393,9 @@ cannot precede receipt. Select `oldestFirst: true` or explicit `allocations`
 containing `billId` and integer `cents`. Oldest first uses invoice work date,
 creation time and ID. Only live approved original invoices qualify. Allocations
 cannot exceed the unreserved invoice balance or the selected payer’s share.
-Excess receipt becomes unapplied credit for that payer. Trust account selection and trust purpose are refused: use TRUST-002.
+Excess receipt becomes unapplied credit for that payer. If a client name matches
+a split payer’s email, choose explicit allocations for one payer. Trust account
+selection and trust purpose are refused: use TRUST-002.
 No bank statement clearance or trust tax split is inferred from this record.
 
 `GET /api/satchel/offline-payments/:id` returns receipt, retained actions,

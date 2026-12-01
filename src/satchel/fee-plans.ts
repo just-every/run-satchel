@@ -8,6 +8,8 @@ import {offlineCountSql} from './offline-balances';
 import {allows} from './role-areas';
 import {portalAccess} from './portal';
 import {invoiceAvailableGuard,invoiceFunds} from './trust-transfers';
+import {accountWallScope} from './trust-wall-scope';
+import {matterScope} from './matter-scope';
 import {checkCodes,utbmsTask,utbmsActivity} from './utbms-codes';
 export const feePlan=(r:Data)=>({id:r.id,matterId:r.matter_id,...JSON.parse(r.terms),reviewedBy:r.created_by,reviewedAt:r.created_at});
 export async function loadFeePlan(db:D1Database,actor:Actor,matterId:string,planId:string){
@@ -104,8 +106,15 @@ export async function invoiceSplitState(db:D1Database,actor:Actor,billId:string)
  insist(bill,'Bill not found',404);await matter(db,actor,bill.matter_id);
  const split=await invoiceSplit(db,billId);
  const accounts=split&&bill.issued&&['owner','billing'].includes(actor.role)&&allows(actor,'billing','write')&&allows(actor,'bank','full')
-  ?await rows(db,"SELECT id,name FROM s_trust_accounts WHERE kind='operating' ORDER BY name,id"):[];
- return {split,shares:split?await payerShareInvoiceFunds(db,billId):[],accounts};
+  ?await rows(db,`SELECT a.id,a.name FROM s_trust_accounts a CROSS JOIN (SELECT ? email) viewer
+   WHERE a.kind='operating' AND ${accountWallScope('a.id','viewer.email')} ORDER BY a.name,a.id`,actor.email):[];
+ const receipts=accounts.length?await rows(db,`SELECT r.id,r.payer,r.reference,r.cents FROM s_offline_receipts r
+  CROSS JOIN (SELECT ? email) viewer WHERE ${accountWallScope('r.operating_account_id','viewer.email')}
+  AND EXISTS(SELECT 1 FROM s_offline_allocations a WHERE a.bill_id=? AND a.receipt_id=r.id)
+  AND NOT EXISTS(SELECT 1 FROM s_offline_allocations a JOIN s_bills b ON b.id=a.bill_id
+   WHERE a.receipt_id=r.id AND NOT ${matterScope('b.matter_id')})
+  ORDER BY r.at DESC,r.id`,actor.email,billId,actor.role,actor.email):[];
+ return {split,shares:split?await payerShareInvoiceFunds(db,billId):[],accounts,receipts};
 }
 
 export async function approveInvoiceSplit(db:D1Database,actor:Actor,billId:string,b:Data){

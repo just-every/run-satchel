@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {api,dollars,Field,Form,type Row,type Run} from './common';
-import {OperatingReceipt} from './revenue';
+import {OperatingReceipt,ReceiptDetails} from './revenue';
 
 export function InvoicePayerSplit({bill,actor,run,tick}:{bill:Row;actor:Row;run:Run;tick:number}){
  const canReview=actor.channel!=='agent'&&['owner','lawyer','billing'].includes(actor.role)&&
@@ -16,7 +16,7 @@ export function InvoicePayerSplit({bill,actor,run,tick}:{bill:Row;actor:Row;run:
  if(!visible)return null;
  if(error)return <p role="alert">{error}</p>;
  if(!state)return null;
- const shares=state.shares as Row[],unit=mode==='fixed'?'USD cents':'basis points';
+ const shares=state.shares as Row[],unit=mode==='fixed'?'USD cents':'%';
  return <details aria-label="Invoice payer shares">
   <summary>{state.split?'Approved payer shares':'Split invoice between client and insurer'}</summary>
   {state.split?<section>
@@ -28,16 +28,25 @@ export function InvoicePayerSplit({bill,actor,run,tick}:{bill:Row;actor:Row;run:
    {bill.issue&&bill.status!=='void'&&['owner','billing'].includes(actor.role)&&
     (!actor.grants||(actor.grants.billing==='write'&&actor.grants.bank==='full'))&&
     <OperatingReceipt state={state} targets={shares.map(share=>({billId:bill.id,payer:share.recipient,title:share.name,dueCents:share.dueCents}))} run={run} tick={tick}/>}
+   {state.receipts?.map((receipt:Row)=><ReceiptDetails key={receipt.id} receiptId={receipt.id} billId={bill.id} tick={tick} run={run}
+    summary={receipt.reference+' · '+receipt.payer+' · '+dollars(receipt.cents)}/>)}
   </section>:(!actor.grants||actor.grants.billing==='write')&&<>
    <p>Split the reviewed {dollars(bill.snapshot.totalCents)} total. Each payer needs a linked contact and active invoice portal access. Issue with an approved template to publish both payer copies.</p>
    <Form label="Approve payer shares" submit={d=>run(async()=>{
-    const split=await api(path,{...d,revision:bill.revision,mode,clientShare:Number(d.clientShare),insurerShare:Number(d.insurerShare),approve:d.approve==='on'});
+    const share=(value:string)=>mode==='fixed'?Number(value):Math.round(Number(value)*100);
+    const split=await api(path,{...d,revision:bill.revision,mode,clientShare:share(d.clientShare),insurerShare:share(d.insurerShare),approve:d.approve==='on'});
     setState({split,shares:split.shares.map((s:Row)=>({...s,paidCents:0,dueCents:s.cents})),accounts:[]});
    },'Payer shares approved for this invoice')}>
     <Field label="Share calculation" name="mode"><select name="mode" value={mode} onChange={e=>setMode(e.target.value)}><option value="fixed">Fixed amounts</option><option value="percentage">Percentages</option></select></Field>
-    <p>{mode==='fixed'?'The amounts must add up to the invoice total in cents.':'Enter 100 basis points for 1%. Shares must add up to 10,000 basis points.'}</p>
-    <div className="inline"><Field label="Client portal email" name="clientEmail" type="email"/><Field label={'Client share ('+unit+')'} name="clientShare" type="number"/></div>
-    <div className="inline"><Field label="Insurer portal email" name="insurerEmail" type="email"/><Field label={'Insurer share ('+unit+')'} name="insurerShare" type="number"/></div>
+    <p>{mode==='fixed'?'The amounts must add up to the invoice total in cents.':'The shares must add up to 100%. Use up to two decimal places.'}</p>
+    {['Client','Insurer'].map(payer=>{
+     const name=payer.toLowerCase();
+     return <div className="inline" key={payer}><Field label={payer+' portal email'} name={name+'Email'} type="email"/>
+      <Field label={payer+' share ('+unit+')'} name={name+'Share'}>
+       <input key={mode} name={name+'Share'} type="number" min={mode==='fixed'?1:0.01}
+        step={mode==='fixed'?1:0.01} max={mode==='fixed'?bill.snapshot.totalCents:99.99} required/>
+      </Field></div>;
+    })}
     <Field label="Reviewed agreement reference" name="reference"/>
     <label><input type="checkbox" name="approve" required/>I approve these exact payer shares</label>
    </Form>

@@ -56,7 +56,7 @@ export async function invoicePdf(bill:Data,number:string,issuedAt:string,brandin
   if(branding.priorBalanceCents!=null)write('Prior issued matter balance USD '+(branding.priorBalanceCents/100).toFixed(2)+' as of '+branding.trustAsOf+' (separate from this invoice)');
   if(branding.trustBalanceCents!==null)write('Matter trust balance USD '+(branding.trustBalanceCents/100).toFixed(2)+' as of '+branding.trustAsOf+' (not a payment or deduction)');
   if(y<340){page=pdf.addPage();y=790;}
-  write('Sign in to review and pay only this invoice:');
+  write(s.payerShare?'Sign in to view your share:':'Sign in to review and pay only this invoice:');
   const address=branding.paymentUrl;for(let offset=0;offset<address.length;offset+=80)write(address.slice(offset,offset+80));
   const matrix=invoiceQr(address),unit=3,edge=matrix.length+8,baseY=y-edge*unit;
   page.drawRectangle({x:45,y:baseY,width:edge*unit,height:edge*unit,color:rgb(1,1,1)});
