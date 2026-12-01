@@ -1,10 +1,35 @@
 import {atomic,audit,human,id,insist,integer,matter,need,now,rows,stmt,text,type Actor,type Data} from './model';
 import {documentGuard,matterGuard,visibleDocument} from './documents';
+import {matterScope} from './matter-scope';
+import {portalAccess} from './portal';
 
 export const preparationActions=['context','prepare-matter','prepare-bill','prepare-deadline'];
 export function instant(value:unknown,label:string){const raw=text(value,label,40),at=Date.parse(raw);insist(Number.isFinite(at),'Use an ISO instant for '+label);return new Date(at).toISOString();}
 export function agentOwner(actor:Actor){human(actor);need(actor,'owner');}
 export const guard=(db:D1Database,sql:string,...values:any[])=>{const g=id();return [stmt(db,'INSERT INTO s_guard VALUES(?,CASE WHEN ('+sql+') THEN 1 ELSE 0 END)',g,...values),stmt(db,'DELETE FROM s_guard WHERE id=?',g)];};
+
+export const portalEvidenceInterval = 24 * 60 * 60 * 1000;
+export const portalEvidenceReaders = ['client','co_client'] as const;
+
+// This grant authorizes the native portal worker for one request and one direct reader.
+export async function portalEvidenceGrant(db:D1Database,actor:Actor,matterId:string,body:Data,at:string){
+ human(actor);need(actor,'owner','lawyer');
+ insist(body.confirmed===true,'Counsel must approve the named recipient and contact limits');
+ const recipient=text(body.recipient,'Client email',254).toLowerCase();
+ const maxContacts=integer(body.maxContacts,'Total portal contacts',1,10);
+ const expires=instant(body.expiresAt,'Portal chase expiry');
+ insist(expires>at,'Portal chase expiry must be in the future');
+ const grant=await stmt(db,`SELECT p.id FROM s_portal_grants p WHERE p.email=? AND p.matter_id=? AND ${portalAccess('p.matter_id',portalEvidenceReaders,'p.email','p.id')}`,recipient,matterId).first<Data>();
+ insist(grant,'Choose a client or co-client with current access to this matter',409);
+ const authority=`EXISTS(SELECT 1 FROM s_matters m WHERE m.id=? AND m.lifecycle_status='open' AND ${matterScope('m.id',"'agent'")}) AND ${portalAccess('?',portalEvidenceReaders,'?','?')}`;
+ return {recipient,maxContacts,expires,grantId:grant.id,writes:guard(db,authority,matterId,actor.role,actor.email,recipient,grant.id,matterId)};
+}
+
+// Used inside the scheduled write as well as the initial decision read.
+export const currentPortalEvidenceAuthority=`EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=c.approver_id AND o.email=c.approved_by AND o.status='active'
+  AND ((c.approver_role='owner' AND o.role='owner') OR (c.approver_role='lawyer' AND EXISTS(SELECT 1 FROM s_members sm WHERE sm.email=o.email AND sm.role='lawyer' AND sm.active=1))))
+ AND ${matterScope('m.id',"'agent'",'c.approver_role','c.approved_by')}
+ AND ${portalAccess('m.id',portalEvidenceReaders,'c.recipient','c.portal_grant_id')}`;
 export async function agentControls(db:D1Database,actor:Actor){
  human(actor);need(actor,'owner','lawyer');
  const delegations=await rows(db,"SELECT d.* FROM s_agent_delegations d WHERE d.sponsor_id=? OR ?='owner' ORDER BY d.approved_at,d.id",actor.id,actor.role),visible:Data[]=[];

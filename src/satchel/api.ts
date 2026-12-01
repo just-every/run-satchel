@@ -128,7 +128,7 @@ import {matterTimeline,clientTimeline} from './timeline';
 import {shareWithClient,revokeShare,clientShares,portalShares,acknowledgeShare,completeShare,portalFile,portalInvoices,portalInvoicePdf} from './client-shares';
 import {portalPreview} from './portal-preview';
 import {consentRequest,approveRequestReminders} from './request-reminders';
-import {requestState,createRequest,addNote as requestNote,reviewUpload,portalRequests,portalUpload,portalNote} from './client-requests';
+import {requestState,createRequest,stopEvidenceChase,addNote as requestNote,reviewUpload,portalRequests,portalUpload,portalNote} from './client-requests';
 import {saveSchedule,removeRecipient,scheduleState,resolveException,mySummaries,savedReports,saveReport,exportSavedReport} from './report-schedules';
 import {startThread,staffReply,assignThread,staffThreads,staffRead,unreadQueue,portalThreads,portalOpen,portalReply,attachmentFile} from './portal-threads';
 import {followupSettings,saveFollowupSettings,recordConsent,startFollowup,recordFollowupEvent,optOut,leadFollowups} from './followups';
@@ -266,6 +266,7 @@ api.post('/api/satchel/portal/threads/:id/messages',as(async(a,c)=>portalReply(r
 api.get('/api/satchel/portal/attachments/:id',as((a,c)=>attachmentFile(db(c),a,param(c),'client')));
 api.get('/api/satchel/matters/:id/requests',as((a,c)=>requestState(db(c),a,param(c))));
 api.post('/api/satchel/matters/:id/requests',as(async(a,c)=>createRequest(db(c),a,param(c),await body(c))));
+api.post('/api/satchel/requests/:id/portal-chase/stop',as((a,c)=>stopEvidenceChase(db(c),a,param(c))));
 api.post('/api/satchel/requests/:id/review',as(async(a,c)=>reviewUpload(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/requests/:id/notes',as(async(a,c)=>requestNote(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/portal/matters/:id/requests',as((a,c)=>portalRequests(db(c),a,param(c))));

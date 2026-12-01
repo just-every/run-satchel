@@ -6,8 +6,8 @@ import {atomic,audit,human,id,insist,need,matter,now,rows,stmt,text,type Actor,t
 // delegate acts for one named client and has access only while that client's grant and their own are both active.
 export const portalKinds=['client','co_client','payer','delegate'] as const;
 export const readerKinds=['client','co_client','delegate'];
-export function portalAccess(matterSql:string,kinds:readonly string[]){
- return `EXISTS(SELECT 1 FROM s_portal_grants g JOIN s_matters m ON m.id=g.matter_id JOIN s_members reader ON reader.email=g.email AND reader.active=1 AND reader.role='client' WHERE g.email=? AND g.matter_id=${matterSql} AND g.revoked_at IS NULL AND g.kind IN (${kinds.map(k=>`'${k}'`).join(',')}) AND (g.kind<>'delegate' OR EXISTS(SELECT 1 FROM s_portal_grants p JOIN s_members represented ON represented.email=p.email AND represented.active=1 AND represented.role='client' WHERE p.email=g.delegate_of AND p.matter_id=g.matter_id AND p.revoked_at IS NULL AND p.kind IN('client','co_client'))) AND NOT EXISTS(SELECT 1 FROM s_ethical_walls w WHERE w.matter_id=m.id AND w.dissolved_at IS NULL))`;
+export function portalAccess(matterSql:string,kinds:readonly string[],emailSql='?',grantIdSql?:string){
+ return `EXISTS(SELECT 1 FROM s_portal_grants g JOIN s_matters portal_matter ON portal_matter.id=g.matter_id JOIN s_members reader ON reader.email=g.email AND reader.active=1 AND reader.role='client' WHERE g.email=${emailSql}${grantIdSql?` AND g.id=${grantIdSql}`:''} AND g.matter_id=${matterSql} AND g.revoked_at IS NULL AND g.kind IN (${kinds.map(k=>`'${k}'`).join(',')}) AND (g.kind<>'delegate' OR EXISTS(SELECT 1 FROM s_portal_grants p JOIN s_members represented ON represented.email=p.email AND represented.active=1 AND represented.role='client' WHERE p.email=g.delegate_of AND p.matter_id=g.matter_id AND p.revoked_at IS NULL AND p.kind IN('client','co_client'))) AND NOT EXISTS(SELECT 1 FROM s_ethical_walls w WHERE w.matter_id=portal_matter.id AND w.dissolved_at IS NULL))`;
 }
 export async function portalState(db:D1Database,actor:Actor){
  human(actor);need(actor,'client');
