@@ -20,6 +20,7 @@
     "providers.test.mjs"
   ],
   [
+    "amended-orders.test.mjs",
     "flows.test.mjs"
   ],
   [
