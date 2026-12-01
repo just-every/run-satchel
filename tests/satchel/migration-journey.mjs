@@ -16,6 +16,8 @@ export async function provePracticePantherMoveInUi(h, page, shot) {
   await panel.getByLabel('Matters CSV', { exact: true }).setInputFiles({ name: 'practicepanther-matters.csv', mimeType: 'text/csv', buffer: fixture });
   await panel.getByRole('button', { name: 'Preview matters', exact: true }).click();
   await panel.getByText('0 already imported · 12 pending · 18 source rows', { exact: true }).waitFor();
+  await panel.getByText('Columns retained in provenance only: Closed Date, Matter Tags', { exact: true }).waitFor();
+  await panel.getByText(/Source close date 2025-01-14 \(retained in provenance\)/).waitFor();
   await panel.getByRole('alert').filter({ hasText: 'Close' }).first().waitFor();
   assert.equal(await panel.getByRole('button', { name: 'Search conflicts for PP-0056', exact: true }).count(), 0);
   await shot('practicepanther-preview');

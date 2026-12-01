@@ -21,7 +21,7 @@ export function MatterImport({ run, tick }: { run: Run; tick: number }) {
     <label><span id="matter-csv-source-label">Matter CSV source</span><select aria-labelledby="matter-csv-source-label" value={source} onChange={event => {
       setSource(event.target.value); change('', `${event.target.value}-matters.csv`);
     }}><option value="clio">Clio</option><option value="practicepanther">PracticePanther</option></select></label>
-    <p>{panther ? 'Upload a CSV from the PracticePanther Matters grid, then enter the adverse party and review conflicts for each matter.' : 'Preserve each source matter number. Prepare the CSV columns described in IMPORTING.md, then review and open one matter at a time.'}</p>
+    <p>{panther ? 'Upload a CSV from the PracticePanther Matters grid with Number, Matter, Contact and Status. Include Matter ID for source identity. Then enter the adverse party and review conflicts for each matter.' : 'Preserve each source matter number. Prepare the CSV columns described in IMPORTING.md, then review and open one matter at a time.'}</p>
     <label>Matters CSV<input key={source} type="file" accept=".csv,text/csv" onChange={event => {
       const file = event.target.files?.[0];
       if (file) run(async () => {
@@ -37,7 +37,7 @@ export function MatterImport({ run, tick }: { run: Run; tick: number }) {
       {preview.diagnostics.map((diagnostic: Row, index: number) => <p key={index} role={diagnostic.severity === 'error' ? 'alert' : undefined}>{diagnostic.message}</p>)}
       {preview.rows.map((row: Row) => <article className="record" key={row.line}>
         <strong>{row.number} · {row.title}</strong>
-        <p>{row.client}{panther ? ` · Source status: ${row.sourceStatus}${row.openedAt ? ' · Opened ' + row.openedAt.slice(0, 10) : ''}${row.closedDate ? ' · Closed ' + row.closedDate : ''}` : ` · Adverse party: ${row.adverse}`}</p>
+        <p>{row.client}{panther ? ` · Source status: ${row.sourceStatus}${row.openedDate ? ' · Opened ' + row.openedDate : ''}${row.closedDate ? ' · Source close date ' + row.closedDate + ' (retained in provenance)' : ''}` : ` · Adverse party: ${row.adverse}`}</p>
         <small>{panther ? `Source row ${row.line}` : `Clio ID ${row.sourceId}`} · {row.status === 'imported' ? 'Imported; replay will keep the existing matter' : row.status}</small>
         {row.status === 'imported' ? <button className="quiet" disabled={blocked} onClick={() => run(async () => {
           await api('/matter-import/resume', { ...input, fingerprint: preview.fingerprint, sourceId: row.sourceId }); await refresh();
@@ -79,7 +79,14 @@ export function MatterImport({ run, tick }: { run: Run; tick: number }) {
     </article>)}
     {journal && <details open><summary>Source identities and reviews</summary>
       <p>{journal.original.filename} · SHA-256 {journal.original.sha256}</p>
-      {journal.rows.map((row: Row) => <article className="record" key={row.source_id}><strong>{row.source_number} · {row.source_system === 'practicepanther' ? 'PracticePanther' : `Clio ID ${row.source_id}`}</strong><p>{row.review_note}</p><small>{row.reviewed_by} · {row.imported_at} · source row {row.source_line}</small></article>)}
+      {journal.rows.map((row: Row) => {
+        const sourceName = row.source_system === 'practicepanther' ? 'PracticePanther' : 'Clio';
+        const sourceIdentity = row.source_system === 'practicepanther' && row.source_id === row.source_number
+          ? sourceName : `${sourceName} ID ${row.source_id}`;
+        return <article className="record" key={row.source_id}><strong>{row.source_number} · {sourceIdentity}</strong>
+          <p>{row.review_note}</p><small>{row.reviewed_by} · {row.imported_at} · source row {row.source_line}</small>
+        </article>;
+      })}
     </details>}
   </section>;
 }
