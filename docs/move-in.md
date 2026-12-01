@@ -1,8 +1,16 @@
-# Move Clio contacts into Satchel
+# Move data into Satchel
 
 The principal uses **Move in** to add contacts to the firm's conflict-search register. Imported contacts still need the normal [matter conflict review](matters.md) before a matter opens.
 
-## Prepare the contacts file
+## Import Filevine projects
+
+1. In Filevine's **Report Builder**, choose **List of Projects** and filter to one organization. Select `Org Name`, `Project ID`, `Name`, `Client Full Name`, `Create Date`, `Phase`, and `Phase Date`. Add `Project Number` to preserve your firm's numbers and `Project Type` to retain it in history. To include finished projects, set **Include Archived Projects** to **Yes**. In **Run Report**, right-click the ungrouped results and choose **Export Loaded Data → CSV**. Filevine exports the current page. Export pages of up to 500 rows separately as UTF-8 CSV. [Report Builder instructions](https://support.filevine.com/hc/en-us/articles/360004186471-Build-a-Report) · [Archived projects instructions](https://support.filevine.com/hc/en-us/articles/360004140452-Archived-Phase)
+2. As principal, open **Move in → Whole firm move** and upload the **Filevine List of Projects CSV**. Enter the archived phase names your firm uses, one per line. The default is `Archived`. Choose **Preview whole firm move** and resolve any errors by CSV line before choosing **Commit reviewed package**.
+3. Use the package checkpoint to apply the client records and review each matter. Enter the adverse party from the project file, search for conflicts, then record your conclusion and authorize the import. The journal lets you resume and download the exact original CSV.
+
+Satchel uses `FV-<Project ID>` when the project number is blank. It keeps the calendar date shown in Filevine and closes matters whose phase matches the archived phase names you supplied. Client names come from the report and are recorded per project because this report shape contains no client IDs. Replaying an unchanged project keeps the existing matter. Changed source rows and number collisions require reconciliation. The import covers the project register. Documents, tasks, billing, and other history require separate exports. [Example Filevine CSV](../fixtures/filevine-list-of-projects.csv)
+
+## Prepare the Clio contacts file
 
 Use UTF-8 CSV with these four headers, even where cells are empty:
 
@@ -17,7 +25,7 @@ For a person, supply both first and last names. Optional `id` preserves the orig
 
 Keep source IDs where possible. Without an ID, identity comes from the normalized name and email, so changing either creates a different identity. If a person has a company value too, the person is imported and the company remains in provenance with a warning. Other columns remain in the retained source file and raw row provenance.
 
-See the repository's [import format reference](https://github.com/just-every/run-satchel/blob/main/IMPORTING.md) and [example CSV](https://github.com/just-every/run-satchel/blob/main/fixtures/clio-contacts.csv) for preparation details.
+See the repository's [import format reference](../IMPORTING.md) and [example CSV](../fixtures/clio-contacts.csv) for preparation details.
 
 ## Preview and commit
 
