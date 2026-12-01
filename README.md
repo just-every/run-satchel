@@ -26,13 +26,13 @@ pnpm 10.12.4, prepares local D1, and claims a local review owner on a free port.
 Allow several minutes for the first launch. If interrupted, repeat the same
 command. Open the `RER_OPEN` link printed in your terminal, confirm the owner on
 **Finish setup**, then enter the workspace. The link is a local credential;
-keep it private. Local mail stays in the development outbox and sends no email.
+keep it private. The default local launch sends no email.
 
 If you already cloned the repository, run `rer dev` from the checkout root.
 Use the installed launcher on your PATH when working across fresh shells.
 If RER cannot download its pinned Node or pnpm but your npm registry works,
-install the exact project versions in a user-owned directory and retry
-`rer dev` in the same shell:
+use the following commands in the same shell to install the exact project
+versions and retry.
 
 ```sh
 npm install --prefix "$HOME/.rer/satchel-toolchain" --no-save node@22.20.0 pnpm@10.12.4
@@ -42,6 +42,17 @@ rer dev
 
 Use that PATH for later commands in a fresh shell too. The startup command
 can resume a partial installation. Wait for `RER_READY` before opening the app.
+If startup repeatedly reports **Your application is running locally failed**
+after claiming the owner, the checkout's pinned command shows the managed-server
+and browser provisioning output in the foreground.
+
+```sh
+node node_modules/@runeditrun/rer/bin/rer.mjs dev
+```
+
+Use the pinned command after the dependencies are installed and the owner is
+claimed. Once it reports readiness, `rer dev` can reattach to the server.
+Press Ctrl+C in the foreground command's terminal to stop it.
 
 For a real local owner installation, run `npx -y @runeditrun/rer install just-every/run-satchel` and then, from the checkout, before first launch:
 
@@ -50,9 +61,19 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-For ordinary email-link sign-in use `rer dev --login`, open its printed outbox
-link, request a sign-in at `/signin`, and follow the newest confirmation link.
+For local sign-in as another active member, use `rer dev --as member@example.com`.
+The legacy `rer dev --login` flag uses the same automatic entry as `rer dev`.
+For a local test of ordinary email-link sign-in, use `pnpm run test:email-link`
+after building. A hosted installation sends sign-in links through its configured
+mail provider.
 `rer dev --stop` stops this checkout's server. Stop it before build or verify.
+
+## Adapt a checkout
+
+Use the [adaptation guide](docs/adapting-satchel.md) to set the installation
+brand, configure a matter category and require it on new openings. Follow the
+[Atlas Robotics example](examples/atlas-robotics/README.md) to try the changes
+with a local installation.
 
 ## Guides and run site
 
@@ -77,8 +98,9 @@ the Lobby. Start with [the getting-started guide](docs/getting-started.md).
    **Deadlines:** record the date, IANA timezone and citation; link an uploaded
    source if available. A lawyer confirms it and records completion evidence.
    A new source version supersedes earlier pending or confirmed deadlines.
-4. **Team & safety:** save a lawyer or assistant and send an invitation. Locally,
-   it arrives in the printed development outbox. Grant the person access from
+4. **Team & safety:** save a lawyer or assistant. Send an invitation on an
+   installation with mail configured, or use `rer dev --as EMAIL` for local
+   review. Grant the person access from
    the matter's **Matter access** section. Deactivation removes firm access
    immediately. The principal sees every matter; others see only assigned ones.
 5. **Preparations:** create an agent key in **Team & safety**, keep it private,

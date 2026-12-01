@@ -32,7 +32,7 @@
     {
       "name": "OWNER_EMAIL",
       "label": "Owner email",
-      "help": "Sign-in links for this address appear in the local development outbox; no email is sent.",
+      "help": "This address identifies the first owner. A local launch uses the private entry link.",
       "kind": "email",
       "required": true,
       "prefill": "account-email",
@@ -84,7 +84,7 @@
       "options": [
         {
           "value": "development",
-          "label": "Local development outbox (no hosted delivery)"
+          "label": "Local development (no email delivery)"
         },
         {
           "value": "none",

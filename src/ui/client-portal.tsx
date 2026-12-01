@@ -1,3 +1,4 @@
+import {brand} from '../brand';
 import {PortalPayerStatements} from './invoice-delivery';
 import {PortalMatterUpdates} from './portal-matter-updates';
 import {useEffect,useState} from 'react';
@@ -20,7 +21,7 @@ function PortalPreview({matterId,email,kind}:{matterId:string;email:string;kind:
 export function ClientPortal({me}:{me:Row}){
  const [grants,setGrants]=useState<Row[]|null>(null),[error,setError]=useState('');
  useEffect(()=>{api('/portal').then(r=>setGrants(r.grants)).catch(e=>setError(e.message));},[]);
- return <div className="workspace"><header><a className="brand" href="/app"><img src="/brand/mark.svg" alt=""/><span data-rer-name>Satchel</span></a><span>Client portal</span><a href="/signin">Sign in</a></header><main><div className="page-heading"><div><p className="eyebrow">SHARED WITH YOU</p><h1>Your matters</h1></div><div className="heading-tools"><span className="badge">{me.name} · client</span></div></div>
+ return <div className="workspace"><header><a className="brand" href="/app"><img src="/brand/mark.svg" alt=""/><span data-rer-name>{brand.name}</span></a><span>Client portal</span><a href="/signin">Sign in</a></header><main><div className="page-heading"><div><p className="eyebrow">SHARED WITH YOU</p><h1>Your matters</h1></div><div className="heading-tools"><span className="badge">{me.name} · client</span></div></div>
   {error&&<p className="error" role="alert">{error}</p>}
   <PortalReportSummaries/>{!grants?<p>Opening your matters…</p>:!grants.length?<Empty>Your firm has not shared a matter with you yet.</Empty>:<section className="panel"><h2>Shared matters</h2>{grants.map(g=><article className="record" key={g.id}><strong>{g.kind==='payer'?'Issued invoices':<>{g.matterNumber} · {g.title}</>}</strong>{g.kind!=='payer'&&<p>{g.status} · shared {g.grantedAt.slice(0,10)}</p>}<p>{labels[g.kind]}</p>{g.kind!=='payer'&&<><PortalMatterUpdates matterId={g.matterId}/><ClientTimeline matterId={g.matterId}/><PortalShares matterId={g.matterId}/><PortalRequests matterId={g.matterId}/><PortalThreads matterId={g.matterId}/></>}{['payer','client','co_client'].includes(g.kind)&&<><PortalInvoices matterId={g.matterId}/><PortalPayerStatements matterId={g.matterId}/></>}</article>)}</section>}
  </main></div>;

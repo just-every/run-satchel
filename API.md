@@ -64,6 +64,12 @@ Human routes are under `/api/satchel`: `state`, `conflicts`, `matters`,
 `proposals/:id/decide`, `team`, `team/invite`, `keys`, `keys/:id/revoke`,
 `import`, `import/:op`, `backup`, `restore`, `documents/:id/erase`.
 GET reads; POST mutates except bill exports, whose GET records export history.
+`POST /matters` accepts `practiceCode` from the current firm settings. The code is
+required when the matter number pattern uses `{practice}`. The matter in
+`GET /state` includes `practice_code`. `GET /search?q=…` matches visible matters
+by practice code or name. `GET /reports/export?dashboard=status&practice=CODE`
+exports permitted Case status rows as CSV with a `practiceCode` column and records
+the export in the audit history.
 `POST /matters/:id/entries` takes `kind`, `date`, `description` and either `minutes` (with an optional
 `rateCents`, `utbmsTask`, `utbmsActivity` and `billable`) or `amountCents`. An explicit `rateCents` is
 recorded exactly as entered; without one the TIME-003 fee agreement prices the work and the entry
