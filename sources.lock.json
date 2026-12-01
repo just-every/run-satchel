@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ead5fe7e28c97898aba744c8e6742fbd5c9932f353e42f605984e154b0066f2a",
+      "sha256": "c51ea05b0acf231939f8e310553d4fc9ed122c5fee7212ac7aa7d8c49b3dec99",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "2817e752ebf8a6f56048a10f2f5f910a4630b612251c1d4696b20fdf11e170e2",
+      "sha256": "51468b89f115829e12492fdc5f928c77bbb222974f2aa61545fff823cce77de0",
       "executable": false
     },
     "DEMO.md": {
@@ -4240,7 +4240,7 @@
       "executable": false
     },
     "src/satchel/proposals.ts": {
-      "sha256": "5697e7ddd04913f08d43eb3fdc8627cb95de84bbe0fcbdb7db0ccd269d08f628",
+      "sha256": "2a11e749784a85e87a920668d5a34ea71b80f4492ac3c9bca46310ee7c33aa08",
       "executable": false
     },
     "src/satchel/providers.ts": {
@@ -4424,7 +4424,7 @@
       "executable": false
     },
     "src/satchel/timesheets.ts": {
-      "sha256": "61012b177711f772ada7822884fc4fc3244966932e11da76c9713dda2d0f2a15",
+      "sha256": "58037264ac1ccc6d63591b78fa16ef771b122eb50be3bfbc59ddc683ccfb60c3",
       "executable": false
     },
     "src/satchel/trust-check-operating.ts": {
@@ -5024,7 +5024,7 @@
       "executable": false
     },
     "src/ui/reports.tsx": {
-      "sha256": "938b0a5779b866c4a30f5e75abe76b8c0257709936d0ec36ae78aaba96a72b73",
+      "sha256": "9a6b2e97f873ff8a0d0b236a9a722f6534d3e0660d52642020b8c7bf0b19e456",
       "executable": false
     },
     "src/ui/retention.tsx": {
@@ -5588,11 +5588,11 @@
       "executable": false
     },
     "tests/satchel/reports-journey.test.mjs": {
-      "sha256": "97f57213c3c50071977192ffe479aaae7b6a5bd8444afbc34744df86efdca5b5",
+      "sha256": "24a1259c44c5a1c8eed786d2f044f7d7f033e61cbdb9f83096f936d1dfe7b3a7",
       "executable": false
     },
     "tests/satchel/reports.test.mjs": {
-      "sha256": "a97f8d61f57a21251c133907a603ad6f62ca31c1311ddec380c9423e4dce95aa",
+      "sha256": "ef7ec1fc257762e0c1d3849916689412460ef8d78bd4adb7d70ea075a94f5464",
       "executable": false
     },
     "tests/satchel/roles-journey.test.mjs": {

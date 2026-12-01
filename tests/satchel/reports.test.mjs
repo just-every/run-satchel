@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {harness} from './harness.mjs';
+import {harness,open} from './harness.mjs';
 import {authorizeAgent} from './agent-fixture.mjs';
 import {reportFoundation,csvRows,withoutRecordedOutcomes} from './report-fixture.mjs';
 test('REPORT-001 seven filtered dashboards drill and export identical permitted rows, retain unknown-practice lead denominators, report explicit outcomes and pause stage duration across closure',async()=>{
@@ -51,13 +51,12 @@ test('REPORT-001 seven filtered dashboards drill and export identical permitted 
  }finally{await h.close();}
 });
 
-import {open} from './harness.mjs';
-
 test('AGENT-009 delegated time needs human acceptance and posting to become a billing entry',async()=>{
  const h=await harness();try{
   const m=await open(h),key=await h.json('/keys',{label:'Time recovery assistant'},h.owner);
-  const {auth}=await authorizeAgent(h,key,m.id,{delegation:{actions:['prepare-time']}});
-  const work={matterId:m.id,title:'Reviewed engagement correspondence',date:'2026-10-05',minutes:47,billable:true,source:'Engagement correspondence activity record'};
+  const doc=await h.json('/matters/'+m.id+'/documents',{name:'Activity record.txt',mime:'text/plain',visibility:'matter',contentBase64:Buffer.from('Reviewed correspondence').toString('base64')},h.owner);
+  const {auth}=await authorizeAgent(h,key,m.id,{delegation:{actions:['prepare-time'],sources:[{documentId:doc.id,version:1,kind:'matter'}]}});
+  const work={matterId:m.id,title:'Reviewed engagement correspondence',date:'2026-10-05',minutes:47,billable:true,source:'Engagement correspondence activity record',documentId:doc.id};
   await h.json('/agent/prepare-time',{...work,minutes:0},'',400,auth);
   const preparation=await h.json('/agent/prepare-time',work,'',200,auth),decide='/proposals/'+preparation.id+'/decide';
   const read=async()=>(await h.json('/time?week='+work.date,undefined,h.owner)).days.flatMap(d=>d.drafts);
@@ -72,6 +71,28 @@ test('AGENT-009 delegated time needs human acceptance and posting to become a bi
   const [posted]=await read(),{entries}=await h.json('/matters/'+m.id+'/billing',undefined,h.owner);
   assert.equal(posted.status,'posted');assert.deepEqual(entries.map(e=>[e.id,e.minutes,e.description]),[[posted.entryId,47,work.title]]);
   assert.equal((await h.json('/time/post',{from:work.date,to:work.date},h.owner)).posted,0);
+
+  const declined=await h.json('/agent/prepare-time',{...work,title:'Already recorded review'},'',200,auth);
+  await h.json('/proposals/'+declined.id+'/decide',{decision:'decline',reason:'Time already recorded'},h.owner);
+  const job=await h.json('/agent/jobs',{action:'prepare-time',requestKey:'nonbillable-review',dueAt:new Date(Date.now()-60000).toISOString(),payload:{...work,title:'Nonbillable review',billable:false}},'',200,auth);
+  const executed=await h.json('/agent-jobs/'+job.id+'/run',{},h.owner);
+  assert.equal(executed.status,'prepared');assert.equal((await read()).length,1);
+  await h.json('/proposals/'+executed.proposalId+'/decide',{decision:'approve',confirmed:true},h.owner);
+  assert.equal((await h.json('/time/post',{from:work.date,to:work.date},h.owner)).posted,1);
+  const route='/reports/recovered-work',original=await h.json(route,undefined,h.owner);
+  assert.equal(original.recoveredMinutes,47);
+  const nonbillable=original.recommendations.find(p=>p.id===executed.proposalId);
+  assert.equal(nonbillable.postedEntry.billable,false);assert.equal(nonbillable.recoveredMinutes,0);
+  const backup=await h.request('/api/satchel/backup',undefined,h.owner);
+  assert.equal(backup.status,200);
+  const archive=await backup.text(),target=await harness();
+  try{
+   const empty=await target.json(route,undefined,target.owner);
+   assert.equal(empty.recoveredMinutes,0);assert.deepEqual(empty.recommendations,[]);
+   assert.equal((await target.json('/restore',{archive,confirm:'RESTORE'},target.owner)).phase,'complete');
+   const restored=await target.json(route,undefined,target.owner);
+   assert.deepEqual(restored,{...original,asOf:restored.asOf});
+  }finally{await target.close();}
  }finally{await h.close();}
 });
 

@@ -49,7 +49,7 @@ function RecoveredWork({filters,tick,openEntry}:{filters:Filters;tick:number;ope
    {Object.entries(baselines).map(([id,label])=><option key={id} value={id}>{label}</option>)}
   </select></Field>
   <p>Both groups use the report’s matter filters. Assisted matters have at least one accepted time, bill or deadline recommendation. The comparison uses actual posted billable minutes.</p>
-  {report?<><p><strong>{reportNumber(report.recoveredMinutes)} recovered billable minutes</strong></p>
+  {report?.baseline===baseline?<><p><strong>{reportNumber(report.recoveredMinutes)} recovered billable minutes</strong></p>
    <p>Recovered minutes come from accepted time recommendations that became posted billable entries.</p>
    <div className="table-scroll" tabIndex={0} role="region" aria-label="Agent-assisted matter comparison">
     <table><caption>Posted billable time by cohort</caption>

@@ -52,12 +52,19 @@ test('AGENT-009 a principal compares cohorts and traces accepted and declined ti
   const buried=await h.json('/time/post',{from:date,to:date},h.owner);
   const hiddenEntry=buried.days.flatMap(d=>d.drafts).find(d=>d.matterId===walled.id).entryId;
   assert.equal((await report()).recoveredMinutes,75,'The time is in the report before wall access is removed');
+  const hiddenDraft=await prepare(walled,'Sealed due diligence',25);
+  await h.json('/proposals/'+hiddenDraft.id+'/decide',{decision:'approve',confirmed:true},h.owner);
+  const hiddenPending=await prepare(walled,'Sealed filing review',10);
   for(const [matter,minutes] of [[manual,20],[declinedOnly,10]])await h.json('/matters/'+matter.id+'/entries',{kind:'time',date,description:'Manually recorded review',minutes},h.owner);
   const custodianEmail='custodian@example.test';
   await h.json('/team',{email:custodianEmail,name:'Wall custodian',role:'lawyer'},h.owner);await h.json('/team/invite',{email:custodianEmail},h.owner);
   const custodian=await h.login(custodianEmail);
   await h.json('/matters/'+walled.id+'/access',{email:custodianEmail},h.owner);
   await h.json('/matters/'+walled.id+'/wall',{custodianEmail,members:[],reason:'Ethical screen for adverse representation',revision:null},h.owner);
+  for(const proposal of [hidden,hiddenDraft,hiddenPending]){
+   const refusal=await h.json('/proposals/'+proposal.id+'/decide',{decision:'decline',reason:'Already recorded'},h.owner,404);
+   assert.equal(refusal.error,'Proposal not found');
+  }
   await h.json(route,undefined,custodian,403);
   await h.json(route+'?baseline=other',undefined,h.owner,400);
 
@@ -95,6 +102,8 @@ test('AGENT-009 a principal compares cohorts and traces accepted and declined ti
   await page.getByText('Draft saved',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Post day '+date,exact:true}).click();
   await page.getByText('Day posted',{exact:true}).waitFor();
+  const hiddenBilling=await h.json('/matters/'+walled.id+'/billing',undefined,custodian);
+  assert.deepEqual(hiddenBilling.entries.map(entry=>entry.id),[hiddenEntry]);
   const billing=await h.json('/matters/'+assisted.id+'/billing',undefined,h.owner);
   const [entry]=billing.entries;
   assert.equal(billing.entries.length,1);
@@ -109,7 +118,7 @@ test('AGENT-009 a principal compares cohorts and traces accepted and declined ti
   assert.equal(approved.source.id,doc.id);assert.equal(approved.source.version,1);
   const rejected=result.recommendations.find(p=>p.id===declined.id);
   assert.equal(rejected.status,'declined');assert.equal(rejected.recoveredMinutes,0);assert.equal(rejected.postedEntry,null);
-  for(const restricted of [walled.id,walled.title,hidden.id,hidden.payload.title,hiddenEntry])assert.ok(!JSON.stringify(result).includes(restricted));
+  for(const restricted of [walled.id,walled.title,hidden.id,hidden.payload.title,hiddenEntry,hiddenDraft.id,hiddenPending.id])assert.ok(!JSON.stringify(result).includes(restricted));
   const filtered=await report('?status=closed');assert.equal(filtered.assisted.matterCount+filtered.comparison.matterCount,0);assert.deepEqual(filtered.recommendations,[]);
 
   await openReport();
