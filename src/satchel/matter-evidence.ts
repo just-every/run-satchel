@@ -33,7 +33,8 @@ function evidenceWriteGuards(db:D1Database,actor:Actor,matterId:string){
 }
 
 export async function matterEvidencePlan(db:D1Database,actor:Actor,matterId:string){
- const m=await counsel(db,actor,matterId),access=documentAccess(actor);
+ await counsel(db,actor,matterId);
+ const access=documentAccess(actor);
  const items=await rows(db,`SELECT e.*,v.name AS source_name FROM s_matter_evidence_items e
   LEFT JOIN s_documents d ON d.id=e.source_document_id AND d.matter_id=e.matter_id AND d.erased_at IS NULL AND ${access.sql}
   LEFT JOIN s_document_versions v ON v.document_id=d.id AND v.version=e.source_version
@@ -62,8 +63,10 @@ export async function matterEvidencePlan(db:D1Database,actor:Actor,matterId:stri
    }
   }
  }
+ // Text extraction can outlast a matter grant or exceptional wall approval.
+ const currentMatter=await matter(db,actor,matterId);
  return {
-  editable:m.lifecycle_status==='open',
+  editable:currentMatter.lifecycle_status==='open',
   items:items.map(item=>{
    const matches=suggestions.get(item.id)??[];
    return {

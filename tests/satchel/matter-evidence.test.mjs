@@ -92,6 +92,16 @@ test('AGENT-001 missing claim evidence stays open until counsel accepts an exact
   await h.json('/matters/'+m.id+'/access',{email:lawyerEmail,remove:true},h.owner);
   await h.json(base,undefined,lawyer,404);
   assert.equal((await h.request(completion.citation.url,undefined,lawyer)).status,404);
+  const backup=await h.request('/api/satchel/backup',undefined,h.owner);
+  assert.equal(backup.status,200);
+  const archive=await backup.text(),restored=await harness();
+  try{
+   assert.equal((await restored.json('/restore',{archive,confirm:'RESTORE'},restored.owner)).phase,'complete');
+   assert.deepEqual(await restored.json(base,undefined,restored.owner),await h.json(base,undefined,h.owner));
+   const restoredPage=await restored.request(completion.citation.url+'?format=json',undefined,restored.owner);
+   assert.equal(restoredPage.status,200);
+   assert.deepEqual(await restoredPage.json(),cited);
+  }finally{await restored.close();}
   await h.json('/documents/'+documentId+'/erase',{confirm:'Delivery statement.pdf',reason:'Approved disposal of the original'},h.owner);
   const erased=(await h.json(base,undefined,h.owner)).items.find(x=>x.id===entry.id);
   assert.equal(erased.status,'accepted');

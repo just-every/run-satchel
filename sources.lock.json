@@ -1320,7 +1320,7 @@
       "executable": false
     },
     "src/asset-urls.d.ts": {
-      "sha256": "d0d9724c9454cdb9cf5de61b215517bf4ba52fe1163f17478901c12869c2c809",
+      "sha256": "210c3b4dcec21f5e5ac671739c2c1d6f02aa7966309e13f75726a20c44ef00f9",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -3680,7 +3680,7 @@
       "executable": false
     },
     "src/satchel/archive-transport.ts": {
-      "sha256": "e71f819fe12181ecd53b64a94080bcec94d6d2793c784cdf0b51bc067641a4b0",
+      "sha256": "d6d567e380f6acb9324fd7f0042d5ad51e889a406cfbb00a3574cb54e159f661",
       "executable": false
     },
     "src/satchel/archive.ts": {
@@ -4068,7 +4068,7 @@
       "executable": false
     },
     "src/satchel/matter-evidence.ts": {
-      "sha256": "6f2d5ba2c34a8efa5a188d4c568f9a9bd4cdbb5ac4bc7da314fc5b3f49fdc9f9",
+      "sha256": "54028abb27466b92ca2b90f9044025eb0972da1e23b370ac44a30e2610b2e9a4",
       "executable": false
     },
     "src/satchel/matter-fields.ts": {
@@ -5456,7 +5456,7 @@
       "executable": false
     },
     "tests/satchel/matter-evidence.test.mjs": {
-      "sha256": "cffd0e46435391585442129c2426954f4bcac657d6129a828ec78fdb4e555146",
+      "sha256": "b281831ede6d5e228ed70a8a977d976d326d6cc849be1c55c528912160265b78",
       "executable": false
     },
     "tests/satchel/matter-import.test.mjs": {
@@ -5800,7 +5800,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "d04420296ecea86c4525e7c3f0bab8d36305b4c483b738a6efc9bdefbc6549a0",
+      "sha256": "c5025520877239891d7425ac3dc366537cb7b6c07bfc5e3da7d7a046ff1aa82b",
       "executable": false
     },
     "vite.site.config.ts": {
