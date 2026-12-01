@@ -356,12 +356,33 @@ with actor and time; merged identities keep their separate instructions. This
 records communication instructions without granting consent, representative
 authority, automatic translation or a new recipient.
 
+### USD invoice payer shares
+
+In Billing, open **Split invoice between client and insurer** on an approved
+invoice. Use a client and an insurer linked to the matter with current portal
+access. Review their agreement, approve the shares, then issue using an approved
+invoice template. Issue retains the original for staff and publishes a PDF for
+each payer under the same invoice number. Payers can see their own amount, paid
+amount and balance in the portal. Billing staff can record each payer’s receipt
+from **Approved payer shares**.
+
+`GET /api/satchel/bills/:id/payer-split` returns the approved split and current
+payer balances to authorized staff. `POST` requires the exact approved
+`revision`, `clientEmail`, `insurerEmail`, `mode`, `clientShare`,
+`insurerShare`, an agreement `reference`, and `approve: true`. Fixed shares
+are positive integer cents that sum to the tax-reviewed invoice total.
+Percentage shares are positive integer basis points that sum to 10,000.
+Satchel rounds the client’s amount half up and gives the insurer the remaining
+cents. Both amounts must be positive. The approval is immutable. Split
+invoices use payer-specific offline operating receipts.
+
 ### Offline operating receipts
 
 These native commands record received funds; they move no money and initiate no
 provider call. Active human principals and billing staff need current billing
 write permission, full bank transaction permission and access to every included matter.
-Payer identity is the exact native client name. A hidden allocation suppresses
+Use the exact native client name for ordinary invoices and the approved payer’s
+portal email for split invoices. A hidden allocation suppresses
 the entire receipt, its history and residual credit. Agents cannot post receipts.
 
 `POST /api/satchel/offline-payments` accepts `requestKey`, `payer`, `method`
@@ -370,8 +391,8 @@ the entire receipt, its history and residual credit. Agents cannot post receipts
 cannot precede receipt. Select `oldestFirst: true` or explicit `allocations`
 containing `billId` and integer `cents`. Oldest first uses invoice work date,
 creation time and ID. Only live approved original invoices qualify. Allocations
-cannot exceed the unreserved invoice balance; excess receipt becomes unapplied
-credit. Trust account selection and trust purpose are refused: use TRUST-002.
+cannot exceed the unreserved invoice balance or the selected payer’s share.
+Excess receipt becomes unapplied credit for that payer. Trust account selection and trust purpose are refused: use TRUST-002.
 No bank statement clearance or trust tax split is inferred from this record.
 
 `GET /api/satchel/offline-payments/:id` returns receipt, retained actions,

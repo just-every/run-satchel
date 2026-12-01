@@ -25,25 +25,31 @@ export async function invoicePdf(bill:Data,number:string,issuedAt:string,brandin
   page.drawImage(logo,{x:45,y:y-48,width:logo.width*scale,height:logo.height*scale});y-=65;
   write(branding.firmName);write(branding.address);write('Invoice template version '+branding.templateVersion);
  }
- const s=bill.snapshot;write('Invoice '+number);write(s.title);write('Client: '+s.client);write('Matter: '+s.matterNumber+' '+s.matterTitle);write('Issued: '+issuedAt);write('Approved by: '+bill.approved_by+' at '+bill.approved_at);write('Approved CSV SHA-256: '+bill.artifact_digest);
- if(branding?.layout==='summary')write('Services and expenses USD '+((s.subtotalCents??s.totalCents)/100).toFixed(2));
- else for(const l of s.lines){
-  if(branding?.showNoChargeLines===false&&l.amountCents===0)continue;
-  const detail:string[]=[];
-  if(branding?.showTimeEntryDetail!==false)detail.push(l.date,l.description);
-  if(branding?.showHours&&l.kind==='time'&&l.minutes!=null)detail.push('Hours '+(l.minutes/60).toFixed(2));
-  if(branding?.showRates&&l.kind==='time'&&l.rateCents!=null)detail.push('Hourly rate USD '+(l.rateCents/100).toFixed(2));
-  if(branding?.showTimekeepers&&l.timekeeper)detail.push('Timekeeper '+l.timekeeper);
-  if(branding?.showUtbms){const coded=s.ledes?.lines?.find((c:Data)=>c.sourceId===l.sourceId);const codes=[coded?.task??l.utbmsTask,coded?.activity??l.utbmsActivity,coded?.expense??l.utbmsExpense].filter(Boolean);if(codes.length)detail.push('UTBMS '+codes.join(' '));}
-  if(branding?.showDiscounts){if(l.discountBps)detail.push('Agreement discount '+(l.discountBps/100)+'%');for(const a of l.prebillAdjustments??[])if(a.adjustmentCents<0)detail.push('Reviewed reduction USD '+(-a.adjustmentCents/100).toFixed(2));}
-  detail.push('USD '+(l.amountCents/100).toFixed(2));write(detail.join(' | '));
- }
- if(s.taxReview){write('Subtotal USD '+(s.subtotalCents/100).toFixed(2));write('Tax USD '+(s.taxCents/100).toFixed(2));write('Tax review: '+s.taxReview.id+' | '+s.taxReview.snapshot.rule.jurisdiction+' | '+s.taxReview.snapshot.rule.reference);}
- write('Total USD '+(s.totalCents/100).toFixed(2));
- if(s.paymentSnapshot){
-  write('Paid from trust USD '+(s.paymentSnapshot.trust_paid_cents/100).toFixed(2));
-  write('Total paid USD '+(s.paymentSnapshot.paid_cents/100).toFixed(2));
-  write('Balance due USD '+(s.paymentSnapshot.due_cents/100).toFixed(2));
+ const s=bill.snapshot;write('Invoice '+number);
+ if(s.payerShare){
+  write('Issued: '+issuedAt);
+  write('Your share USD '+(s.totalCents/100).toFixed(2));
+ }else{
+  write(s.title);write('Client: '+s.client);write('Matter: '+s.matterNumber+' '+s.matterTitle);write('Issued: '+issuedAt);write('Approved by: '+bill.approved_by+' at '+bill.approved_at);write('Approved CSV SHA-256: '+bill.artifact_digest);
+  if(branding?.layout==='summary')write('Services and expenses USD '+((s.subtotalCents??s.totalCents)/100).toFixed(2));
+  else for(const l of s.lines){
+   if(branding?.showNoChargeLines===false&&l.amountCents===0)continue;
+   const detail:string[]=[];
+   if(branding?.showTimeEntryDetail!==false)detail.push(l.date,l.description);
+   if(branding?.showHours&&l.kind==='time'&&l.minutes!=null)detail.push('Hours '+(l.minutes/60).toFixed(2));
+   if(branding?.showRates&&l.kind==='time'&&l.rateCents!=null)detail.push('Hourly rate USD '+(l.rateCents/100).toFixed(2));
+   if(branding?.showTimekeepers&&l.timekeeper)detail.push('Timekeeper '+l.timekeeper);
+   if(branding?.showUtbms){const coded=s.ledes?.lines?.find((c:Data)=>c.sourceId===l.sourceId);const codes=[coded?.task??l.utbmsTask,coded?.activity??l.utbmsActivity,coded?.expense??l.utbmsExpense].filter(Boolean);if(codes.length)detail.push('UTBMS '+codes.join(' '));}
+   if(branding?.showDiscounts){if(l.discountBps)detail.push('Agreement discount '+(l.discountBps/100)+'%');for(const a of l.prebillAdjustments??[])if(a.adjustmentCents<0)detail.push('Reviewed reduction USD '+(-a.adjustmentCents/100).toFixed(2));}
+   detail.push('USD '+(l.amountCents/100).toFixed(2));write(detail.join(' | '));
+  }
+  if(s.taxReview){write('Subtotal USD '+(s.subtotalCents/100).toFixed(2));write('Tax USD '+(s.taxCents/100).toFixed(2));write('Tax review: '+s.taxReview.id+' | '+s.taxReview.snapshot.rule.jurisdiction+' | '+s.taxReview.snapshot.rule.reference);}
+  write('Total USD '+(s.totalCents/100).toFixed(2));
+  if(s.paymentSnapshot){
+   write('Paid from trust USD '+(s.paymentSnapshot.trust_paid_cents/100).toFixed(2));
+   write('Total paid USD '+(s.paymentSnapshot.paid_cents/100).toFixed(2));
+   write('Balance due USD '+(s.paymentSnapshot.due_cents/100).toFixed(2));
+  }
  }
  if(branding){
   write('Payer: '+branding.payerName);write('Due: '+branding.dueDate);write('Payment terms: '+branding.terms);write('Remittance: '+branding.remittance);

@@ -94,7 +94,7 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | TIME-008 | Submit bulk work and allocate revenue | done |
 | BILL-001 | Run prebill review and batch invoices | done |
 | BILL-002 | Deliver invoices and payer statements | done |
-| BILL-003 | Split payers and handle foreign invoices | missing |
+| BILL-003 | Split payers and handle foreign invoices | partial |
 | BILL-004 | Calculate US billing tax explicitly | done |
 | BILL-005 | Collect through 8am LawPay | missing |
 | BILL-006 | Collect through Stripe legal configurations | done |

@@ -1,6 +1,13 @@
 // TIME-004: all amounts are integer USD cents; terms are human-reviewed originals.
-import {atomic,audit,date,human,id,insist,integer,matter,need,now,rows,stmt,text,type Actor,type Data} from './model';
+import {atomic,audit,date,Fault,human,id,insist,integer,matter,need,now,rows,stmt,text,type Actor,type Data} from './model';
 import {accessGuard,guard} from './trust-guards';
+import {payerContact,invoiceReaders,invoiceStaff} from './invoice-delivery-access';
+import {contactRevisionGuard} from './contact-data';
+import {invoiceSplit,payerShareInvoiceFunds,type PayerShare} from './invoice-splits';
+import {offlineCountSql} from './offline-balances';
+import {allows} from './role-areas';
+import {portalAccess} from './portal';
+import {invoiceAvailableGuard,invoiceFunds} from './trust-transfers';
 import {checkCodes,utbmsTask,utbmsActivity} from './utbms-codes';
 export const feePlan=(r:Data)=>({id:r.id,matterId:r.matter_id,...JSON.parse(r.terms),reviewedBy:r.created_by,reviewedAt:r.created_at});
 export async function loadFeePlan(db:D1Database,actor:Actor,matterId:string,planId:string){
@@ -89,4 +96,67 @@ export async function feeCorrectionGuards(db:D1Database,bill:Data,body:Data,delt
  const used=totals.filter(b=>JSON.parse(b.snapshot).feePlan?.id===p.id).reduce((n,b)=>n+JSON.parse(b.snapshot).lines.filter((l:Data)=>l.kind==='time').reduce((v:number,l:Data)=>v+l.amountCents,0),0);
  insist(used+delta<=p.amountCents,'Correction would exceed the reviewed cap',422);
  return [guard(db,'(SELECT COUNT(*) FROM s_bills WHERE matter_id=?)=?',bill.matterId,count!.n)];
+}
+
+export async function invoiceSplitState(db:D1Database,actor:Actor,billId:string){
+ invoiceStaff(actor);
+ const bill=await stmt(db,'SELECT b.matter_id,i.bill_id issued FROM s_bills b LEFT JOIN s_invoice_issues i ON i.bill_id=b.id WHERE b.id=?',billId).first<Data>();
+ insist(bill,'Bill not found',404);await matter(db,actor,bill.matter_id);
+ const split=await invoiceSplit(db,billId);
+ const accounts=split&&bill.issued&&['owner','billing'].includes(actor.role)&&allows(actor,'billing','write')&&allows(actor,'bank','full')
+  ?await rows(db,"SELECT id,name FROM s_trust_accounts WHERE kind='operating' ORDER BY name,id"):[];
+ return {split,shares:split?await payerShareInvoiceFunds(db,billId):[],accounts};
+}
+
+export async function approveInvoiceSplit(db:D1Database,actor:Actor,billId:string,b:Data){
+ invoiceStaff(actor,true);insist(b.approve===true,'Explicit approval of the payer shares is required',403);
+ const bill=await stmt(db,'SELECT b.*,t.snapshot tax_snapshot FROM s_bills b LEFT JOIN s_bill_tax_approvals t ON t.bill_id=b.id WHERE b.id=?',billId).first<Data>();
+ insist(bill,'Bill not found',404);await matter(db,actor,bill.matter_id);
+ const revision=text(b.revision,'Reviewed invoice revision',100),reference=text(b.reference,'Reviewed agreement reference',1000);
+ const mode=b.mode;insist(mode==='fixed'||mode==='percentage','Choose fixed amounts or percentages');
+ const snapshot=JSON.parse(bill.tax_snapshot??bill.snapshot),total=snapshot.totalCents;
+ insist(snapshot.currency==='USD'&&Number.isSafeInteger(total)&&total>0,'Choose a positive USD invoice',409);
+ const clientEmail=text(b.clientEmail,'Client portal email',254).toLowerCase(),insurerEmail=text(b.insurerEmail,'Insurer portal email',254).toLowerCase();
+ insist(clientEmail!==insurerEmail,'Choose two different payer identities');
+ const limit=mode==='fixed'?total:10000;
+ const client=integer(b.clientShare,'Client share',1,limit),insurer=integer(b.insurerShare,'Insurer share',1,limit);
+ insist(client+insurer===limit,mode==='fixed'?'Fixed shares must add up to the reviewed total in USD cents':'Percentage shares must add up to 10,000 basis points');
+ // Round the client's percentage half up and assign the remaining cents to the insurer.
+ const clientCents=mode==='fixed'?client:Number((BigInt(total)*BigInt(client)+5000n)/10000n);
+ insist(clientCents>0&&total-clientCents>0,'Each payer must owe at least one cent');
+ const choices=[
+  {kind:'client',recipient:clientEmail,cents:clientCents,...(mode==='percentage'?{basisPoints:client}:{})},
+  {kind:'insurer',recipient:insurerEmail,cents:total-clientCents,...(mode==='percentage'?{basisPoints:insurer}:{})},
+ ] as const;
+ const replay=async()=>{
+  const prior=await invoiceSplit(db,billId);
+  if(!prior)return null;
+  insist(prior.revision===revision&&prior.mode===mode&&prior.reference===reference&&choices.every((p,i)=>{
+   const saved=prior.shares[i];
+   return saved.kind===p.kind&&saved.recipient===p.recipient&&saved.cents===p.cents&&saved.basisPoints===p.basisPoints;
+  }),'This invoice already retains a different payer approval',409);
+  return prior;
+ };
+ const prior=await replay();if(prior)return prior;
+ insist(bill.revision===revision&&bill.status==='approved'&&bill.artifact_digest&&bill.tax_snapshot&&!bill.corrects_bill_id&&!snapshot.imported,
+  'Review the exact approved original bill before issuing or exporting it',409);
+ const available=await invoiceFunds(db,billId);
+ const noHistory=`NOT EXISTS(SELECT 1 FROM s_invoice_issues WHERE bill_id=?) AND NOT EXISTS(SELECT 1 FROM s_bills WHERE corrects_bill_id=? AND status<>'void') AND ${offlineCountSql('?')}=0`;
+ insist(available.reservable_cents===total&&available.paid_cents===0&&available.written_off_cents===0&&(await stmt(db,`SELECT 1 WHERE ${noHistory}`,billId,billId,billId).first()),
+  'Approve the payer shares before issue or any invoice payment or correction',409);
+ const clientContact=await payerContact(db,actor,{...choices[0],matter_id:bill.matter_id});
+ const insurerContact=await payerContact(db,actor,{...choices[1],matter_id:bill.matter_id});
+ insist(clientContact.contact.id!==insurerContact.contact.id,'Choose separate client and insurer contacts',409);
+ const shares:PayerShare[]=[{...choices[0],name:clientContact.contact.name,contactId:clientContact.contact.id},{...choices[1],name:insurerContact.contact.name,contactId:insurerContact.contact.id}],at=now();
+ try{
+  await atomic(db,actor,[accessGuard(db,actor,bill.matter_id),
+   guard(db,"EXISTS(SELECT 1 FROM s_bills WHERE id=? AND revision=? AND status='approved' AND artifact_digest=?)",billId,revision,bill.artifact_digest),
+   guard(db,noHistory,billId,billId,billId),invoiceAvailableGuard(db,billId,total),
+   ...contactRevisionGuard(db,clientContact.revision),...contactRevisionGuard(db,insurerContact.revision),
+   ...shares.map(p=>guard(db,portalAccess('?',invoiceReaders),p.recipient,bill.matter_id)),
+   stmt(db,'INSERT INTO s_invoice_splits VALUES(?,?,?,?,?,?,?,?)',billId,revision,bill.artifact_digest,mode,JSON.stringify(shares),reference,actor.email,at),
+   audit(db,actor,'invoice.payer_split_approved',billId,JSON.stringify({revision,mode,reference,shares}),{matterId:bill.matter_id}),
+  ]);
+ }catch(error){if(!(error instanceof Fault)||error.status!==409)throw error;const recorded=await replay();if(recorded)return recorded;throw error;}
+ return invoiceSplit(db,billId);
 }

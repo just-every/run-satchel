@@ -94,19 +94,23 @@ function ReceiptDetails({receiptId,billId,tick,run}:{receiptId:string;billId:str
  </details>;
 }
 
-function OperatingReceipt({state,run,tick}:{state:Row;run:Run;tick:number}){
+type ReceiptTarget={billId:string;payer:string;title:string;dueCents:number};
+export function OperatingReceipt({state,targets,run,tick}:{state:Row;targets?:ReceiptTarget[];run:Run;tick:number}){
  const [requestKey,setRequestKey]=useState(()=>crypto.randomUUID()),[latest,setLatest]=useState<{id:string;billId:string}>();
- const bills=state.bills.filter((b:Row)=>b.dueCents>0);
+ const targetKey=(target:ReceiptTarget)=>target.billId+':'+target.payer;
+ const choices=(targets??state.bills.filter((b:Row)=>!b.payerSplit).map((b:Row)=>({billId:b.id,payer:state.client,title:b.title,dueCents:b.dueCents}))).filter((b:ReceiptTarget)=>b.dueCents>0);
  return <details><summary>Record operating receipt</summary>
-  <p>Record money already received in an operating account and apply an exact amount to one live invoice. Any excess remains client credit.</p>
-  {!bills.length?<p>No live invoice has an unpaid balance.</p>:!state.accounts.length?<p>Create an operating bank register in Trust before recording a receipt.</p>:<Form key={requestKey} label="Record operating receipt" submit={b=>run(async()=>{
+  <p>Record money already received in an operating account and apply an exact amount to one live invoice. Any excess remains credit for that payer.</p>
+  {!choices.length?<p>No live invoice has an unpaid balance.</p>:!state.accounts.length?<p>Create an operating bank register in Trust before recording a receipt.</p>:<Form key={requestKey} label="Record operating receipt" submit={b=>run(async()=>{
    const cents=Number(b.cents),allocationCents=Number(b.allocationCents);
    if(!Number.isSafeInteger(cents)||cents<=0||!Number.isSafeInteger(allocationCents)||allocationCents<=0||allocationCents>cents)throw new Error('Enter positive whole USD cents; the invoice allocation cannot exceed the receipt.');
-   const saved=await api('/offline-payments',{purpose:'operating',requestKey,payer:state.client,method:b.method,reference:b.reference,receivedDate:b.receivedDate,depositDate:b.depositDate,operatingAccountId:b.operatingAccountId,cents,allocations:[{billId:b.billId,cents:allocationCents}]});
-   setLatest({id:saved.id,billId:b.billId});setRequestKey(crypto.randomUUID());
+   const target=choices.find((item:ReceiptTarget)=>targetKey(item)===b.target);
+   if(!target)throw new Error('Choose an invoice and payer.');
+   const saved=await api('/offline-payments',{purpose:'operating',requestKey,payer:target.payer,method:b.method,reference:b.reference,receivedDate:b.receivedDate,depositDate:b.depositDate,operatingAccountId:b.operatingAccountId,cents,allocations:[{billId:target.billId,cents:allocationCents}]});
+   setLatest({id:saved.id,billId:target.billId});setRequestKey(crypto.randomUUID());
   },'Operating receipt recorded')}>
-   <p>Payer: {state.client}</p>
-   <Field label="Receipt invoice" name="billId"><select name="billId" aria-label="Receipt invoice" required>{bills.map((b:Row)=><option key={b.id} value={b.id}>{b.title} · {dollars(b.dueCents)} due</option>)}</select></Field>
+   {!targets&&<p>Payer: {state.client}</p>}
+   <Field label={targets?'Receipt payer':'Receipt invoice'} name="target"><select name="target" aria-label={targets?'Receipt payer':'Receipt invoice'} required>{choices.map((b:ReceiptTarget)=><option key={targetKey(b)} value={targetKey(b)}>{b.title} · {dollars(b.dueCents)} due</option>)}</select></Field>
    <div className="inline"><Field label="Received amount (USD cents)" name="cents" type="number"/><Field label="Apply to invoice (USD cents)" name="allocationCents" type="number"/></div>
    <Field label="Payment method" name="method"><select name="method" aria-label="Payment method"><option value="check">Check</option><option value="ach">ACH</option><option value="wire">Wire</option><option value="cash">Cash</option></select></Field>
    <Field label="Check, wire, or receipt reference" name="reference"/>
