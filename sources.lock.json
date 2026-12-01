@@ -5560,7 +5560,7 @@
       "executable": false
     },
     "tests/satchel/harness.mjs": {
-      "sha256": "6f62706e0f901b959911d9e49b69396c577ff927250b7307c579f5173cddf11e",
+      "sha256": "c1a19f4f13f7cf0520002ae9e6f301a33fd55d0e4a57bd5a76cd37724c25de1c",
       "executable": false
     },
     "tests/satchel/intake-fixture.mjs": {
