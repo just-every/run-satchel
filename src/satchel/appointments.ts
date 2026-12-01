@@ -31,9 +31,9 @@ function appointmentJson(a: Data, attendees: Data[], changes: Data[]) {
 async function load(db: D1Database, where: string, ...params: unknown[]) {
  const list = await rows(db, `SELECT p.*,m.matter_number,m.title matter_title FROM s_appointments p JOIN s_matters m ON m.id=p.matter_id WHERE ${where} ORDER BY p.start_date,p.start_time,p.id`, ...params);
  if (!list.length) return [];
- const ids = list.map(a => a.id), marks = ids.map(() => '?').join(',');
- const attendees = await rows(db, `SELECT x.appointment_id,x.email,COALESCE(o.display_name,x.email) name FROM s_appointment_attendees x LEFT JOIN oa_operators o ON o.email=x.email WHERE x.appointment_id IN (${marks}) ORDER BY name,x.email`, ...ids);
- const changes = await rows(db, `SELECT * FROM s_appointment_changes WHERE appointment_id IN (${marks}) ORDER BY changed_at,id`, ...ids);
+ const ids = JSON.stringify(list.map(a => a.id));
+ const attendees = await rows(db, 'SELECT x.appointment_id,x.email,COALESCE(o.display_name,x.email) name FROM s_appointment_attendees x LEFT JOIN oa_operators o ON o.email=x.email WHERE x.appointment_id IN (SELECT value FROM json_each(?)) ORDER BY name,x.email', ids);
+ const changes = await rows(db, 'SELECT * FROM s_appointment_changes WHERE appointment_id IN (SELECT value FROM json_each(?)) ORDER BY changed_at,id', ids);
  return list.map(a => appointmentJson(a, attendees, changes));
 }
 async function deadlinesIn(db: D1Database, actor: Actor, where: string, ...params: unknown[]) {
@@ -58,6 +58,15 @@ export async function firmCalendar(db: D1Database, actor: Actor, query: { from?:
  const r = range(query);
  const appointments = (await load(db, seeable('p.matter_id'), actor.role, actor.email)).map(a => ({ ...a, occurrences: a.occurrences.filter(o => o.date >= r.from && o.date <= r.to) })).filter(a => a.occurrences.length);
  return { ...r, appointments, deadlines: await deadlinesIn(db, actor, 't.date BETWEEN ? AND ?', r.from, r.to) };
+}
+
+// Time suggestions include only the organizer's or an attendee's own occurrences.
+export function activityAppointments(db: D1Database, actor: Actor, from: string, to: string) {
+ return load(db, `${seeable('p.matter_id')}
+  AND (p.created_by=? OR EXISTS(SELECT 1 FROM s_appointment_attendees x WHERE x.appointment_id=p.id AND x.email=?))
+  AND ((p.start_date<=? AND date(p.start_date,'+'||((p.occurrences-1)*p.repeat_interval*CASE p.frequency WHEN 'weekly' THEN 7 ELSE 1 END)||' days')>=?)
+       OR EXISTS(SELECT 1 FROM s_appointment_changes c WHERE c.appointment_id=p.id AND c.new_date BETWEEN ? AND ?))`,
+  actor.role,actor.email,actor.email,actor.email,to,from,from,to);
 }
 
 export async function bookAppointment(db: D1Database, actor: Actor, matterId: string, body: Data) {

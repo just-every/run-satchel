@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "e7b50e89e5e618b2d409f6ea5748c46d62be287f72d94155306cf6b63195e63a",
+      "sha256": "90aa2c8767d4496cbf3acee9769385eb4b6421284893c01b62619be48bf364be",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5fb6840a7cb85a4e7da09f5561972cd14723149430d6b3ea50d62697fae67c32",
+      "sha256": "9e2b9b30f24610171686e8e6a1fa99c2b31129371d90745ddb796a6858d22873",
       "executable": false
     },
     "DEMO.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "920d58530c8faa30459717e1cab67dd2b0868e840dca01d2638ce84f5042b1c8",
+      "sha256": "6a98b131a7d82ddb14b6758148232fc2f143f0088fa3aa10498e2fa022cf3af5",
       "executable": false
     },
     "docs/client-portal.md": {
@@ -276,7 +276,7 @@
       "executable": false
     },
     "docs/time-and-bills.md": {
-      "sha256": "e42e3e2f085393c96f9819d956f290b6489d681d42a4e9028bbcad608838cb8f",
+      "sha256": "d7952c175874ed8e3fe62945d416ce50dddd3c2991826cfb5743192f3e940be3",
       "executable": false
     },
     "edition.json": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "7344d77c934efa6c45b9754a0a51048abb99faf1a15207496e860a3ae1a4927e",
+      "sha256": "3055d706e473a65679ae2ac754173757ada7ea50d3d10a167ad8568ab7f0baf8",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -839,8 +839,16 @@
       "sha256": "72ad7c1595062065f0c828cd42b914bb213c977fb88d532743a7ed18c4697bad",
       "executable": false
     },
+    "migrations/core/0135_time_activity.sql": {
+      "sha256": "692434c9ae3865f85c3d12202329a292310cd97543bab3020326eb842fb60020",
+      "executable": false
+    },
     "migrations/core/0136_portal_evidence_escalation.sql": {
       "sha256": "a4972d2ca200567b66617fb0f4cd3bce7509a0c72a4450f2ed9ec6baf418cd27",
+      "executable": false
+    },
+    "migrations/core/0136_time_activity_revisions.sql": {
+      "sha256": "6c07155dedc05f2ebd783c4f9b5153dc4b975aae5bc3114578eaca5f96ba07b9",
       "executable": false
     },
     "migrations/core/0137_portal_upload_originals.sql": {
@@ -3688,11 +3696,11 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "a7bd1b6a1b6ec2a9e92fbd256d4afd420558ce5221b172a3b17e6c5f71d5d367",
+      "sha256": "719079889d17179fd9982ce32d1e792927e29829a4d5966be3371f45a172d7c6",
       "executable": false
     },
     "src/satchel/appointments.ts": {
-      "sha256": "3318cddb55179b98d2694d9deaa6989318ceb63a51c06d5e47b4ea0c78ec9c82",
+      "sha256": "c86eee40d226b2aef80ac1938b5da649e3bf344afe523ceb12b54c1dbdae1724",
       "executable": false
     },
     "src/satchel/archive-policy.d.mts": {
@@ -4344,7 +4352,7 @@
       "executable": false
     },
     "src/satchel/role-areas.ts": {
-      "sha256": "eed335e82eaf947cea68a055db5df2f87ecaac2b593f06ed1c23bffb10a9e85c",
+      "sha256": "7d28535daea469d4cbe087762945c65ec00b2aca69415f7c0f02e24716b6e03c",
       "executable": false
     },
     "src/satchel/role-doors.ts": {
@@ -4447,6 +4455,10 @@
       "sha256": "34a3cb2242c136543686112e14533efb3907ed406fd0c454ccadc09617797c79",
       "executable": false
     },
+    "src/satchel/time-activity.ts": {
+      "sha256": "d642b69483e65e99797fe5b0ac06073ddca7e8640cbcec4e6b14fbe4203e353f",
+      "executable": false
+    },
     "src/satchel/timeline.ts": {
       "sha256": "8f81da90a2e327dd552198323075bd3f73009c035303707f5e7dd46d446f8e24",
       "executable": false
@@ -4456,7 +4468,7 @@
       "executable": false
     },
     "src/satchel/timesheets.ts": {
-      "sha256": "36493cfb9885d6100de9f9b9c6c9947c3adc5f47031fffcda7afd4276b893e94",
+      "sha256": "2eb9116b6ce0bf9dfda51e823d5f61571b4e3de5d2ccad596909f46c4d693396",
       "executable": false
     },
     "src/satchel/trust-check-operating.ts": {
@@ -4660,7 +4672,7 @@
       "executable": false
     },
     "src/site/landing/sections/TimeBilling.tsx": {
-      "sha256": "4d388832996fff0af27dca02eeb4d062bacb4620c618e96c4c450e8f141a53fa",
+      "sha256": "517fb2c8490cafafc7d87c73298997b69fb2f9f5af8270ce7fc60e250295c01c",
       "executable": false
     },
     "src/site/landing/sections/Trust.tsx": {
@@ -5116,7 +5128,7 @@
       "executable": false
     },
     "src/ui/timesheet.tsx": {
-      "sha256": "74488a03d04f72542a5975bde3f32b683c1db9d9dcd1487d35066d2a6b33ee85",
+      "sha256": "6fde4c3d7f36ecbc1ed6dcd554e2fe2552c5d3013450e178a86bcd23c28347e2",
       "executable": false
     },
     "src/ui/trust-check-operating.tsx": {
@@ -5736,11 +5748,11 @@
       "executable": false
     },
     "tests/satchel/timesheets-journey.test.mjs": {
-      "sha256": "080b743c0eb3debd5a1516b15c61fef06e4e5adfd33e49c382bb7ebfe4812f53",
+      "sha256": "f010f475db2b90b8a96998bad91eaa29770569142513c31fdc0bfa59a79e93ed",
       "executable": false
     },
     "tests/satchel/timesheets.test.mjs": {
-      "sha256": "46c7dd3830545e54aace47ee11c409cf94d58afe81f72e8dcf854ff392678e1c",
+      "sha256": "d2cedc95d0bd4f79a09b9d42e3a11f37f000c410f4fe9c95694848a66ec01051",
       "executable": false
     },
     "tests/satchel/trust-checks-journey.test.mjs": {

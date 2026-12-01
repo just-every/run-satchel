@@ -9,7 +9,7 @@ export function TimeBilling() {
         <div className="lead">
           <Tab n={5} name="Time" />
           <h2 id="time-title">Every hour<br /> found.</h2>
-          <p className="lead-body">Satchel drafts time entries from your email, calendar and documents. Review the day and post it.</p>
+          <p className="lead-body">Satchel suggests time from filed emails, available documents and past matter appointments. Review the day and post it.</p>
         </div>
         <div className="card day-card">
           <div className="day-head"><p className="person"><Avatar initials="ML" tone="honey" />{firm.associate} · {day.date}</p><p className="day-total">{dayHours} h</p></div>

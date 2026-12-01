@@ -26,6 +26,7 @@ export const areaRules:[RegExp,string[]][]=[
  rule('/production-shares/'+seg+'(/file)?',open),
  rule('/matters/'+seg+'/revenue(/rules|/allocations)?',['reports','rates:all','bank:full']),
  rule('/time/bulk(/'+seg+'/(rows|post))?',['billing']),
+ rule('/time/activity/'+seg,['billing']),
  rule('/(offline-payments|offline-payments/'+seg+'|offline-payments/'+seg+'/actions|invoices/'+seg+'/(writeoff|writeoff-reversals))',['billing','bank:full']),
  rule('/reports/(staff-costs(?:/drafts|/'+seg+'/approve)?|economics(?:/export)?)',['reports','rates:all','bank:full']),
  rule('/bills/'+seg+'/trust-options',['billing','bank:balances']),

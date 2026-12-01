@@ -85,7 +85,7 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | CLIENT-010 | Automated client reminders | done |
 | CLIENT-011 | Revoke a delegate's former grant when its replacement is granted | missing |
 | TIME-001 | Run timers and timesheets | done |
-| TIME-002 | Capture email calendar and document activity | missing |
+| TIME-002 | Capture email calendar and document activity | partial |
 | TIME-003 | Apply versioned rates and budgets | done |
 | TIME-004 | Bill flat and recurring fees | done |
 | TIME-005 | Manage contingency and settlements | partial |

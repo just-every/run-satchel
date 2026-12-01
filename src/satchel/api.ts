@@ -77,7 +77,7 @@ import {matterImport,matterImportState} from './imports/matters';
 import {numberSettings,saveNumberSettings} from './numbering';
 import {matterTypes,saveMatterType} from './matter-types';
 import {startTimer,timerAction} from './timers';
-import {timesheet,addDraft,reviewDraft,postTime} from './timesheets';
+import {timesheet,addDraft,reviewDraft,postTime,changeTimeActivity,reviewTimeActivity} from './timesheets';
 import {reportState} from './reports';
 import {exportReport} from './report-export';
 import {ledesSettings,saveCode,saveTimekeeper} from './utbms-codes';
@@ -325,6 +325,9 @@ api.post('/api/satchel/matters/:id/revenue/allocations',as(async(a,c)=>approveRe
 api.get('/api/satchel/time',as((a,c)=>timesheet(db(c),a,c.req.query('week')||undefined)));
 api.post('/api/satchel/timers',as(async(a,c)=>startTimer(db(c),a,await body(c))));
 api.post('/api/satchel/timers/:id/:op',as(async(a,c)=>timerAction(db(c),a,param(c),param(c,'op'),await body(c))));
+api.post('/api/satchel/time/activity/preference',as(async(a,c)=>changeTimeActivity(db(c),a,await body(c),'preference')));
+api.post('/api/satchel/time/activity/collect',as(async(a,c)=>changeTimeActivity(db(c),a,await body(c),'collect')));
+api.post('/api/satchel/time/activity/:id',as(async(a,c)=>reviewTimeActivity(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/time/drafts',as(async(a,c)=>addDraft(db(c),a,await body(c))));
 api.post('/api/satchel/time/drafts/:id',as(async(a,c)=>reviewDraft(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/time/post',as(async(a,c)=>postTime(db(c),a,await body(c))));

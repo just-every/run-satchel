@@ -799,9 +799,21 @@
     },
     {
       "binding": "DB",
+      "name": "0135_time_activity.sql",
+      "sha256": "692434c9ae3865f85c3d12202329a292310cd97543bab3020326eb842fb60020",
+      "sql": "CREATE TABLE s_time_activity_preferences (\n owner_email TEXT PRIMARY KEY,\n enabled INTEGER NOT NULL CHECK(enabled IN (0,1))\n);\n\n-- A filing/version or appointment occurrence can only enter a person's queue once.\n-- Merged rows keep their source identity and point to the surviving suggestion.\nCREATE TABLE s_time_activity (\n id TEXT PRIMARY KEY,\n owner_email TEXT NOT NULL,\n matter_id TEXT NOT NULL REFERENCES s_matters(id),\n date TEXT NOT NULL,\n start_minute INTEGER NOT NULL,\n minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND 1440),\n description TEXT NOT NULL,\n billable INTEGER NOT NULL CHECK(billable IN (0,1)),\n source_kind TEXT NOT NULL CHECK(source_kind IN ('file','appointment')),\n source_id TEXT NOT NULL,\n source_part INTEGER NOT NULL,\n source_change TEXT,\n status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','discarded','merged')),\n merged_into TEXT REFERENCES s_time_activity(id),\n draft_id TEXT UNIQUE REFERENCES s_time_drafts(id),\n revision TEXT NOT NULL,\n UNIQUE(owner_email,source_kind,source_id,source_part),\n CHECK((status='merged')=(merged_into IS NOT NULL)),\n CHECK((status='accepted')=(draft_id IS NOT NULL))\n);\nCREATE INDEX s_time_activity_week ON s_time_activity(owner_email,date,status);\nCREATE INDEX s_time_activity_merged ON s_time_activity(merged_into);\nCREATE INDEX s_document_versions_activity ON s_document_versions(created_by,created_at)\n WHERE created_channel='person' AND content_base64 IS NOT NULL;\n"
+    },
+    {
+      "binding": "DB",
       "name": "0136_portal_evidence_escalation.sql",
       "sha256": "a4972d2ca200567b66617fb0f4cd3bce7509a0c72a4450f2ed9ec6baf418cd27",
       "sql": "ALTER TABLE s_portal_evidence_chases ADD COLUMN escalation_task_id TEXT REFERENCES s_tasks(id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0136_time_activity_revisions.sql",
+      "sha256": "6c07155dedc05f2ebd783c4f9b5153dc4b975aae5bc3114578eaca5f96ba07b9",
+      "sql": "-- Keep earlier review decisions while allowing a moved occurrence to be reviewed again.\nCREATE TABLE s_time_activity_revisions (\n id TEXT PRIMARY KEY,\n owner_email TEXT NOT NULL,\n matter_id TEXT NOT NULL REFERENCES s_matters(id),\n date TEXT NOT NULL,\n start_minute INTEGER NOT NULL,\n minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND 1440),\n description TEXT NOT NULL,\n billable INTEGER NOT NULL CHECK(billable IN (0,1)),\n source_kind TEXT NOT NULL CHECK(source_kind IN ('file','appointment')),\n source_id TEXT NOT NULL,\n source_part INTEGER NOT NULL,\n source_change TEXT,\n status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','discarded','merged')),\n merged_into TEXT REFERENCES s_time_activity_revisions(id),\n draft_id TEXT UNIQUE REFERENCES s_time_drafts(id),\n revision TEXT NOT NULL,\n CHECK((status='merged')=(merged_into IS NOT NULL)),\n CHECK((status='accepted')=(draft_id IS NOT NULL))\n);\nINSERT INTO s_time_activity_revisions SELECT * FROM s_time_activity;\nDROP TABLE s_time_activity;\nALTER TABLE s_time_activity_revisions RENAME TO s_time_activity;\nCREATE UNIQUE INDEX s_time_activity_source ON s_time_activity(owner_email,source_kind,source_id,source_part,COALESCE(source_change,''));\nCREATE INDEX s_time_activity_week ON s_time_activity(owner_email,date,status);\nCREATE INDEX s_time_activity_merged ON s_time_activity(merged_into);\n"
     },
     {
       "binding": "DB",
