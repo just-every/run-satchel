@@ -1,9 +1,31 @@
 import {atomic,audit,date,Fault,human,id,insist,integer,matter,need,now,rows,stmt,text,type Actor,type Data} from './model';
+import {matterScope} from './matter-scope';
 import {accessGuard,guard} from './trust-guards';
+import {accountWallScope} from './trust-wall-scope';
 import {requireArea} from './role-areas';
 import {invoiceFunds,invoiceAvailableGuard} from './trust-transfers';
 
 function staff(actor:Actor){human(actor);need(actor,'owner','billing');requireArea(actor,'billing','write');requireArea(actor,'bank','full');}
+const payerInvoices=`FROM s_bills b JOIN s_matters m ON m.id=b.matter_id
+ WHERE m.client=? AND b.status IN('approved','exported') AND b.corrects_bill_id IS NULL`;
+const oldestOrder="ORDER BY json_extract(b.snapshot,'$.date'),b.created_at,b.id";
+export async function offlinePaymentOptions(db:D1Database,actor:Actor,matterId:string){
+ staff(actor);
+ const m=await matter(db,actor,matterId);
+ const candidates=await rows(db,`SELECT b.id,json_extract(b.snapshot,'$.title') title,
+  json_extract(b.snapshot,'$.date') workDate,m.matter_number matterNumber,
+  (SELECT number FROM s_invoice_issues WHERE bill_id=b.id) number
+  ${payerInvoices} AND ${matterScope('m.id')} ${oldestOrder}`,m.client,actor.role,actor.email);
+ const bills=[];
+ for(const b of candidates){
+  const f=await invoiceFunds(db,b.id);
+  if(f.reservable_cents>0)bills.push({id:b.id,title:b.title,workDate:b.workDate,
+   matterNumber:b.matterNumber,number:b.number,dueCents:f.due_cents,availableCents:f.reservable_cents});
+ }
+ const accounts=await rows(db,`SELECT a.id,a.name FROM s_trust_accounts a CROSS JOIN (SELECT ? email) scope_viewer
+  WHERE a.kind='operating' AND ${accountWallScope('a.id','scope_viewer.email')} ORDER BY a.created_at,a.id`,actor.email);
+ return {payer:m.client,bills,accounts};
+}
 async function billAccess(db:D1Database,actor:Actor,billId:string){
  const b=await stmt(db,'SELECT b.*,m.client FROM s_bills b JOIN s_matters m ON m.id=b.matter_id WHERE b.id=?',billId).first<Data>();
  insist(b,'Invoice not found',404);await matter(db,actor,b.matter_id);return b;
@@ -52,7 +74,7 @@ export async function recordOffline(db:D1Database,actor:Actor,b:Data){
  const request=JSON.stringify({payer,method,reference,received,deposit,account,cents,purpose:b.purpose,allocation:b.allocations??null,oldestFirst:b.oldestFirst===true});
  const prior=await replay(db,'s_offline_receipts',key,request);if(prior)return offlineReceipt(db,actor,prior.id);
  let input=b.allocations;
- if(b.oldestFirst===true){insist(!b.allocations,'Choose oldest first or explicit amounts');const candidates=await rows(db,"SELECT b.id,b.matter_id FROM s_bills b JOIN s_matters m ON m.id=b.matter_id WHERE m.client=? AND b.status IN('approved','exported') AND b.corrects_bill_id IS NULL ORDER BY json_extract(b.snapshot,'$.date'),b.created_at,b.id",payer);input=[];let left=cents;
+ if(b.oldestFirst===true){insist(!b.allocations,'Choose oldest first or explicit amounts');const candidates=await rows(db,`SELECT b.id,b.matter_id ${payerInvoices} ${oldestOrder}`,payer);input=[];let left=cents;
   // Refuse a hidden payer invoice rather than leak its age or silently skip it.
   for(const c of candidates){await matter(db,actor,c.matter_id);const f=await invoiceFunds(db,c.id);if(left>0&&f.reservable_cents>0){const amount=Math.min(left,f.reservable_cents);(input as Data[]).push({billId:c.id,cents:amount});left-=amount;}}
  }

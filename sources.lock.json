@@ -3660,7 +3660,7 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "00e4d90dcd3be44de2432a62f228f5192440aa1deafb7ff27273d69035440165",
+      "sha256": "7d0dad4ac7c131e597640bde2b3d8aa88f052a958a6c862c707f8802104a2bfa",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -4176,7 +4176,7 @@
       "executable": false
     },
     "src/satchel/offline-payments.ts": {
-      "sha256": "eb47c10c9551ea821144693e05adb140639ec16d0d5e734e62c55651796f3aeb",
+      "sha256": "3112d63ebb4f4dd09516bf6722d9fdfae64e4e7f6e4186d55e95d3da351164f7",
       "executable": false
     },
     "src/satchel/payer-statements.ts": {
@@ -4308,11 +4308,11 @@
       "executable": false
     },
     "src/satchel/role-areas.ts": {
-      "sha256": "6ec3bcbf842a387651753d3e0a9e454e0922e5c16b968f3d67b85fedac2160c2",
+      "sha256": "cbbabc8456eb0bcab1c85653b6f8f05a0b61380a78d99c8a9f8c2cda56b2b67a",
       "executable": false
     },
     "src/satchel/role-doors.ts": {
-      "sha256": "116a002cfccb1b33e71dfc3f552ba81e18d551ccc03c3d6add24a3c98369bb05",
+      "sha256": "4519a17bde78a33cc4be2fe08f4400231326db1273b97ae7766e23e24d3bcda2",
       "executable": false
     },
     "src/satchel/role-redaction.ts": {
@@ -5028,7 +5028,7 @@
       "executable": false
     },
     "src/ui/revenue.tsx": {
-      "sha256": "29bb919d1bbb24071b947f610b1574f78e430f5ddc81d8a25288908111f3ab15",
+      "sha256": "25a4e318fa865e98d1a915f4cde618cc8d52da254870e339c79be89bf382c2ca",
       "executable": false
     },
     "src/ui/saved-conflicts.tsx": {
@@ -5212,7 +5212,7 @@
       "executable": false
     },
     "tests/satchel/bulk-revenue-journey.mjs": {
-      "sha256": "5fb53f08217934f189f25f1436533f5fb417cb7690dc81d3cfba4297835a2531",
+      "sha256": "c2e93431edd91e5f2a9177cda12c57e63ee54304d6e6191817c44733faa122a7",
       "executable": false
     },
     "tests/satchel/calendar-journey.test.mjs": {
@@ -5708,7 +5708,7 @@
       "executable": false
     },
     "tests/satchel/trust-fixture.mjs": {
-      "sha256": "a7598f81338bb3e99708b7235474e22896f2ba84e143f53fe8b29aea1c5366ed",
+      "sha256": "58cca846c5350d175f93ce4581f02485dbdb926f6ae1a5ca6fc891399a0b6479",
       "executable": false
     },
     "tests/satchel/trust-history.test.mjs": {
@@ -5744,7 +5744,7 @@
       "executable": false
     },
     "tests/satchel/trust-transfer.test.mjs": {
-      "sha256": "c89dd02db84c8c3357e541ceeb7438200720e49e8bdd0cba513b55c5a09aea2f",
+      "sha256": "a7ef148df3e74a3927c9234e9c77436bce477db5f83a446a15f9246fc968ee17",
       "executable": false
     },
     "tests/satchel/trust.test.mjs": {
