@@ -38,10 +38,18 @@ export function StaffReminderDefaults({run,tick}:{run:Run;tick:number}){
 }
 export function StaffReminders({run,tick,matterOnly,open}:{run:Run;tick:number;matterOnly:boolean;open:(reminder:Row,tab:string)=>void}){
  const [reminders,setReminders]=useState<Row[]>([]);
- useEffect(()=>{api('/staff-reminders').then(setReminders).catch(e=>run(async()=>{throw e;}));},[tick]);
+ useEffect(()=>{
+  let active=true;
+  const refresh=()=>api('/staff-reminders').then(list=>{if(active)setReminders(list);}).catch(e=>{
+   if(active){setReminders([]);void run(async()=>{throw e;});}
+  });
+  void refresh();
+  const timer=window.setInterval(refresh,60_000);
+  return()=>{active=false;window.clearInterval(timer);};
+ },[tick]);
  const act=(r:Row,action:string)=>run(()=>api('/staff-reminders/'+r.id+'/actions',{action,...(action==='snooze'?{minutes:15}:{})}),
   action==='snooze'?'Reminder snoozed for 15 minutes':'Reminder dismissed');
- return <section className="panel"><h2>Your reminders</h2>
+ return <div className="grid"><section className="panel"><h2>Your reminders</h2>
   {!reminders.length&&<Empty>No reminders.</Empty>}
   {reminders.map(r=>{const tab=matterOnly?'Matters':r.kind==='task'?'Tasks':'Calendar';return <article className="record" key={r.id}>
    <strong>{r.title}</strong><p>{r.kind==='task'?'Task due':'Appointment'} {r.date}{r.kind==='appointment'&&` at ${r.time} (${r.timezone})`}</p>
@@ -51,5 +59,21 @@ export function StaffReminders({run,tick,matterOnly,open}:{run:Run;tick:number;m
    <button type="button" onClick={()=>act(r,'snooze')}>Snooze 15 minutes</button>{' '}
    <button type="button" onClick={()=>act(r,'dismiss')}>Dismiss</button>
   </article>;})}
+ </section><TaskNotifications run={run} tick={tick}/></div>;
+}
+
+export function TaskNotifications({run,tick}:{run:Run;tick:number}){
+ const [notes,setNotes]=useState<Row[]>([]);
+ useEffect(()=>{
+  let active=true;
+  api('/notifications').then(list=>{if(active)setNotes(list);}).catch(e=>{
+   if(active)void run(async()=>{throw e;});
+  });
+  return()=>{active=false;};
+ },[tick]);
+ return <section className="panel"><h2>Your notifications</h2>
+  {!notes.length&&<Empty>No notifications.</Empty>}
+  {notes.map(n=><p key={n.id}>{n.message} {n.readAt?<small>read</small>:<button type="button"
+   onClick={()=>run(()=>api('/notifications/'+n.id+'/read',{}),'Marked read')}>Mark read</button>}</p>)}
  </section>;
 }

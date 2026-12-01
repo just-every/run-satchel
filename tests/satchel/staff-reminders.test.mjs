@@ -5,6 +5,7 @@ import {harness,open} from './harness.mjs';
 
 const ownerEmail='owner@example.test';
 const reminderMail=h=>h.mails.filter(message=>message.subject==='Satchel reminder');
+const taskMail=h=>h.mails.filter(message=>message.subject==='Satchel task notification');
 const inbox=(h,cookie)=>h.json('/staff-reminders',undefined,cookie);
 const reviewMail=h=>h.json('/providers/mail/review',{termsUrl:'https://mail.example.test/terms',confirmed:true},h.owner);
 async function addStaff(h,m,email,name){
@@ -155,7 +156,7 @@ test('CAL-011 native archives retain reminder settings and delivery history whil
   const third=await source.json(path,{title:'Third task',ownerEmail,dueDate:'2027-01-06'},source.owner);
   const appointment=await source.json('/matters/'+m.id+'/appointments',{
    title:'Private strategy discussion',date:'2027-01-05',time:'11:00',timezone:'Etc/UTC',
-   durationMinutes:30,frequency:'once',reminder:{mode:'both',offsetMinutes:15},
+   durationMinutes:30,frequency:'once',attendees:[],reminder:{mode:'both',offsetMinutes:15},
   },source.owner);
   await source.json('/appointments/'+appointment.id+'/calendar-only',{calendarOnly:true},source.owner);
   await source.scheduled('2027-01-04T08:00:00Z');
@@ -164,6 +165,7 @@ test('CAL-011 native archives retain reminder settings and delivery history whil
   assert.deepEqual(reminderMail(source),[]);
   await source.json('/staff-reminders/'+delivery.id+'/actions',{action:'dismiss'},source.owner);
   await reviewMail(source);
+  await source.json('/tasks/'+second.id+'/assign',{email:ownerEmail,reason:'Firm coverage'},source.owner);
   assert.equal((await source.json(defaults,undefined,source.owner)).emailAuthorized,true);
 
   const backup=h=>h.request('/api/satchel/backup',undefined,h.owner).then(async response=>{
@@ -171,14 +173,17 @@ test('CAL-011 native archives retain reminder settings and delivery history whil
    return response.text();
   });
   const archive=await backup(source);
-  const reminderRows=value=>value.trim().split('\n').map(JSON.parse)
-   .filter(part=>/^s_(staff_reminder|appointment_calendar_only)/.test(part.table??''));
-  assert.deepEqual([...new Set(reminderRows(archive).map(part=>part.table))].sort(),[
+  const reminderRows=value=>value.trim().split('\n').map(JSON.parse).filter(part=>part.kind==='part')
+   .flatMap(part=>part.items).filter(item=>item.kind==='row'&&/^s_(staff_reminder|staff_task_notification_mail|appointment_calendar_only)/.test(item.table))
+   .map(item=>JSON.stringify(item)).sort();
+  assert.deepEqual([...new Set(reminderRows(archive).map(part=>JSON.parse(part).table))].sort(),[
    's_appointment_calendar_only','s_staff_reminder_defaults','s_staff_reminder_deliveries','s_staff_reminder_overrides',
+   's_staff_task_notification_mail',
   ]);
 
   restored=await harness({bindings:{OWNER_EMAIL:'other-firm@example.test'}});
   assert.deepEqual(await inbox(restored,restored.owner),[]);
+  await restored.json('/staff-reminders/'+delivery.id+'/actions',{action:'dismiss'},restored.owner,404);
   await restored.close();
   restored=await harness();
   const result=await restored.json('/restore',{archive,confirm:'RESTORE'},restored.owner);
@@ -189,10 +194,56 @@ test('CAL-011 native archives retain reminder settings and delivery history whil
   await restored.scheduled('2027-01-05T10:45:00Z');
   assert.deepEqual((await inbox(restored,restored.owner)).map(r=>[r.itemId,r.emailStatus]),[[second.id,'failed']]);
   assert.deepEqual(reminderMail(restored),[]);
+  assert.deepEqual(taskMail(restored),[]);
   await reviewMail(restored);
   await restored.restart();
   await restored.scheduled('2027-01-06T08:00:00Z');
   assert.equal((await inbox(restored,restored.owner))[0].itemId,third.id);
   assert.deepEqual(reminderMail(restored).map(mail=>mail.to),[[ownerEmail]]);
  }finally{await restored?.close();await source.close();}
+});
+
+test('CAL-011 email follows the current task owner for assignments and newly completed prerequisites',async()=>{
+ const h=await harness();
+ try{
+  const m=await open(h,'Privileged discovery');
+  const formerEmail='former@example.test', currentEmail='current@example.test';
+  const former=await addStaff(h,m,formerEmail,'Former owner');
+  const current=await addStaff(h,m,currentEmail,'Current owner');
+  const tasks='/matters/'+m.id+'/tasks';
+  const prerequisite=await h.json(tasks,{title:'Verify private exhibit'},h.owner);
+  const task=await h.json(tasks,{
+   title:'Prepare privileged filing',ownerEmail:formerEmail,prerequisites:[prerequisite.id],
+   reminder:{mode:'both',offsetMinutes:60},
+  },h.owner);
+  await h.scheduled(Date.now());
+  assert.deepEqual(taskMail(h),[]);
+  assert.equal((await h.json('/notifications',undefined,former))[0].taskId,task.id);
+  await reviewMail(h);
+  const assign='/tasks/'+task.id+'/assign';
+  const temporary=await h.json(assign,{email:currentEmail,reason:'Temporary coverage',revision:task.revision},h.owner);
+  await h.json(assign,{email:formerEmail,reason:'Original coverage restored',revision:temporary.revision},h.owner);
+  await h.restart();
+  const dispatch=()=>h.scheduled(Date.now()+1_000);
+  await Promise.all([dispatch(),dispatch()]);
+  assert.deepEqual(taskMail(h).map(mail=>mail.to),[[formerEmail]]);
+  await h.json(assign,{email:currentEmail,reason:'Final coverage'},h.owner);
+  await dispatch();
+
+  const outcomes=await Promise.all([1,2].map(()=>h.request('/api/satchel/tasks/'+prerequisite.id+'/complete',{
+   evidence:'Verified in case file',
+  },h.owner)));
+  assert.deepEqual(outcomes.map(response=>response.status).sort(),[200,409]);
+  await dispatch();
+  assert.match((await h.json('/notifications',undefined,current))[0].message,/ready to start/);
+  assert.deepEqual(taskMail(h).map(mail=>mail.to),[[formerEmail],[currentEmail],[currentEmail]]);
+  await h.restart();
+  await dispatch();
+  assert.equal(taskMail(h).length,3);
+  for(const mail of taskMail(h)){
+   assert.equal(mail.text,h.origin+'/app?reminders=1');
+   assert.ok(!mail.html);
+  }
+  assert.deepEqual(reminderMail(h),[]);
+ }finally{await h.close();}
 });

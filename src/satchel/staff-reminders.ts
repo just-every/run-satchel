@@ -1,6 +1,7 @@
 import {matterScopeFor} from './matter-scope';
-import {atomic, audit, human, insist, integer, need, rows, stmt, type Actor, type Data} from './model';
+import {atomic, audit, human, id, insist, integer, need, now, rows, stmt, type Actor, type Data} from './model';
 import {staffReminderMailAuthorized} from './providers';
+import {guard} from './trust-guards';
 
 type Kind = 'task' | 'appointment';
 const modes = ['off', 'workspace', 'both'];
@@ -20,6 +21,21 @@ export function reminderOverride(db: D1Database, kind: Kind, itemId: string, bod
 
 export function reminderOverrideJson(row: Data) {
  return row.reminder_mode ? {mode: row.reminder_mode, offsetMinutes: row.reminder_offset} : null;
+}
+
+export function taskNotificationWrites(db:D1Database,taskId:string,recipient:string,message:string,prerequisiteId:string|null=null) {
+ const notificationId=id();
+ return [
+  ...(prerequisiteId===null?[stmt(db,`UPDATE s_staff_task_notification_mail SET status='skipped'
+   WHERE status='queued' AND prerequisite_id IS NULL AND notification_id IN
+   (SELECT id FROM s_task_notifications WHERE task_id=?)`,taskId)]:[]),
+  stmt(db,'INSERT INTO s_task_notifications(id,task_id,recipient,message,created_at) VALUES(?,?,?,?,?)',notificationId,taskId,recipient,message,now()),
+  stmt(db,`INSERT INTO s_staff_task_notification_mail(notification_id,prerequisite_id,status)
+   SELECT ?,?,CASE WHEN ${staffReminderMailAuthorized} AND COALESCE(
+    (SELECT mode FROM s_staff_reminder_overrides WHERE kind='task' AND item_id=?),
+    (SELECT mode FROM s_staff_reminder_defaults WHERE kind='task'))='both' THEN 'queued' ELSE 'off' END`,
+    notificationId,prerequisiteId,taskId),
+ ];
 }
 
 export async function reminderDefaults(db: D1Database, actor: Actor) {
@@ -45,13 +61,18 @@ export async function saveReminderDefaults(db: D1Database, actor: Actor, body: D
 
 // Use ordinary matter access at claim time. Temporary ethical-wall access does
 // not authorize automation. The inbox also rechecks current access on every read.
-export function staffReminderAccess(source: string, channel: 'person' | 'agent') {
+function sourceDocumentAccess(document:string,version:string) {
+ return `(${document} IS NULL OR EXISTS(SELECT 1 FROM s_documents d
+  WHERE d.id=${document} AND d.erased_at IS NULL AND d.current_version=${version}
+  AND (d.visibility='matter' OR d.created_by=o.email OR o.role='owner')))`;
+}
+
+export function staffReminderAccess(source: string, channel: 'person' | 'agent', includePrerequisite=false) {
  return `EXISTS(SELECT 1 FROM oa_operators o LEFT JOIN s_members m ON m.email=o.email
   WHERE o.email=${source}.recipient AND o.status='active' AND (o.role='owner' OR (m.active=1 AND m.role<>'client'))
   AND ${matterScopeFor(source+'.matter_id', 'o.role', 'o.email', "'"+channel+"'")}
-  AND (${source}.document_id IS NULL OR EXISTS(SELECT 1 FROM s_documents d
-   WHERE d.id=${source}.document_id AND d.erased_at IS NULL AND d.current_version=${source}.document_version
-   AND (d.visibility='matter' OR d.created_by=o.email OR o.role='owner'))))`;
+  AND ${sourceDocumentAccess(source+'.document_id',source+'.document_version')}
+  ${includePrerequisite?'AND '+sourceDocumentAccess(source+'.prerequisite_document_id',source+'.prerequisite_document_version'):''})`;
 }
 
 export const sameReminderSource = (source: string, delivery: string) =>
@@ -62,8 +83,8 @@ export async function myStaffReminders(db: D1Database, actor: Actor) {
  human(actor); need(actor, 'owner', 'lawyer', 'assistant', 'trust_officer', 'billing', 'accountant');
  const list = await rows(db, `SELECT r.*,s.title,s.matter_id,s.event_date,s.event_time,s.timezone
   FROM s_staff_reminder_deliveries r JOIN s_staff_reminder_sources s ON ${sameReminderSource('s','r')}
-  WHERE r.recipient=? AND r.dismissed_at IS NULL AND r.snoozed_until IS NULL AND ${staffReminderAccess('s','person')}
-  ORDER BY r.shown_at DESC,r.id`, actor.email);
+  WHERE r.recipient=? AND r.dismissed_at IS NULL AND (r.snoozed_until IS NULL OR r.snoozed_until<=?)
+  AND ${staffReminderAccess('s','person')} ORDER BY r.shown_at DESC,r.id`, actor.email,Date.now());
  return list.map(r => ({
   id: r.id, kind: r.kind, itemId: r.item_id, matterId: r.matter_id, title: r.title,
   date: r.event_date, time: r.event_time, timezone: r.timezone, emailStatus: r.email_status,
@@ -76,10 +97,15 @@ export async function actOnStaffReminder(db: D1Database, actor: Actor, reminderI
  insist(body.action === 'dismiss' || body.action === 'snooze', 'Choose snooze or dismiss');
  const at = Date.now();
  const snoozedUntil = body.action === 'snooze' ? at + integer(body.minutes, 'Snooze minutes', 1, 10080)*60000 : null;
- const r = await stmt(db, `UPDATE s_staff_reminder_deliveries AS r SET snoozed_until=?,dismissed_at=?
-  WHERE id=? AND recipient=? AND dismissed_at IS NULL AND EXISTS(
-   SELECT 1 FROM s_staff_reminder_sources s WHERE ${sameReminderSource('s','r')} AND ${staffReminderAccess('s','person')})`,
-  snoozedUntil, body.action === 'dismiss' ? at : null, reminderId, actor.email).run();
- insist(r.meta.changes, 'Reminder not found', 404);
+ const match=`SELECT s.matter_id FROM s_staff_reminder_deliveries r
+  JOIN s_staff_reminder_sources s ON ${sameReminderSource('s','r')}
+  WHERE r.id=? AND r.recipient=? AND r.dismissed_at IS NULL AND ${staffReminderAccess('s','person')}`;
+ const reminder=await stmt(db,match,reminderId,actor.email).first<Data>();
+ insist(reminder,'Reminder not found',404);
+ await atomic(db,actor,[guard(db,`EXISTS(${match})`,reminderId,actor.email),
+  stmt(db,'UPDATE s_staff_reminder_deliveries SET snoozed_until=?,dismissed_at=? WHERE id=?',
+   snoozedUntil,body.action==='dismiss'?at:null,reminderId),
+  audit(db,actor,body.action==='snooze'?'staff_reminder.snoozed':'staff_reminder.dismissed',reminderId,
+   JSON.stringify({matterId:reminder.matter_id,snoozedUntil}))]);
  return {id: reminderId, snoozedUntil: snoozedUntil === null ? null : new Date(snoozedUntil).toISOString(), dismissed: body.action === 'dismiss'};
 }

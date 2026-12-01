@@ -11,7 +11,7 @@ async function outcome(db:D1Database,d:Data,claim:string,status:string,provider:
  await db.batch([stmt(db,"UPDATE s_reminder_deliveries SET status=?,provider=?,provider_id=?,detail=? WHERE id=? AND claim=? AND status='sending'",status,provider,providerId,detail,d.id,claim),audit(db,{id:'scheduled-reminders',email:'scheduler',role:'system',channel:'automation'},'deadline.reminder_result',d.id,JSON.stringify({recipient:d.recipient,status,provider,providerId,detail}))]);
 }
 export async function runReminders(env:Bindings,at=Date.now()){
- await Promise.all([runDeadlineReminders(env,at),runStaffReminders(env,at)]);
+ await Promise.all([runDeadlineReminders(env,at),runStaffReminders(env,at),runTaskNotificationMail(env,at)]);
 }
 
 async function runDeadlineReminders(env:Bindings,at:number){
@@ -49,6 +49,35 @@ async function runDeadlineReminders(env:Bindings,at:number){
 }
 
 const minute=60_000,day=1440*minute;
+async function sendStaffMail(env:Bindings,deliveryId:string,recipient:string,subject:string){
+ try{
+  const sender=operatorMail(env);
+  if(!sender||!env.MAIL_FROM)return 'failed';
+  const result=await sender.send({deliveryId,from:env.MAIL_FROM,to:[recipient],
+   subject,text:new URL('/app?reminders=1',env.AUTH_ORIGIN).href,html:'',headers:{}});
+  return result.status==='accepted'||result.status==='development'||result.status==='uncertain'?result.status:'failed';
+ }catch{return 'uncertain';}
+}
+
+async function runTaskNotificationMail(env:Bindings,at:number){
+ const db=env.DB;
+ await stmt(db,"UPDATE s_staff_task_notification_mail SET status='uncertain' WHERE status='sending' AND claimed_at<=?",at-10*minute).run();
+ const pending=await rows(db,`SELECT s.id,s.recipient FROM s_staff_task_notification_mail m
+  JOIN s_staff_task_notification_sources s ON s.id=m.notification_id
+  WHERE m.status='queued' AND s.created_at<=? ORDER BY s.created_at,s.id LIMIT 50`,new Date(at).toISOString());
+ for(const notice of pending){
+  const claim=await stmt(db,`UPDATE s_staff_task_notification_mail SET
+   status=CASE WHEN ${staffReminderMailAuthorized} AND EXISTS(
+    SELECT 1 FROM s_staff_task_notification_sources s WHERE s.id=notification_id
+    AND s.task_status='open' AND s.owner_email=s.recipient AND s.mode='both' AND ${staffReminderAccess('s','agent',true)}
+   ) THEN 'sending' ELSE 'skipped' END,claimed_at=?
+   WHERE notification_id=? AND status='queued' RETURNING status`,at,notice.id).first<string>('status');
+  if(claim!=='sending')continue;
+  const status=await sendStaffMail(env,notice.id,notice.recipient,'Satchel task notification');
+  await stmt(db,"UPDATE s_staff_task_notification_mail SET status=? WHERE notification_id=? AND status='sending'",status,notice.id).run();
+ }
+}
+
 async function runStaffReminders(env:Bindings,at:number){
  const db=env.DB;
  await db.batch([
@@ -83,15 +112,7 @@ async function runStaffReminders(env:Bindings,at:number){
    deliveryId,scheduledFor,at,s.kind,s.item_id,s.occurrence,s.recipient,
    s.event_date,s.event_time,s.timezone,s.mode,s.offset_minutes).first<string>('email_status');
   if(claim!=='sending')continue;
-  let status='failed';
-  try{
-   const sender=operatorMail(env);
-   if(sender&&env.MAIL_FROM){
-    const result=await sender.send({deliveryId,from:env.MAIL_FROM,to:[s.recipient],
-     subject:'Satchel reminder',text:new URL('/app?reminders=1',env.AUTH_ORIGIN).href,html:'',headers:{}});
-    status=result.status==='accepted'||result.status==='development'||result.status==='uncertain'?result.status:'failed';
-   }
-  }catch{status='uncertain';}
+  const status=await sendStaffMail(env,deliveryId,s.recipient,'Satchel reminder');
   await stmt(db,"UPDATE s_staff_reminder_deliveries SET email_status=? WHERE id=? AND email_status='sending'",status,deliveryId).run();
  }
 }
