@@ -10,7 +10,7 @@ The principal uses **Move in** to add contacts to the firm's conflict-search reg
 
 Satchel uses `FV-<Project ID>` when the project number is blank. It keeps the calendar date shown in Filevine and closes matters whose phase matches the archived phase names you supplied. Client names come from the report and are recorded per project because this report shape contains no client IDs. Replaying an unchanged project keeps the existing matter. Changed source rows and number collisions require reconciliation. The import covers the project register. Documents, tasks, billing, and other history require separate exports. [Example Filevine CSV](../fixtures/filevine-list-of-projects.csv)
 
-## Prepare the Clio contacts file
+## Prepare the contacts file
 
 Use UTF-8 CSV with these four headers, even where cells are empty:
 

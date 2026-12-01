@@ -116,7 +116,7 @@
   ],
   "files": {
     ".github/satchel-shards.json": {
-      "sha256": "0daae8419b924dce1f64d39a4f769330121bb162d4138ec0c33742554ffd8a5e",
+      "sha256": "621841b641cfe3fa87e35377a7adb9a90a284a4c728031e37eaba63645d0ccb4",
       "executable": false
     },
     ".github/workflows/rer-managed.yml": {
@@ -256,7 +256,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "4c5974e010f3faacaa2406bf828f93cfa074e4608d8417437c34a945ed5f1737",
+      "sha256": "bec29a4fb56943e68f2379c021a32394c0fe50a6aef309cb73cf73d8e3842fb2",
       "executable": false
     },
     "docs/session-security.md": {
@@ -3956,7 +3956,7 @@
       "executable": false
     },
     "src/satchel/imports/native.ts": {
-      "sha256": "ea44de2b39c0e9b8da6003c0488bea7262fa27b51ccb38da99eaa80a81a87ecc",
+      "sha256": "4781e9c24a00db3a022670c1b71960c060c38e1109150df32e03b684ae29da5a",
       "executable": false
     },
     "src/satchel/imports/package.ts": {
@@ -4940,7 +4940,7 @@
       "executable": false
     },
     "src/ui/migration.tsx": {
-      "sha256": "b7732e88124e902da7b302be537cbfb5cf0096459d667ec07937141e3b9f0132",
+      "sha256": "24481738b9083e334dc3657f10ce1b74f877cc1d5ea78069e53d3ddd0c27d4dc",
       "executable": false
     },
     "src/ui/move-in.tsx": {
@@ -5345,6 +5345,10 @@
     },
     "tests/satchel/fee-plans.test.mjs": {
       "sha256": "2a3cbd589e029542ed3024833df08abdea4165c6c6a58f0b21ba5fef38e668e7",
+      "executable": false
+    },
+    "tests/satchel/filevine-import.test.mjs": {
+      "sha256": "0f19e4e8f52cd2b2d116ca9277753b3538703bd15b703650ce3856710fe87dac",
       "executable": false
     },
     "tests/satchel/fixtures/synthetic-video.mp4": {

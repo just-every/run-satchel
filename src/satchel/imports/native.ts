@@ -34,6 +34,7 @@ export async function applyNative(db:D1Database,actor:Actor,job:Data,p:MovePacka
   insist(client,'Repair the unmatched client before importing this matter',409);
   const conflict=await stmt(db,'SELECT client,adverse FROM s_conflicts WHERE id=? AND actor=?',review.conflictId??'',actor.email).first<Data>();
   const adverse=p.filevine?text(review.adverse,'Adverse party reviewed for this Filevine project',200):v.adverse_party;
+  if(p.filevine)insist(review.sourceId===r.id,'Review the current Filevine project before importing',409);
   insist(conflict&&conflict.client===client.name&&conflict.adverse===adverse,'Run and review a fresh conflict search for this matter',409);
   const fields=v.fields?JSON.parse(v.fields):{caseNumber:v.case_number??undefined};
   writes.push(...await importedMatterProfile(db,actor,target,v.practice_code??'',fields,{account:p.account,sourceId:r.id,job:job.id,sourceHash:r.hash}));

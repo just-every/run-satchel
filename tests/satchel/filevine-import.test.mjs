@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { chromium } from '@playwright/test';
+import { harness } from './harness.mjs';
+
+const filename = 'filevine-list-of-projects.csv';
+const fixture = await readFile(new URL('../../fixtures/' + filename, import.meta.url), 'utf8');
+const valid = fixture.slice(0, fixture.lastIndexOf('\nHarbor & Pine Law,78434001,') + 1).replaceAll('\n', '\r\n');
+const report = (csv, archivedPhases) => ({
+  schema: 'satchel-filevine-projects-v1',
+  filevine: { filename, csv, archivedPhases },
+});
+
+test('Filevine project CSV previews source rows, imports reviewed native matters, and isolates replay and originals by firm', async () => {
+  const firm = await harness();
+  let other;
+  const asOwner = (op, body, status) => firm.json('/migration/' + op, body, firm.owner, status);
+  const preview = (csv, archivedPhases) => asOwner('preview', { package: report(csv, archivedPhases) });
+  try {
+    const rejected = await preview(fixture);
+    assert.ok(rejected.errors.some(error => /line 17: Duplicate Project ID/.test(error)));
+    assert.ok(rejected.errors.some(error => /line 18: Create Date must be a valid Filevine date/.test(error)));
+    assert.ok(rejected.errors.some(error => /line 19: Client Full Name is required/.test(error)));
+    await asOwner('commit', { package: report(fixture), fingerprint: rejected.fingerprint }, 409);
+    const mixedOrg = await preview(valid.replace('Harbor & Pine Law,78434002', 'Another Filevine Org,78434002'));
+    assert.ok(mixedOrg.errors.some(error => /line 3: Export one Filevine organization/.test(error)));
+
+    const customArchive = await preview(valid.replaceAll(',Archived,', ',Inactive Cases,'), ['Inactive Cases']);
+    assert.equal(customArchive.rows.find(row => row.sourceId === '78434002').statusAtSource, 'closed');
+    const plan = await preview(valid);
+    assert.equal(plan.provider, 'Filevine');
+    assert.deepEqual(plan.errors, []);
+    assert.equal(plan.counts.matters.package, 14);
+    assert.equal(plan.rows.find(row => row.sourceId === '78434003').number, 'FV-78434003');
+    assert.deepEqual(plan.sourceFiles, [{ name: filename, size: Buffer.byteLength(valid), sha256: createHash('sha256').update(valid).digest('hex') }]);
+    assert.equal((await firm.json('/migration', undefined, firm.owner)).jobs.length, 0);
+    assert.equal((await firm.json('/state', undefined, firm.owner)).matters.length, 0);
+    await firm.json('/migration/preview', { package: report(valid) }, '', 401);
+    const staffEmail = ['filevine-staff', 'example.test'].join('@');
+    await firm.json('/team', { email: staffEmail, name: 'Associate', role: 'lawyer' }, firm.owner);
+    await firm.json('/team/invite', { email: staffEmail }, firm.owner);
+    const lawyer = await firm.login(staffEmail);
+    await firm.json('/migration/preview', { package: report(valid) }, lawyer, 403);
+    await asOwner('commit', { package: report(valid.replace('Storefront fall', 'Changed title')), fingerprint: plan.fingerprint }, 409);
+    let checkpoint = await asOwner('commit', { package: report(valid), fingerprint: plan.fingerprint });
+    const id = checkpoint.job.id;
+    while (checkpoint.next?.kind === 'contacts') checkpoint = await asOwner('resume', { id });
+    await firm.restart();
+    checkpoint = await asOwner('status', { id });
+    assert.equal(checkpoint.next.sourceId, '78434001');
+    await asOwner('resume', { id }, 400);
+
+    const wrong = await firm.json('/conflicts', { client: 'Unrelated client', adverse: 'Horizon Transit Co.' }, firm.owner);
+    const review = { adverse: 'Horizon Transit Co.', confirmed: true, reviewNote: 'Reviewed client and adverse party against the source project.' };
+    const wrongClient = await asOwner('resume', { id, review: { ...review, sourceId: checkpoint.next.sourceId, conflictId: wrong.id } }, 409);
+    assert.match(wrongClient.error, /fresh conflict search/);
+    let priorReview;
+    while (checkpoint.next) {
+      if (priorReview) {
+        const stale = await asOwner('resume', { id, review: priorReview }, 409);
+        assert.match(stale.error, /current Filevine project/);
+      }
+      const search = await firm.json('/conflicts', { client: checkpoint.next.client, adverse: review.adverse }, firm.owner);
+      priorReview = { ...review, sourceId: checkpoint.next.sourceId, conflictId: search.id };
+      checkpoint = await asOwner('resume', { id, review: priorReview });
+    }
+    assert.equal(checkpoint.job.state, 'completed');
+    const native = (await firm.json('/state', undefined, firm.owner)).matters;
+    assert.equal(native.length, 14);
+    const first = native.find(row => row.matter_number === 'PI-2024-011');
+    assert.equal(first.title, 'Ramos, bicycle collision');
+    assert.equal(first.client, 'Lucía Ramos');
+    assert.equal(first.opened_at, '2024-02-29T00:00:00.000Z');
+    assert.equal(first.adverse, review.adverse);
+    assert.equal(native.find(row => row.matter_number === 'EST-2023-052').lifecycle_status, 'closed');
+    assert.equal(native.find(row => row.matter_number === 'EMP-2025-004').title, 'O’Connor "on-call" claim');
+    assert.equal(native.find(row => row.matter_number === 'FV-78434003').client, 'Mason & Finch, LLC');
+    const history = await firm.json('/matters/' + first.id + '/migration', undefined, firm.owner);
+    const row = JSON.parse(history.sources.find(source => source.kind === 'matters').source_json);
+    assert.equal(JSON.parse(row.source_cells)['Intake Summary'], 'Client called from "La Estrella", the repair shop.');
+    assert.equal((await asOwner('source', { id })).source.csv, valid);
+
+    const replay = await preview(valid);
+    assert.ok(replay.rows.every(row => row.status === 'imported'));
+    assert.equal((await asOwner('commit', { package: report(valid), fingerprint: replay.fingerprint })).job.id, id);
+    assert.equal((await asOwner('resume', { id })).job.state, 'completed');
+    assert.equal((await firm.json('/state', undefined, firm.owner)).matters.length, 14);
+    const changed = await preview(valid.replace('Ramos, bicycle collision', 'Changed project name'));
+    assert.ok(changed.errors.some(error => /line 2 .*source changed/.test(error)));
+    assert.ok((await asOwner('reconcile', { id })).report.gaps.length, 'A project report cannot approve a whole-firm cutover');
+
+    other = await harness({ bindings: { OWNER_EMAIL: ['other-firm', 'example.test'].join('@') } });
+    await firm.json('/migration/source', { id }, other.owner, 401);
+    await other.json('/migration/source', { id }, other.owner, 404);
+    await other.json('/matters/' + first.id + '/migration', undefined, other.owner, 404);
+    const otherPlan = await other.json('/migration/preview', { package: report(valid) }, other.owner);
+    assert.deepEqual(otherPlan.errors, []);
+    assert.ok(otherPlan.rows.every(row => row.status === 'pending'));
+    assert.equal((await other.json('/state', undefined, other.owner)).matters.length, 0);
+  } finally {
+    await other?.close();
+    await firm.close();
+  }
+});
+
+test('the Move in screen uploads, reviews and downloads a Filevine report', async () => {
+  const firm = await harness();
+  let browser;
+  try {
+    browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(15_000);
+    await page.goto(firm.origin + '/signin');
+    const ownerEmail = ['owner', 'example.test'].join('@');
+    await page.getByLabel('Email').fill(ownerEmail);
+    await page.getByRole('button', { name: 'Email a sign-in link' }).click();
+    await page.getByText('a sign-in link is on its way').waitFor();
+    const mail = firm.mails.toReversed().find(message => message.to.includes(ownerEmail));
+    const link = (mail.text ?? mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
+    await page.goto(link);
+    await page.getByRole('button', { name: 'Confirm' }).click();
+    await page.getByLabel('Your name').fill('Test Principal');
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Finish setup' }).click();
+    await page.getByRole('button', { name: 'Move in', exact: true }).click();
+
+    const csv = valid.split('\r\n').slice(0, 2).join('\r\n') + '\r\n';
+    await page.getByLabel('Filevine List of Projects CSV').setInputFiles({ name: filename, mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await page.getByRole('button', { name: 'Preview whole firm move' }).click();
+    const projects = page.getByRole('table', { name: 'Filevine projects' });
+    await projects.getByRole('cell', { name: 'Lucía Ramos' }).waitFor();
+    await projects.getByRole('cell', { name: '2024-02-29' }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await page.getByRole('button', { name: 'Commit reviewed package' }).click();
+    await page.getByRole('button', { name: 'Apply next source record' }).click();
+    await page.getByLabel('Adverse party from the project file').fill('Horizon Transit Co.');
+    await page.getByRole('button', { name: 'Search conflicts for next matter' }).click();
+    await page.getByLabel('Conflict conclusion and clearance').fill('Reviewed source project and firm conflicts.');
+    await page.getByRole('checkbox', { name: 'I reviewed the source matter, every match and my authority to open it.' }).check();
+    await page.getByRole('button', { name: 'Import reviewed source matter' }).click();
+    await page.getByText('completed · 2 of 2 records').waitFor();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download original Filevine CSV' }).click();
+    const download = await downloading;
+    assert.equal(download.suggestedFilename(), filename);
+    assert.equal(await readFile(await download.path(), 'utf8'), csv);
+  } finally {
+    await browser?.close();
+    await firm.close();
+  }
+});
