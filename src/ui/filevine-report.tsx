@@ -18,14 +18,16 @@ export function FilevineReportInput({ run, change }: { run: Run; change: (report
 }
 
 export function FilevineProjects({ preview }: { preview: Row }) {
-  return <div className="table-scroll"><table>
+  return <><p>These counts cover this CSV. A project report cannot reconcile a whole-firm cutover.</p>
+  <p>Source fields kept in history only: {preview.filevineRetainedFields.join(', ')}.</p>
+  <div className="table-scroll"><table>
     <caption>Filevine projects</caption>
     <thead><tr><th scope="col">Matter</th><th scope="col">Client</th><th scope="col">Opened</th><th scope="col">Filevine phase</th><th scope="col">Satchel status</th><th scope="col">Import</th></tr></thead>
     <tbody>{preview.rows.filter((row: Row) => row.kind === 'matters').map((row: Row) => <tr key={row.sourceId}>
       <th scope="row">{row.number} · {row.title}</th>
       <td>{row.client}</td><td>{row.openedAt.slice(0, 10)}</td><td>{row.sourcePhase}</td><td>{row.statusAtSource}</td><td>{row.status}</td>
     </tr>)}</tbody>
-  </table></div>;
+  </table></div></>;
 }
 
 export function downloadFilevineReport(report: FilevineReport) {

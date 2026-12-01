@@ -29,8 +29,8 @@ export const money=(v:unknown,label:string)=>{const s=String(v);insist(/^\d{1,12
 export function timestamp(v:unknown,label:string){const s=text(v,label,40);insist(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===(s.includes('.')?s:s.slice(0,-1)+'.000Z'),`${label} must be a UTC timestamp`);return s;}
 export function parsePackage(input:unknown){
  insist(input&&typeof input==='object'&&!Array.isArray(input),'Supply a prepared migration package');
- const filevine=(input as Data).schema===filevineSchema;
- const p=filevine?filevinePackage((input as Data).filevine,columns):(input as Data).schema==='satchel-mycase-v1'?prepareMyCase(input as Data,columns) as unknown as MovePackage:(input as Data).schema==='satchel-smokeball-v1'?smokeballPackage(input as Data,columns):input as MovePackage;
+ const filevine=(input as Data).schema===filevineSchema?filevinePackage((input as Data).filevine,columns):undefined;
+ const p=filevine?.movePackage??((input as Data).schema==='satchel-mycase-v1'?prepareMyCase(input as Data,columns) as unknown as MovePackage:(input as Data).schema==='satchel-smokeball-v1'?smokeballPackage(input as Data,columns):input as MovePackage);
  insist(['satchel-clio-v1','satchel-mycase-v1','satchel-smokeball-v1',filevineSchema].includes(p.schema),'Use a supported Clio, MyCase, Smokeball or Filevine export schema');
  insist(p.schema==='satchel-mycase-v1'||!p.mycase,'MyCase source envelope requires its own schema');
  text(p.account,'Source account reference',100);
@@ -120,5 +120,5 @@ export function parsePackage(input:unknown){
  for(const r of [...byKind('time'),...byKind('expenses'),...byKind('fees'),...byKind('financial')])if(r.value.invoice_id)references.push({row:r,kind:'invoices',id:r.value.invoice_id});
  for(const r of byKind('financial')){references.push({row:r,kind:'contacts',id:p.clientRepairs[r.value.client_id]??r.value.client_id});references.push({row:r,kind:'documents',id:r.value.document_id});}
  for(const k of ['billedCents','unbilledCents','arCents','trustCents'])money(p.balances[k],k);
- return {package:p,records,files,references,errors,warnings,fingerprint:sha256(canonicalJson(p)),kinds:kindsFor(p),mappingVersion:p.mycase?`${p.schema}:${p.mycase.mappingRevision}`:p.schema+(p.mappingRevision?':'+p.mappingRevision:''),columns,contactIds,matterIds};
+ return {package:p,records,files,references,errors,warnings,fingerprint:sha256(canonicalJson(p)),kinds:kindsFor(p),mappingVersion:p.mycase?`${p.schema}:${p.mycase.mappingRevision}`:p.schema+(p.mappingRevision?':'+p.mappingRevision:''),columns,contactIds,matterIds,filevineRetainedFields:filevine?.retainedFields};
 }

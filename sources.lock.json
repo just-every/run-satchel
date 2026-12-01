@@ -256,7 +256,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "bec29a4fb56943e68f2379c021a32394c0fe50a6aef309cb73cf73d8e3842fb2",
+      "sha256": "7e5ffcff62b985b7c20379bfc64fb9bd4aa2140e92e2e261030f3b7afec1751d",
       "executable": false
     },
     "docs/session-security.md": {
@@ -284,7 +284,7 @@
       "executable": false
     },
     "fixtures/filevine-list-of-projects.csv": {
-      "sha256": "892e2dfbb31f49462b18a90b57b98e8e07dab212283bcb2e80dc5d9a2dfb85be",
+      "sha256": "0dc204ccdd8ce73d80f6d0db5da03b3e575d57b36c18fc3fc88d33d115f58691",
       "executable": false
     },
     "fixtures/ledes/Ledes213.xsd": {
@@ -3936,7 +3936,7 @@
       "executable": false
     },
     "src/satchel/imports/filevine.ts": {
-      "sha256": "728e79ca081d237d35ab917c77c3476b3ec8500cd28605b6b7defb22de24e87c",
+      "sha256": "88fa85006919a73c855324685fa60d24b5de264155e0d11420dad5f0d9b95dcf",
       "executable": false
     },
     "src/satchel/imports/ics.ts": {
@@ -3956,11 +3956,11 @@
       "executable": false
     },
     "src/satchel/imports/native.ts": {
-      "sha256": "4781e9c24a00db3a022670c1b71960c060c38e1109150df32e03b684ae29da5a",
+      "sha256": "2567db0acfe51349a920e08dc2b2af8102dd0973bfa755014eb4c85bc3e03891",
       "executable": false
     },
     "src/satchel/imports/package.ts": {
-      "sha256": "6212068662701954ad9b532ee212e301922a205ebe85d5559ec665deffea521f",
+      "sha256": "5c38638fe1fac0b92fcd80e3bb678560993f227b2e3c1953ef29cca25d56a835",
       "executable": false
     },
     "src/satchel/imports/smokeball.ts": {
@@ -4144,7 +4144,7 @@
       "executable": false
     },
     "src/satchel/matters.ts": {
-      "sha256": "03ec834dad8370dbbf455c65f75a0fd0b2cb525fcc765457327a1d64311810ad",
+      "sha256": "afc57a214105d9c352c9ace661c7226173894296824598f784c309787742dc01",
       "executable": false
     },
     "src/satchel/microsoft-authority.ts": {
@@ -4164,7 +4164,7 @@
       "executable": false
     },
     "src/satchel/migration.ts": {
-      "sha256": "f8115511ebd7e9fd1666b625f6552b5e77b07c876961ed1b05909de087c57a71",
+      "sha256": "89b86dffe38d7e264c4860e7b65e6b5c649ffee2d31eb66979ddbf887d2c6fb6",
       "executable": false
     },
     "src/satchel/model.ts": {
@@ -4848,7 +4848,7 @@
       "executable": false
     },
     "src/ui/filevine-report.tsx": {
-      "sha256": "f93eb84356166f47e2f73778bdd4b0700eb2ea47606a256cacdeef5dc09db7b1",
+      "sha256": "82a59c972c1c20d34226d03fd3d06f2a9932c238df33a910e3b873ee59e43378",
       "executable": false
     },
     "src/ui/firm.tsx": {
@@ -4940,7 +4940,7 @@
       "executable": false
     },
     "src/ui/migration.tsx": {
-      "sha256": "24481738b9083e334dc3657f10ce1b74f877cc1d5ea78069e53d3ddd0c27d4dc",
+      "sha256": "93c465f2aebf1d1355e9908de5a01908db557d686538905a7e2c037c8431764e",
       "executable": false
     },
     "src/ui/move-in.tsx": {
@@ -5348,7 +5348,7 @@
       "executable": false
     },
     "tests/satchel/filevine-import.test.mjs": {
-      "sha256": "0f19e4e8f52cd2b2d116ca9277753b3538703bd15b703650ce3856710fe87dac",
+      "sha256": "f4440c73a300e8983b8ddfb8f9d35ef1ee01c33a38f5c7e8ef1c8bd60df51c42",
       "executable": false
     },
     "tests/satchel/fixtures/synthetic-video.mp4": {

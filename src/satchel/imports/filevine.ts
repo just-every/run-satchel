@@ -6,6 +6,7 @@ import type { Kind, MovePackage } from './package';
 export const filevineSchema = 'satchel-filevine-projects-v1';
 export const filevineAccount = 'filevine:projects';
 const required = ['Org Name', 'Project ID', 'Name', 'Client Full Name', 'Create Date', 'Phase', 'Phase Date'];
+const promoted = new Set(['Project Number', 'Name', 'Client Full Name', 'Create Date', 'Phase']);
 type FilevineSource = { filename: string; csv: string; archivedPhases: string[] };
 
 function field(value: unknown, label: string, limit = 200) {
@@ -28,7 +29,7 @@ function csvRow(values: string[]) {
   return values.map(value => '"' + value.replaceAll('"', '""') + '"').join(',');
 }
 
-export function filevinePackage(input: unknown, columns: Record<Kind, string[]>): MovePackage {
+export function filevinePackage(input: unknown, columns: Record<Kind, string[]>) {
   insist(input && typeof input === 'object' && !Array.isArray(input), 'Supply a Filevine report');
   const source = input as Partial<FilevineSource>;
   const filename = field(source.filename, 'Filevine CSV filename');
@@ -86,11 +87,12 @@ export function filevinePackage(input: unknown, columns: Record<Kind, string[]>)
     counts[kind] = kind === 'contacts' || kind === 'matters' ? matters.length - 1 : 0;
     coverage[kind] = 'partial';
   }
-  return {
+  const movePackage: MovePackage = {
     schema: filevineSchema, account: filevineAccount, sourceAccount: org, phase: 'snapshot',
     files: [], staff: {}, clientRepairs: {}, datasets, counts, coverage,
     balances: { billedCents: 0, unbilledCents: 0, arCents: 0, trustCents: 0 },
     filevine: { filename, csv, archivedPhases }, filevineErrors: errors,
     sourceFiles: [{ name: filename, sha256: sha256(csv), size }],
   };
+  return { movePackage, retainedFields: parsed.headers.filter(header => !promoted.has(header)) };
 }
