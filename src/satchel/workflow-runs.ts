@@ -6,7 +6,7 @@ import {invoiceFunds} from './trust-transfers';
 import {allows,requireArea} from './role-areas';
 // MATTER-004: reviewed workflow runs on one matter. Counsel previews a version, approves
 // selected steps, stops or restarts the run; each approved step creates its record once.
-import {atomic,audit,date,digest,Fault,human,id,insist,matter,now,rows,stmt,text,type Actor,type Data} from './model';
+import {atomic,audit,date,digest,Fault,id,insist,matter,now,rows,stmt,text,type Actor,type Data} from './model';
 import {guard} from './trust-guards';
 import {documentAccess,documentGuard,matterGuard,visibleDocument} from './documents';
 import {firmToday} from './retention';
@@ -34,12 +34,13 @@ export async function applyWrites(db:D1Database,actor:Actor,run:Data,steps:Step[
    stmt(db,"INSERT INTO s_task_events(id,task_id,kind,detail,actor,at) VALUES(?,?,'created',?,?,?)",id(),itemId,JSON.stringify({owner:null,priority:step.priority,due,workflowRunId:run.id,step:step.key}),actor.email,at));
   if(step.kind==='appointment')writes.push(stmt(db,"INSERT INTO s_appointments(id,matter_id,title,location,video_url,timezone,start_date,start_time,duration_minutes,frequency,repeat_interval,occurrences,created_by,created_at) VALUES(?,?,?,'','',?,?,?,?,'once',1,1,?,?)",itemId,run.matter_id,step.title,zone,due,step.time,step.durationMinutes,actor.email,at));
   if(step.kind==='document_request')writes.push(stmt(db,"INSERT INTO s_document_requests(id,matter_id,title,due_date,status,created_by,created_at) VALUES(?,?,?,?,'open',?,?)",itemId,run.matter_id,step.title,due,actor.email,at));
-  if(step.kind==='draft_document') {
+  const itemKind=step.kind==='demand_deliverable'?'draft_document':step.kind;
+  if(itemKind==='draft_document') {
    const body=step.body!.replaceAll('{{matter}}',m!.title).replaceAll('{{client}}',m!.client).replaceAll('{{number}}',m!.matter_number??''),bytes=new TextEncoder().encode(body),name=`${step.title}.txt`.replace(/[\x00-\x1f\x7f/\\]/g,'-');
    writes.push(stmt(db,"INSERT INTO s_documents(id,matter_id,title,visibility,created_by,created_at,current_version,revision,updated_by,updated_channel,updated_at,document_type) VALUES(?,?,?,'matter',?,?,1,?,?,?,?,'draft')",itemId,run.matter_id,name,actor.email,at,id(),actor.email,actor.channel,at),
     stmt(db,"INSERT INTO s_document_versions(document_id,version,name,mime,declared_mime,size,sha256,content_base64,created_by,created_channel,created_at) VALUES(?,1,?,'text/plain','text/plain',?,?,?,?,?,?)",itemId,name,bytes.length,await digest(bytes),btoa(String.fromCharCode(...bytes)),actor.email,actor.channel,at));
   }
-  writes.push(stmt(db,'INSERT INTO s_workflow_run_items(run_id,step_key,version,kind,item_id,created_by,created_at) VALUES(?,?,?,?,?,?,?)',run.id,step.key,run.version,step.kind,itemId,actor.email,at));
+  writes.push(stmt(db,'INSERT INTO s_workflow_run_items(run_id,step_key,version,kind,item_id,created_by,created_at) VALUES(?,?,?,?,?,?,?)',run.id,step.key,run.version,itemKind,itemId,actor.email,at));
  }
  return writes;
 }
@@ -96,7 +97,7 @@ async function ownRun(db:D1Database,actor:Actor,runId:string,body:Data) {
 
 async function demandMilestoneView(db:D1Database,actor:Actor,run:ReturnType<typeof runJson>,requests:Data[],matterOpen:boolean,milestone?:Data) {
  const records=run.steps.filter(s=>s.kind==='document_request').map(s=>({title:s.title,accepted:requests.some(q=>q.id===s.item?.id&&q.status==='received')}));
- if(!milestone&&(!records.length||!run.steps.some(s=>s.kind==='draft_document')))return null;
+ if(!milestone&&!run.steps.some(s=>s.kind==='demand_deliverable'))return null;
  const counselCanAct=actor.channel==='person'&&['owner','lawyer'].includes(actor.role)&&run.status==='active'&&matterOpen;
  const billing=actor.channel==='person'&&['owner','lawyer'].includes(actor.role)&&allows(actor,'billing','read');
  const evidence=milestone?JSON.parse(milestone.evidence):null;
@@ -120,7 +121,6 @@ async function demandMilestoneView(db:D1Database,actor:Actor,run:ReturnType<type
 }
 
 async function activeDemandRun(db:D1Database,actor:Actor,runId:string,body:Data) {
- human(actor);
  requireArea(actor,'documents','read');
  const {r,m}=await ownRun(db,actor,runId,body);
  insist(r.status==='active'&&m.lifecycle_status==='open','Resume the workflow on an open matter before continuing',409);
@@ -133,6 +133,8 @@ export async function approveDemandMilestone(db:D1Database,actor:Actor,runId:str
  const {r,m,writes}=await activeDemandRun(db,actor,runId,body);
  insist(body.confirmed===true,'Confirm that you reviewed the accepted records, deadline and demand deliverable');
  const steps=await workflowVersion(db,r.workflow_id,r.version);
+ const deliverable=steps.find(s=>s.kind==='demand_deliverable');
+ insist(deliverable,'Add a demand deliverable step before approving the milestone',409);
  const required=steps.filter(s=>s.kind==='document_request');
  const items=await rows(db,'SELECT * FROM s_workflow_run_items WHERE run_id=?',r.id);
  insist(required.length,'This workflow has no required records',409);
@@ -160,8 +162,8 @@ export async function approveDemandMilestone(db:D1Database,actor:Actor,runId:str
   insist(!source.erased_at&&source.current_version===deadline.document_version,'The deadline source changed. Review a current confirmed deadline.',409);
   writes.push(...documentGuard(db,actor,source));
  }
- const draft=items.find(i=>i.kind==='draft_document'&&i.step_key===body.deliverableStep);
- insist(draft&&steps.some(s=>s.key===draft.step_key&&s.kind==='draft_document'),'Generate and select a demand deliverable on this run',409);
+ const draft=items.find(i=>i.kind==='draft_document'&&i.step_key===deliverable.key);
+ insist(draft&&body.deliverableStep===deliverable.key,'Generate and select the demand deliverable on this run',409);
  const document=await visibleDocument(db,actor,draft.item_id);
  insist(document.matter_id===m.id&&!document.erased_at&&body.deliverableVersion===document.current_version,'Review the current retained version of the demand deliverable',409);
  insist(records.every(record=>record.documentId!==document.id),'The demand deliverable cannot serve as its own required record',409);
@@ -189,7 +191,7 @@ export async function checkDemandPrebill(db:D1Database,actor:Actor,runId:string,
   writes.push(...documentGuard(db,actor,document,false,false));
  }
  try{
-  const billDate=date(body.date),title='Demand milestone — '+m.matter_number;
+  const billDate=date(body.date),title=m.matter_number?'Demand milestone — '+m.matter_number:'Demand milestone';
   const staged=await stagePrebillRun(db,actor,{title,date:billDate,items:[{
    matterId:m.id,title,payer:m.client,periodStart:body.periodStart,periodEnd:body.periodEnd,arrangement:'hourly',entryIds:body.entryIds,
   }]});

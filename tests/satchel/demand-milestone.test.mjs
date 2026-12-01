@@ -15,7 +15,7 @@ test('AGENT-008 demand workflow requires reviewed evidence, prepares one native 
   const post=(path,data,status)=>h.json(path,data,h.owner,status),read=path=>post(path,undefined);
   const wf=(await post('/workflows',{name:'Settlement demand',trigger:'manual',note:'Counsel demand workflow',steps:[
    {key:'records',kind:'document_request',title:'Accepted damages records'},
-   {key:'draft',kind:'draft_document',title:'Settlement demand draft',body:'Demand for {{client}}'},
+   {key:'draft',kind:'demand_deliverable',title:'Settlement demand draft',body:'Demand for {{client}}'},
   ]})).workflows[0];
   const run=(await post(base+'/workflow-runs',{workflowId:wf.id,version:1,steps:['records','draft']})).runs[0];
   const path='/workflow-runs/'+run.id,state=async()=> (await read(base+'/workflows')).runs[0];

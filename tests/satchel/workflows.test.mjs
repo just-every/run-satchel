@@ -22,6 +22,7 @@ test('MATTER-004 litigation workflow previews on an existing matter, generates a
   await h.json(base+'/workflow-runs',{workflowId:wf.id,version:1,steps:['invented']},h.owner,400);
   let state=await h.json(base+'/workflow-runs',{workflowId:wf.id,version:1,steps:['answer','kickoff','engagement']},h.owner);
   let run=state.runs[0];assert.deepEqual(run.generated.map(g=>g.key).sort(),['answer','engagement','kickoff']);assert.equal(run.status,'active');
+  assert.equal(run.demandMilestone,null,'Ordinary drafts do not create a demand milestone');
   const count=async()=>({tasks:(await h.json(base+'/tasks',undefined,h.owner)).length,calendar:JSON.stringify(await h.json(base+'/calendar',undefined,h.owner)).split('Litigation kickoff').length-1,documents:(await h.json(base+'/documents',undefined,h.owner)).filter(d=>d.title==='Engagement letter.txt').length});
   assert.deepEqual(await count(),{tasks:1,calendar:1,documents:1});
   const draft=(await h.json(base+'/documents',undefined,h.owner)).find(d=>d.title==='Engagement letter.txt');

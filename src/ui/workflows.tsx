@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {api,dollars,Empty,Field,Form,today,type Row,type Run} from './common';
 import {formatSteps,parseSteps,stepHelp} from './workflow-steps';
 // MATTER-004: firm workflow templates, reviewed rollout, and this matter's runs.
-const kindName:Record<string,string>={task:'Task',appointment:'Appointment',document_request:'Document request',draft_document:'Draft document'};
+const kindName:Record<string,string>={task:'Task',appointment:'Appointment',document_request:'Document request',draft_document:'Draft document',demand_deliverable:'Demand deliverable'};
 const triggerName=(w:Row,stages:Row[])=>w.trigger==='stage'?`on moving to ${stages.find(s=>s.id===w.triggerStageId)?.name??'a stage'}`:w.trigger==='opening'?'on matter opening':'started by counsel';
 function Template({w,stages,run}:{w:Row;stages:Row[];run:Run}){
  const [rollout,setRollout]=useState<Row|null>(null),current=w.versions.find((v:Row)=>v.version===w.currentVersion);
@@ -16,7 +16,7 @@ function Template({w,stages,run}:{w:Row;stages:Row[];run:Run}){
 }
 function DemandMilestone({workflow,docs,deadlines,entries,run}:{workflow:Row;docs:Row[];deadlines:Row[];entries:Row[];run:Run}){
  const milestone=workflow.demandMilestone,complete=milestone.legalStatus==='complete';
- const drafts:Row[]=workflow.steps.filter((step:Row)=>step.kind==='draft_document'&&step.item)
+ const drafts:Row[]=workflow.steps.filter((step:Row)=>step.kind==='demand_deliverable'&&step.item)
   .flatMap((step:Row)=>docs.filter(d=>d.id===step.item.id&&!d.erasedAt).map(d=>({...d,step:step.key})));
  const accepted=milestone.records.every((record:Row)=>record.accepted);
  const path='/workflow-runs/'+workflow.id;

@@ -5,21 +5,23 @@ import {atomic,audit,human,id,insist,integer,need,now,rows,stmt,text,type Actor,
 import {guard} from './trust-guards';
 import {applyWrites,liveRuns,runEvent} from './workflow-runs';
 
-export type Step={key:string;kind:'task'|'appointment'|'document_request'|'draft_document';title:string;offsetDays:number;priority?:string;time?:string;durationMinutes?:number;body?:string};
-const kinds=['task','appointment','document_request','draft_document'];
+export type Step={key:string;kind:'task'|'appointment'|'document_request'|'draft_document'|'demand_deliverable';title:string;offsetDays:number;priority?:string;time?:string;durationMinutes?:number;body?:string};
+const kinds=['task','appointment','document_request','draft_document','demand_deliverable'];
 export function counsel(actor:Actor) {human(actor);need(actor,'owner','lawyer');}
 export function steps(value:unknown):Step[] {
  insist(Array.isArray(value)&&value.length>=1&&value.length<=50,'A workflow has 1 to 50 steps');
  const list=value.map((s:Data)=>{
-  insist(s&&typeof s==='object'&&kinds.includes(s.kind),'Choose a task, appointment, document request or draft document step');
+  insist(s&&typeof s==='object'&&kinds.includes(s.kind),'Choose a task, appointment, document request, draft document or demand deliverable step');
   const key=text(s.key,'Step key',40);insist(/^[a-z0-9-]+$/.test(key),'Step keys use lowercase letters, digits and hyphens');
   const step:Step={key,kind:s.kind,title:text(s.title,'Step title',200),offsetDays:integer(s.offsetDays??0,'Days after approval',0,365)};
   if(s.kind==='task'){step.priority=s.priority??'normal';insist(['low','normal','high','urgent'].includes(step.priority!),'Choose low, normal, high or urgent');}
   if(s.kind==='appointment'){step.time=text(s.time,'Start time',5);insist(/^([01]\d|2[0-3]):[0-5]\d$/.test(step.time),'Use a 24-hour HH:MM start time');step.durationMinutes=integer(s.durationMinutes,'Duration in minutes',5,1440);}
-  if(s.kind==='draft_document')step.body=text(s.body,'Draft text',20000);
+  if(s.kind==='draft_document'||s.kind==='demand_deliverable')step.body=text(s.body,'Draft text',20000);
   return step;
  });
  insist(new Set(list.map(s=>s.key)).size===list.length,'Use a distinct key for each step');
+ const demands=list.filter(s=>s.kind==='demand_deliverable');
+ insist(!demands.length||(demands.length===1&&list.some(s=>s.kind==='document_request')),'A demand workflow needs one demand deliverable and at least one document request');
  return list;
 }
 export async function workflowVersion(db:D1Database,workflowId:string,version:number) {
