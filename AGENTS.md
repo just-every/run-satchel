@@ -16,14 +16,14 @@ rer dev
   email, port, password or answers file.
 - Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
   nothing. `RER_OPEN` is a credential: share it only with the owner, in this
-  chat. A seed without dev identity prints `RER_SIGN_IN` (its local outbox)
-  instead.
+  chat. Satchel uses local dev identity to sign in without email.
 - Stop the app with `rer dev --stop`. If a start is refused, the message names
   the cause and the next command: run that command.
 
 Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+For a pinned runtime download error, see [the npm fallback](RUN-LOCALLY.md#when-runtime-downloads-fail).
 
 ## Work in Satchel
 

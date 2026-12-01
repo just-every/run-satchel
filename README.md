@@ -21,12 +21,18 @@ rer dev just-every/run-satchel
 
 The first line installs `rer` for you alone, with its own Node if you have no Node 22 or later; if it prints an `export PATH=…` line, run that line before the second. The second clones Satchel into `run-satchel`, installs everything and starts it. With Node 22 or later, `npx -y @runeditrun/rer dev just-every/run-satchel` does both in one line. These are the same two lines as https://run-satchel.com/run. To start it again later, run `cd run-satchel && rer dev`.
 
+Already have a checkout? From its root, run `rer dev` without a repository
+argument. Install the launcher with `npx -y @runeditrun/rer cli install` if
+needed and add `$HOME/.local/bin` to the current shell's PATH. If automatic
+runtime acquisition fails in a managed container, use the
+[pinned npm fallback](RUN-LOCALLY.md#when-runtime-downloads-fail).
+
 `rer dev` installs the locked dependencies, selects pinned Node 22.20.0 and
 pnpm 10.12.4, prepares local D1, and claims a local review owner on a free port.
 Allow several minutes for the first launch. If interrupted, repeat the same
 command. Open the `RER_OPEN` link printed in your terminal, confirm the owner on
 **Finish setup**, then enter the workspace. The link is a local credential;
-keep it private. Local mail stays in the development outbox and sends no email.
+keep it private. Local development signs in through that link without email.
 
 For a real local owner installation, run `npx -y @runeditrun/rer install just-every/run-satchel` and then, from the checkout, before first launch:
 
@@ -35,8 +41,7 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-For ordinary email-link sign-in use `rer dev --login`, open its printed outbox
-link, request a sign-in at `/signin`, and follow the newest confirmation link.
+For an ordinary email-link sign-in check, run `pnpm run test:email-link`.
 `rer dev --stop` stops this checkout's server. Stop it before build or verify.
 
 ## Guides and run site
@@ -62,8 +67,8 @@ the Lobby. Start with [the getting-started guide](docs/getting-started.md).
    **Deadlines:** record the date, IANA timezone and citation; link an uploaded
    source if available. A lawyer confirms it and records completion evidence.
    A new source version supersedes earlier pending or confirmed deadlines.
-4. **Team & safety:** save a lawyer or assistant and send an invitation. Locally,
-   it arrives in the printed development outbox. Grant the person access from
+4. **Team & safety:** save a lawyer or assistant. On a hosted installation with
+   mail configured, send an invitation. Grant the person access from
    the matter's **Matter access** section. Deactivation removes firm access
    immediately. The principal sees every matter; others see only assigned ones.
 5. **Preparations:** create an agent key in **Team & safety**, keep it private,

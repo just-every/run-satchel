@@ -14,7 +14,7 @@ Git is required; rer brings Node and pnpm. Already have Node 22 or later? `npx -
 
 The first launch can take several minutes. If it is interrupted, run the same command again. Open the printed `RER_OPEN` link, confirm the owner on **Finish setup**, and enter the workspace. Keep that link private: it is a local sign-in credential. The printed `RER_READY` address is the running app's address.
 
-For an existing installation, open **Sign in** and follow the email-link sign-in. In local development, mail appears in the development outbox; it sends no email. If the launch prints `RER_SIGN_IN`, use that outbox link.
+For a hosted installation, open **Sign in** and follow the configured sign-in flow. In local development, repeat `rer dev` to get the owner entry link. See [runtime download recovery](../RUN-LOCALLY.md#when-runtime-downloads-fail) if setup stops before the app starts.
 
 ## Do your first jobs
 

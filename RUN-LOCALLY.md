@@ -72,18 +72,29 @@ this computer set differently (each distinct pin keeps its own copy), and about
 a checkout on another volume than your home folder, where pnpm cannot clone
 packages from its store.
 
+### When runtime downloads fail
+
+If rer cannot fetch Node or pnpm directly and npm can reach its registry, install
+Satchel's exact pins into a user-owned prefix and retry from the checkout root.
+Keep the same PATH for subsequent test and build commands.
+
+```sh
+satchel_runtime="$HOME/.rer/satchel-runtime"
+npm install --prefix "$satchel_runtime" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$satchel_runtime/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer dev
+```
+
+### Sign in locally
+
 After `RER_READY`, a seed with dev identity normally prints `RER_SIGNED_IN EMAIL`
 and `RER_OPEN URL`: open that URL on this computer and the app opens signed in
-as the owner, at `/setup` until first-run is finished. With `rer dev --login`,
-open the printed `RER_OPEN` URL at `/__dev/key`: it exchanges the fragment's dev
-key for a cookie, then opens `/__dev/outbox`. Treat `RER_OPEN` as a credential;
-do not share it. A fresh browser needs that exchange before the outbox can open.
-For seeds without dev identity, open the printed `RER_SIGN_IN` URL directly.
-In the outbox, follow the newest ordinary sign-in link and finish first-run setup
-at `/setup`. Until first-run completion is stored durably, app routes send the
-signed-in owner to `/setup`; signed-out visitors sign in and return there.
-Once complete, `/setup` opens the app or settings. The local outbox sends no
-external email.
+as the owner, at `/setup` until first-run is finished. Keep `RER_OPEN` private.
+Confirm the owner on **Finish setup**. Once complete, `/setup` opens the app or
+settings. Run `pnpm run test:email-link` to exercise ordinary email-link sign-in
+locally through the test harness.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -126,9 +137,9 @@ Queue waits report their reason and live position while the command waits. Packa
 
 For the real owner mailbox, `rer setup` can prompt instead of receiving
 `--owner-email` on the command line. Setup builds the app, applies local
-migrations, prepares the first owner, requests an ordinary sign-in message and
-stops its temporary app before it exits. Existing owner data and private
-settings are preserved on a repeated setup.
+migrations, prepares the first owner and stops its temporary app before it
+exits. Existing owner data and private settings are preserved on a repeated
+setup.
 
 Dev starts the real local app with assets and HMR and prints `RER_READY URL`
 after the application health check. With dev identity it then prints
@@ -138,11 +149,9 @@ real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
 computer. A dev-only badge switches between the owner, signed out and the
 seed's personas (`admin@dev.localhost` and so on). `rer dev --as PERSONA` starts as
-another persona or `signed-out`; `rer dev --login` turns dev identity off and uses
-the outbox: it prints `RER_SIGN_IN URL` and a `RER_OPEN` URL that opens that
-outbox. Choose the newest ordinary sign-in message and follow its link. No
-external email is sent. A successful sign-in consumes the link once. Seeds
-without dev identity print only `RER_SIGN_IN URL` for the local outbox.
+another persona or `signed-out`. The legacy `rer dev --login` flag uses the same
+automatic local entry. Hosted installations use their configured sign-in
+provider.
 
 Dev and preview are managed servers. In a terminal the first invocation stays
 active while serving; without one, `rer dev` returns once the app is ready and
