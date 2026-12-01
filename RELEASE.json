@@ -1,7 +1,7 @@
 {
-  "version": "0.1.1",
-  "previousVersion": "0.1.0",
-  "publicReleaseNotes": "A long company name in the workspace and sign-in header now wraps inside its flex item instead of scrolling the page sideways at 390 px, with the logo keeping its size. This release stays on rer 0.2.143 and adds no migrations.",
+  "version": "0.1.2",
+  "previousVersion": "0.1.1",
+  "publicReleaseNotes": "rer 0.2.163: setup finishes inside an agent sandbox that refuses ps. The agent door copy moves to Base 729ab12a and AGENTS.md runs rer from the project folder. No migrations.",
   "migrations": [],
   "breaking": false,
   "agentUpdateInstructions": "Read CONTRACT.md and OPERATIONS.md before configuring the installation. Preserve the existing archive identity and keep applied migration bytes unchanged."
