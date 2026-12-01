@@ -14,6 +14,42 @@ import {counsel,workflowVersion,type Step} from './workflows';
 
 const addDays=(day:string,n:number)=>{const d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
 const openMatterGuard=(db:D1Database,matterId:string)=>guard(db,"EXISTS(SELECT 1 FROM s_matters WHERE id=? AND lifecycle_status='open')",matterId);
+type DemandDocument={documentId:string;version:number};
+type DemandRecord={title:string;requestId:string;acceptedBy:string}&DemandDocument;
+type DemandEvidence={
+ records:DemandRecord[];
+ deadline:{id:string;revision:string;date:string;timezone:string;confirmedBy:string;documentId:string|null;version?:number|null};
+ deliverable:DemandDocument;
+};
+
+// Before received_version was recorded, portal review created a fresh original.
+// A manually received record with several versions has no reliable version pin.
+const documentRequestsSql=`SELECT q.*,COALESCE(q.received_version,CASE WHEN d.current_version=1 OR EXISTS(
+ SELECT 1 FROM s_request_uploads u WHERE u.request_id=q.id AND u.document_id=q.document_id AND u.review='accepted'
+ ) THEN 1 END) accepted_version
+ FROM s_document_requests q LEFT JOIN s_documents d ON d.id=q.document_id AND d.matter_id=q.matter_id`;
+
+async function demandDocuments(db:D1Database,actor:Actor,matterId:string,references:DemandDocument[]) {
+ if(!references.length||!allows(actor,'documents','read'))return [];
+ const access=documentAccess(actor);
+ return rows(db,`SELECT d.*,v.version evidence_version,v.name evidence_name,v.sha256 evidence_sha256
+  FROM json_each(?) ref JOIN s_documents d ON d.id=json_extract(ref.value,'$.documentId')
+  JOIN s_document_versions v ON v.document_id=d.id AND v.version=json_extract(ref.value,'$.version')
+  WHERE d.matter_id=? AND d.erased_at IS NULL AND v.content_base64 IS NOT NULL AND ${access.sql}`,
+  JSON.stringify(references),matterId,...access.params);
+}
+function reviewDocument(documents:Data[],reference:DemandDocument) {
+ const d=documents.find(d=>d.id===reference.documentId&&d.evidence_version===reference.version);
+ return d?{documentId:reference.documentId,version:reference.version,name:d.evidence_name,sha256:d.evidence_sha256}:null;
+}
+
+// Deadlines in archives made by the first implementation may omit the source
+// version. The deadline row retains that immutable reference.
+async function deadlineSource(db:D1Database,matterId:string,deadline:DemandEvidence['deadline']) {
+ if(!deadline.documentId)return null;
+ const version=deadline.version??(await stmt(db,'SELECT document_version FROM s_deadlines WHERE id=? AND matter_id=? AND document_id=?',deadline.id,matterId,deadline.documentId).first<Data>())?.document_version;
+ return {documentId:deadline.documentId,version:version??0};
+}
 export function runEvent(db:D1Database,actor:Actor,runId:string,matterId:string,kind:string,detail:Data,at:string) {
  const eventId=id();
  return [stmt(db,'INSERT INTO s_workflow_run_events(id,run_id,kind,detail,actor,at) VALUES(?,?,?,?,?,?)',eventId,runId,kind,JSON.stringify(detail),actor.email,at),audit(db,actor,`workflow.run_${kind}`,runId,JSON.stringify({matterId,...detail}),{matterId})];
@@ -54,13 +90,13 @@ export async function matterWorkflows(db:D1Database,actor:Actor,matterId:string)
   rows(db,'SELECT r.*,w.name FROM s_workflow_runs r JOIN s_workflows w ON w.id=r.workflow_id WHERE r.matter_id=? ORDER BY r.created_at,r.id',matterId),
   rows(db,'SELECT i.* FROM s_workflow_run_items i JOIN s_workflow_runs r ON r.id=i.run_id WHERE r.matter_id=? ORDER BY i.created_at,i.step_key',matterId),
   rows(db,'SELECT e.* FROM s_workflow_run_events e JOIN s_workflow_runs r ON r.id=e.run_id WHERE r.matter_id=? ORDER BY e.at,e.id',matterId),
-  rows(db,'SELECT * FROM s_document_requests WHERE matter_id=? ORDER BY created_at,id',matterId),
+  rows(db,`${documentRequestsSql} WHERE q.matter_id=? ORDER BY q.created_at,q.id`,matterId),
   rows(db,`SELECT d.*,b.status bill_status,i.number invoice_number
    FROM s_workflow_demand_milestones d JOIN s_workflow_runs r ON r.id=d.run_id
    LEFT JOIN s_bills b ON b.id=d.prebill_id LEFT JOIN s_invoice_issues i ON i.bill_id=b.id WHERE r.matter_id=?`,matterId)]);
  return {runs:await Promise.all(runs.map(async r=>{
   const run=runJson(r,items,events,await workflowVersion(db,r.workflow_id,r.version));
-  return {...run,demandMilestone:await demandMilestoneView(db,actor,run,requests,m.lifecycle_status==='open',milestones.find(m=>m.run_id===r.id))};
+  return {...run,demandMilestone:await demandMilestoneView(db,actor,run,requests,m,milestones.find(m=>m.run_id===r.id))};
  })),
   documentRequests:requests.map(q=>({id:q.id,title:q.title,dueDate:q.due_date,status:q.status,documentId:q.document_id,receivedBy:q.received_by,receivedAt:q.received_at}))};
 }
@@ -95,26 +131,34 @@ async function ownRun(db:D1Database,actor:Actor,runId:string,body:Data) {
  const m=await matter(db,actor,r.matter_id);insist(body.revision===r.revision,'The workflow run changed. Refresh before continuing.',409);return {r,m};
 }
 
-async function demandMilestoneView(db:D1Database,actor:Actor,run:ReturnType<typeof runJson>,requests:Data[],matterOpen:boolean,milestone?:Data) {
- const records=run.steps.filter(s=>s.kind==='document_request').map(s=>({title:s.title,accepted:requests.some(q=>q.id===s.item?.id&&q.status==='received')}));
+async function demandMilestoneView(db:D1Database,actor:Actor,run:ReturnType<typeof runJson>,requests:Data[],matterRow:Data,milestone?:Data) {
  if(!milestone&&!run.steps.some(s=>s.kind==='demand_deliverable'))return null;
- const counselCanAct=actor.channel==='person'&&['owner','lawyer'].includes(actor.role)&&run.status==='active'&&matterOpen;
+ const counselCanAct=actor.channel==='person'&&['owner','lawyer'].includes(actor.role)&&run.status==='active'&&matterRow.lifecycle_status==='open';
  const billing=actor.channel==='person'&&['owner','lawyer'].includes(actor.role)&&allows(actor,'billing','read');
- const evidence=milestone?JSON.parse(milestone.evidence):null;
- let deadlineDate=null;
- if(evidence&&allows(actor,'documents','read')){
-  const access=documentAccess(actor);
-  if(!evidence.deadline.documentId||await stmt(db,`SELECT 1 FROM s_documents d WHERE d.id=? AND ${access.sql}`,evidence.deadline.documentId,...access.params).first())
-   deadlineDate=evidence.deadline.date;
- }
+ const documentsAllowed=allows(actor,'documents','read');
+ const evidence:DemandEvidence|null=milestone?JSON.parse(milestone.evidence):null;
+ const records=evidence?evidence.records.map(r=>({title:r.title,accepted:true,reference:r})):run.steps.filter(s=>s.kind==='document_request').map(s=>{
+  const request=requests.find(q=>q.id===s.item?.id&&q.status==='received');
+  return {title:s.title,accepted:!!request,reference:request?.accepted_version?{documentId:request.document_id,version:request.accepted_version}:null};
+ });
+ const source=documentsAllowed&&evidence?await deadlineSource(db,matterRow.id,evidence.deadline):null;
+ const references:DemandDocument[]=records.flatMap(r=>r.reference?[r.reference]:[]);
+ if(evidence)references.push(evidence.deliverable);
+ if(source)references.push(source);
+ const documents=await demandDocuments(db,actor,matterRow.id,references);
+ const evidenceAvailable=documentsAllowed&&references.every(r=>reviewDocument(documents,r));
+ const canCheck=counselCanAct&&documentsAllowed&&allows(actor,'billing','write')&&!!evidence&&!milestone?.prebill_id;
  const bill=milestone?.prebill_id&&billing?{id:milestone.prebill_id,status:milestone.bill_status,invoiceNumber:milestone.invoice_number}:null;
  const funds=bill?.invoiceNumber&&bill.status!=='void'&&allows(actor,'bank','full')?await invoiceFunds(db,bill.id):null;
  return {
-  records: evidence?evidence.records.map((r:Data)=>({title:r.title,accepted:true})):records,
+  records: documentsAllowed?records.map(r=>({title:r.title,accepted:r.accepted,document:r.reference?reviewDocument(documents,r.reference):null})):[],
   legalStatus:milestone?'complete':'pending',
-  approval:milestone?{by:milestone.approved_by,at:milestone.approved_at,deadlineDate,deliverableVersion:evidence.deliverable.version}:null,
-  canApprove:counselCanAct&&allows(actor,'documents','read')&&!milestone,
-  canPrepare:counselCanAct&&allows(actor,'documents','read')&&allows(actor,'billing','write')&&!!milestone&&!milestone.prebill_id,
+  approval:milestone&&evidence?{by:milestone.approved_by,at:milestone.approved_at,
+   deadlineDate:documentsAllowed&&(!source||reviewDocument(documents,source))?evidence.deadline.date:null,
+   deliverable:reviewDocument(documents,evidence.deliverable)}:null,
+  canApprove:counselCanAct&&documentsAllowed&&!milestone,
+  canPrepare:canCheck&&evidenceAvailable,
+  evidenceUnavailable:canCheck&&!evidenceAvailable,
   bill,
   collection:funds?{status:funds.due_cents>0?'open':'resolved',dueCents:funds.due_cents}:null,
  };
@@ -136,23 +180,23 @@ export async function approveDemandMilestone(db:D1Database,actor:Actor,runId:str
  const deliverable=steps.find(s=>s.kind==='demand_deliverable');
  insist(deliverable,'Add a demand deliverable step before approving the milestone',409);
  const required=steps.filter(s=>s.kind==='document_request');
- const items=await rows(db,'SELECT * FROM s_workflow_run_items WHERE run_id=?',r.id);
+ const [items,requests]=await Promise.all([
+  rows(db,'SELECT * FROM s_workflow_run_items WHERE run_id=?',r.id),
+  rows(db,`${documentRequestsSql} WHERE q.matter_id=? AND q.status='received'`,m.id),
+ ]);
  insist(required.length,'This workflow has no required records',409);
- const records=[];
+ const records:DemandRecord[]=[];
  for(const step of required){
   const item=items.find(i=>i.step_key===step.key&&i.kind==='document_request');
   insist(item,'Generate all required document requests before approving the milestone',409);
-  const request=await stmt(db,`SELECT q.*,COALESCE(q.received_version,
-   CASE WHEN EXISTS(SELECT 1 FROM s_request_uploads u WHERE u.request_id=q.id AND u.document_id=q.document_id AND u.review='accepted') THEN 1 END,
-   (SELECT MAX(version) FROM (SELECT version,created_at FROM s_document_versions WHERE document_id=q.document_id
-    UNION ALL SELECT version,created_at FROM s_document_r2_versions WHERE document_id=q.document_id) WHERE created_at<=q.received_at)) accepted_version
-   FROM s_document_requests q WHERE q.id=? AND q.matter_id=? AND q.status='received'`,item.item_id,m.id).first<Data>();
-  insist(request?.accepted_version,'Accept all required records before approving the milestone',409);
-  const document=await visibleDocument(db,actor,request.document_id);
-  insist(document.matter_id===m.id&&!document.erased_at,'Required records must be retained on this matter',409);
-  writes.push(...documentGuard(db,actor,document,false,false));
-  records.push({requestId:request.id,title:step.title,documentId:document.id,version:request.accepted_version,acceptedBy:request.received_by});
+  const request=requests.find(q=>q.id===item.item_id);
+  insist(request,'Accept all required records before approving the milestone',409);
+  insist(request.accepted_version,'The accepted record version is unavailable. Replace the workflow request and accept a retained original.',409);
+  records.push({requestId:request.id,title:step.title,documentId:request.document_id,version:request.accepted_version,acceptedBy:request.received_by});
  }
+ const recordDocuments=await demandDocuments(db,actor,m.id,records);
+ insist(records.every(r=>reviewDocument(recordDocuments,r)),'Required records must be available for review on this matter',409);
+ for(const document of recordDocuments)writes.push(...documentGuard(db,actor,document,false,false));
  const deadline=await visibleDeadline(db,actor,text(body.deadlineId,'Deadline',100));
  insist(deadline.matter_id===m.id&&deadline.confirmed_at&&['confirmed','done'].includes(deadline.status),'Choose a confirmed deadline on this matter',409);
  insist(body.deadlineRevision===deadline.revision,'Review the current confirmed deadline',409);
@@ -167,8 +211,10 @@ export async function approveDemandMilestone(db:D1Database,actor:Actor,runId:str
  const document=await visibleDocument(db,actor,draft.item_id);
  insist(document.matter_id===m.id&&!document.erased_at&&body.deliverableVersion===document.current_version,'Review the current retained version of the demand deliverable',409);
  insist(records.every(record=>record.documentId!==document.id),'The demand deliverable cannot serve as its own required record',409);
- const at=now(),evidence={records,deadline:{id:deadline.id,revision:deadline.revision,date:deadline.date,timezone:deadline.timezone,confirmedBy:deadline.confirmed_by,documentId:deadline.document_id},
-  deliverable:{documentId:document.id,version:document.current_version}};
+ const approvedDocument={documentId:document.id,version:document.current_version};
+ insist((await demandDocuments(db,actor,m.id,[approvedDocument])).length,'The demand deliverable must be available for review',409);
+ const at=now(),evidence:DemandEvidence={records,deadline:{id:deadline.id,revision:deadline.revision,date:deadline.date,timezone:deadline.timezone,confirmedBy:deadline.confirmed_by,documentId:deadline.document_id,version:deadline.document_version},
+  deliverable:approvedDocument};
  await atomic(db,actor,[...writes,...documentGuard(db,actor,document),
   stmt(db,'INSERT INTO s_workflow_demand_milestones(run_id,evidence,approved_by,approved_at) VALUES(?,?,?,?)',r.id,JSON.stringify(evidence),actor.email,at),
   ...runEvent(db,actor,r.id,m.id,'demand_approved',{},at)]);
@@ -182,14 +228,13 @@ export async function checkDemandPrebill(db:D1Database,actor:Actor,runId:string,
  const milestone=await load();
  insist(milestone,'Counsel must approve the demand milestone before preparing a prebill',409);
  if(milestone.prebill_id)return matterWorkflows(db,actor,m.id);
- const evidence=JSON.parse(milestone.evidence);
- const documentIds=new Set<string>([evidence.deliverable.documentId,...evidence.records.map((record:Data)=>record.documentId)]);
- if(evidence.deadline.documentId)documentIds.add(evidence.deadline.documentId);
- for(const documentId of documentIds){
-  const document=await visibleDocument(db,actor,documentId);
-  insist(!document.erased_at,'Required demand evidence is no longer retained',409);
-  writes.push(...documentGuard(db,actor,document,false,false));
- }
+ const evidence:DemandEvidence=JSON.parse(milestone.evidence);
+ const references:DemandDocument[]=[evidence.deliverable,...evidence.records];
+ const source=await deadlineSource(db,m.id,evidence.deadline);
+ if(source)references.push(source);
+ const documents=await demandDocuments(db,actor,m.id,references);
+ insist(references.every(r=>reviewDocument(documents,r)),'Required demand evidence is unavailable for review',409);
+ for(const document of documents)writes.push(...documentGuard(db,actor,document,false,false));
  try{
   const billDate=date(body.date),title=m.matter_number?'Demand milestone — '+m.matter_number:'Demand milestone';
   const staged=await stagePrebillRun(db,actor,{title,date:billDate,items:[{

@@ -14,26 +14,35 @@ function Template({w,stages,run}:{w:Row;stages:Row[];run:Run}){
    {rollout.matters.map((m:Row)=><label className="check" key={m.matterId}><input type="checkbox" name={'m:'+m.matterId}/>{m.matterNumber} · {m.title}: from version {m.fromVersion}, adds {m.newSteps.map((s:Row)=>s.title).join(', ')||'no new steps'}</label>)}</Form>:<p>No open matter runs an older version.</p>)}
  </article>;
 }
+function DemandDocumentLink({document}:{document:Row}){
+ return <a href={`/api/satchel/documents/${encodeURIComponent(document.documentId)}/file?version=${document.version}&sha256=${encodeURIComponent(document.sha256)}`}>{document.name} · version {document.version}</a>;
+}
 function DemandMilestone({workflow,docs,deadlines,entries,run}:{workflow:Row;docs:Row[];deadlines:Row[];entries:Row[];run:Run}){
  const milestone=workflow.demandMilestone,complete=milestone.legalStatus==='complete';
- const drafts:Row[]=workflow.steps.filter((step:Row)=>step.kind==='demand_deliverable'&&step.item)
-  .flatMap((step:Row)=>docs.filter(d=>d.id===step.item.id&&!d.erasedAt).map(d=>({...d,step:step.key})));
+ const deliverable=workflow.steps.find((step:Row)=>step.kind==='demand_deliverable');
+ const draft=docs.find(d=>d.id===deliverable?.item?.id&&!d.erasedAt);
+ const draftVersion=draft?.versions.find((v:Row)=>v.version===draft.currentVersion&&v.scanStatus!=='quarantined');
  const accepted=milestone.records.every((record:Row)=>record.accepted);
  const path='/workflow-runs/'+workflow.id;
  return <section aria-label="Demand milestone">
   <h4>Demand milestone</h4>
   <p>Legal milestone · {complete?'Complete':'Pending'}</p>
-  <ul>{milestone.records.map((record:Row,index:number)=><li key={index}>{record.title} · {record.accepted?'Accepted':'Awaiting acceptance'}</li>)}</ul>
-  {complete&&<p>{milestone.approval.deadlineDate?'Deadline confirmed for '+milestone.approval.deadlineDate+'. ':'Deadline confirmed. '}Deliverable version {milestone.approval.deliverableVersion} approved by {milestone.approval.by}.</p>}
-  {milestone.canApprove&&(!accepted?<p>Accept the required records before approving the demand.</p>:!deadlines.length?<p>Confirm a deadline in Deadlines before approving the demand.</p>:!drafts.length?<p>Generate the demand draft from this workflow before approving it.</p>:
-   <Form label="Approve demand deliverable" submit={d=>run(()=>{
-    const [deadlineId,deadlineRevision]=d.deadline.split(':'),[deliverableStep,version]=d.deliverable.split(':');
-    return api(path+'/demand-approval',{revision:workflow.revision,deadlineId,deadlineRevision,deliverableStep,deliverableVersion:Number(version),confirmed:d.confirmed==='on'});
+  {milestone.records.length>0&&<ul>{milestone.records.map((record:Row,index:number)=><li key={index}>{record.title} · {record.accepted?'Accepted':'Awaiting acceptance'}{record.document?<> · <DemandDocumentLink document={record.document}/></>:record.accepted?' · Original unavailable for review':''}</li>)}</ul>}
+  {complete&&<p>{milestone.approval.deadlineDate&&<>Deadline confirmed for {milestone.approval.deadlineDate}. </>}Demand approved by {milestone.approval.by}.{milestone.approval.deliverable&&<> <DemandDocumentLink document={milestone.approval.deliverable}/></>}</p>}
+  {milestone.canApprove&&(!accepted?<p>Accept the required records before approving the demand.</p>:
+   !milestone.records.every((record:Row)=>record.document)?<p>All accepted originals must be available for review before approval.</p>:
+   !deadlines.length?<p>Confirm a deadline in Deadlines before approving the demand.</p>:
+   !deliverable?.item?<p>Generate the demand draft from this workflow before approving it.</p>:
+   !draftVersion?<p>The current demand deliverable must be available for review.</p>:
+   <Form key={draftVersion.sha256} label="Approve demand deliverable" submit={d=>run(()=>{
+    const [deadlineId,deadlineRevision]=d.deadline.split(':');
+    return api(path+'/demand-approval',{revision:workflow.revision,deadlineId,deadlineRevision,deliverableStep:deliverable.key,deliverableVersion:draftVersion.version,confirmed:d.confirmed==='on'});
    },'Demand milestone completed')}>
     <Field label="Confirmed deadline" name="deadline"><select name="deadline" required><option value="">Choose a deadline</option>{deadlines.map(d=><option key={d.id} value={d.id+':'+d.revision}>{d.title} · {d.date}</option>)}</select></Field>
-    <Field label="Reviewed deliverable" name="deliverable"><select name="deliverable" required><option value="">Choose a draft</option>{drafts.map(d=><option key={d.id} value={d.step+':'+d.currentVersion}>{d.title} · version {d.currentVersion}</option>)}</select></Field>
+    <p>Demand deliverable · <DemandDocumentLink document={{...draftVersion,documentId:draft!.id}}/></p>
     <label className="check"><input name="confirmed" type="checkbox" required/>I reviewed these records, this deadline and this deliverable version</label>
    </Form>)}
+  {milestone.evidenceUnavailable&&<p>Approved evidence must be available for review before preparing a prebill.</p>}
   {milestone.canPrepare&&(entries.length?
    <details><summary>Prepare a prebill for counsel review</summary><Form label="Check and prepare prebill" submit={d=>run(()=>{
     const selected=entries.filter(e=>d['entry:'+e.id]==='on'),dates=selected.map(e=>e.date).sort();
@@ -54,7 +63,8 @@ export function Workflows({matterId,actor,run,tick}:{matterId:string;actor:Row;r
  const [deadlines,setDeadlines]=useState<Row[]>([]),[entries,setEntries]=useState<Row[]>([]);
  useEffect(()=>{setPreview(null);setMine(null);setDocs([]);setDeadlines([]);setEntries([]);},[matterId]);
  useEffect(()=>{let active=true;Promise.all([api('/workflows'),api('/stages')]).then(([w,s])=>{if(active){setFirm(w);setStages(s.stages);}}).catch(e=>{if(active)void run(async()=>{throw e;});});return()=>{active=false;};},[tick]);
- useEffect(()=>{let active=true;if(!matterId)return;Promise.all([api('/matters/'+matterId+'/workflows'),api('/matters/'+matterId+'/documents')]).then(([m,d])=>{if(active){setMine(m);setDocs(d);}}).catch(e=>{if(active)void run(async()=>{throw e;});});return()=>{active=false;};},[matterId,tick]);
+ const canReadDocuments=!actor.grants||actor.grants.documents!=='none';
+ useEffect(()=>{let active=true;if(!matterId)return;Promise.all([api('/matters/'+matterId+'/workflows'),canReadDocuments?api('/matters/'+matterId+'/documents'):Promise.resolve([])]).then(([m,d])=>{if(active){setMine(m);setDocs(d);}}).catch(e=>{if(active)void run(async()=>{throw e;});});return()=>{active=false;};},[matterId,tick,canReadDocuments]);
  const loadsDeadlines=mine?.runs.some((r:Row)=>r.demandMilestone?.canApprove&&r.demandMilestone.records.every((record:Row)=>record.accepted));
  const loadsEntries=mine?.runs.some((r:Row)=>r.demandMilestone?.canPrepare);
  useEffect(()=>{
@@ -80,7 +90,7 @@ export function Workflows({matterId,actor,run,tick}:{matterId:string;actor:Row;r
    <p>Preview of {preview.name} version {preview.version}{preview.run?` (${preview.run.status} run)`:''}</p>
    {preview.steps.map((s:Row)=><label className="check" key={s.key}><input type="checkbox" name={'s:'+s.key} disabled={s.created} defaultChecked={s.created}/>{kindName[s.kind]}: {s.title} · {s.date}{s.time?' '+s.time:''}{s.created?' · already created':''}</label>)}</Form>}
   {mine&&mine.documentRequests.length>0&&<><h3>Document requests</h3><p>Recorded in Satchel; nothing is sent to the client.</p>{mine.documentRequests.map((q:Row)=><article className="record" key={q.id} aria-label={'Request '+q.title}><strong>{q.title}</strong><p>{q.status==='open'?`Open · due ${q.dueDate}`:`Received ${q.receivedAt.slice(0,10)} · ${q.receivedBy}`}</p>
-   {counsel&&q.status==='open'&&docs.length>0&&<Form label="Mark received" submit={d=>run(()=>api('/document-requests/'+q.id+'/receive',{documentId:d.documentId}),'Request marked received')}><Field label="Received document" name="documentId"><select name="documentId">{docs.map((x:Row)=><option key={x.id} value={x.id}>{x.title}</option>)}</select></Field></Form>}</article>)}</>}
+   {counsel&&(!actor.grants||actor.grants.documents==='write')&&q.status==='open'&&docs.length>0&&<Form label="Mark received" submit={d=>run(()=>api('/document-requests/'+q.id+'/receive',{documentId:d.documentId}),'Request marked received')}><Field label="Received document" name="documentId"><select name="documentId">{docs.map((x:Row)=><option key={x.id} value={x.id}>{x.title}</option>)}</select></Field></Form>}</article>)}</>}
   <h3>Firm workflows</h3>{!firm.workflows.length&&<Empty>No workflows yet.</Empty>}
   {firm.workflows.map((w:Row)=><Template key={w.id} w={w} stages={stages} run={run}/>)}
   {counsel&&<details><summary>New workflow</summary><Form label="Create workflow" submit={d=>run(()=>api('/workflows',{name:d.name,trigger:d.trigger,triggerStageId:d.trigger==='stage'?d.triggerStageId:undefined,steps:parseSteps(d.steps),note:d.note}),'Workflow created')}>

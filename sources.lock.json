@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a2bc820eefd24a1c2bbfdb68fa21a231607fb1460e7944cff70a6521e51fe119",
+      "sha256": "3a0ffdbf6407237190ad1cfcf8220f0ce93dc64a2d2f801f184aae891574792e",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5e9a14325b31471f9e9e66a3c73eb13919f30edc5471a41b58a4d6706c06bd9f",
+      "sha256": "209dd076d1c231e25f82b2430748cf3da128c4aa127453fdfd9c0702ec555bac",
       "executable": false
     },
     "DEMO.md": {
@@ -4544,7 +4544,7 @@
       "executable": false
     },
     "src/satchel/workflow-runs.ts": {
-      "sha256": "d324f25d77d6b540faa0ccaa9114b164a2487ad1be16cd974b98224e2f3a944f",
+      "sha256": "be842eb764e329a650eaace4a9ca57cce0817e44a70beb8d7af29f4c0d3fa611",
       "executable": false
     },
     "src/satchel/workflows.ts": {
@@ -5124,11 +5124,11 @@
       "executable": false
     },
     "src/ui/workflow-steps.ts": {
-      "sha256": "f3f0f8768513f509b25376373740da753079afbed63d0381cb0c8894dbdbae4a",
+      "sha256": "fac0ef2315d4ef0af1e2facced2e3ad25ec13b6d61f6aba3f8c0fb7d36467c2f",
       "executable": false
     },
     "src/ui/workflows.tsx": {
-      "sha256": "0078c6ea7711e5f5658759992d8e8a7dda328829bdd14f52e84546a02ad80245",
+      "sha256": "b2853ac060bd97d6d760867d0eb05b2ddaa2450074b25d05d95f2e5d8dfe331d",
       "executable": false
     },
     "src/ui/workload.tsx": {
@@ -5288,7 +5288,7 @@
       "executable": false
     },
     "tests/satchel/demand-milestone.test.mjs": {
-      "sha256": "ea9471159cf8c47e049065c52032ea9340aa4cfb1374857853f85299a72201c3",
+      "sha256": "de6c963ef7b5d9ff47c79947cffb9b58b41059dbc2d218c7da67ed74ea68d9e8",
       "executable": false
     },
     "tests/satchel/document-packet-fixture.mjs": {

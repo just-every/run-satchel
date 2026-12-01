@@ -1,7 +1,7 @@
 import type {Row} from './common';
 // One step per line: key | kind | title | days after approval | detail
 // (detail: HH:MM/minutes for an appointment, priority for a task, text for a draft).
-export const stepHelp='One step per line: key | task, appointment, document_request, draft_document or demand_deliverable | title | days after approval | detail (task priority, appointment HH:MM/minutes, or draft text using {{client}}, {{matter}}, {{number}})';
+export const stepHelp='One step per line: key | task, appointment, document_request, draft_document or demand_deliverable | title | days after approval | detail (task priority, appointment HH:MM/minutes, or draft text using {{client}}, {{matter}}, {{number}}). A demand deliverable needs at least one document request.';
 export function parseSteps(text:string):Row[] {
  return text.split('\n').map(l=>l.trim()).filter(Boolean).map(line=>{
   const [key,kind,title,days,...rest]=line.split('|').map(p=>p.trim()),detail=rest.join('|').trim(),step:Row={key,kind,title,offsetDays:Number(days||0)};
