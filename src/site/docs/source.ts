@@ -19,8 +19,9 @@ const SECTIONS: Section[] = [
     ['team-and-preparations', 'Team and preparations', 'Invite lawyers and assistants, grant matters and review agent preparations.', 'docs/team-and-preparations.md'],
   ] },
   { title: 'Move in and keep it safe', pages: [
-    ['move-in', 'Move in from Clio or Filevine', 'Import Clio contacts or review and import Filevine projects.', 'docs/move-in.md'],
+    ['move-in', 'Move in from Clio', 'Preview, commit and undo a Clio contacts import.', 'docs/move-in.md'],
     ['client-portal', 'Client portal, timeline and summaries', 'Share exact records with clients, keep their messages, search the firm and schedule report summaries.', 'docs/client-portal.md'],
+    ['filevine-move-in', 'Import Filevine projects', 'Review and import a Filevine project register and keep the original report.', 'docs/filevine-move-in.md'],
     ['free-and-providers', 'Free software and provider charges', 'Satchel is free and MIT licensed; the providers you connect bill your firm directly.', 'docs/free-and-providers.md'],
     ['backup-and-restore', 'Backup and restore', 'Download the firm archive and restore it into a new installation.', 'docs/backup-and-restore.md'],
   ] },

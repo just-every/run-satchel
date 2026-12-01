@@ -231,6 +231,10 @@
       "sha256": "becfa759e22c60f8ccfb3490594a2fbf339687237c9379257114f1cb62e14885",
       "executable": false
     },
+    "docs/filevine-move-in.md": {
+      "sha256": "ef4f439aaf62f6a41672aa331710d27d7b7927fff3f1fbb4968180a59c3978bf",
+      "executable": false
+    },
     "docs/free-and-providers.md": {
       "sha256": "73be52c8de582a901cbcd9b0dd119063d9180a8fac91ea145244a3398343b5a9",
       "executable": false
@@ -256,7 +260,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "7e5ffcff62b985b7c20379bfc64fb9bd4aa2140e92e2e261030f3b7afec1751d",
+      "sha256": "abf804580c400a549ccefdd9660c3f215307083d24711b600635cf8353e192f9",
       "executable": false
     },
     "docs/session-security.md": {
@@ -4580,7 +4584,7 @@
       "executable": false
     },
     "src/site/docs/source.ts": {
-      "sha256": "20fdd80c408f749ae41c288ac5720093737a3a268c46227439af8b1beeb6081c",
+      "sha256": "b8995de9217cece7b4151a2ac4164bfac595d2c0d66771dee4de20ce2e88fc08",
       "executable": false
     },
     "src/site/landing/Landing.tsx": {
