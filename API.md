@@ -72,6 +72,11 @@ the matter's firm, client and matter rules, budget and alerts; `POST /matters/:i
 (`scope`, `effectiveFrom`, `rateCents`, `incrementMinutes`, `discountBps`, `billable`, `note`, optional
 `timekeeperEmail` and `utbmsTask`) and `POST /matters/:id/budget` sets a budget version (`cents`,
 `alertPercent`, `note`).
+For a billable detailed expense, counsel can use `POST /entries/:id/markup` with
+`revision`, `rateBps` (0–10,000), `reference`, and `priorApprovalId` when replacing a
+current approval. Zero clears the markup. The expense must be unreserved.
+`GET /matters/:id/billing` shows the current approval in `expenseMarkup` and keeps
+`amountCents` on the entry as its original cost.
 INTAKE-002 leads: `GET/POST /leads`, `GET /leads/report`, `GET/POST /lead-stages`, `GET/POST /leads/:id`
 (`revision` plus `stageId`, `assignedEmail`, `qualification`, `consultationOutcome`, `nextAction`, `nextActionDate`,
 `lostReason` or `matterId`) and `POST /leads/:id/merge` (`revision`, `intoId`, `intoRevision`, `reason`).

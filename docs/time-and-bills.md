@@ -11,6 +11,10 @@ Open **Time & bills** and check **Current matter**. Everyone assigned to the mat
 
 Amounts and rates use whole USD cents: a $250 hourly rate is `25000`; a $42.50 disbursement is `4250`. A 90-minute entry at `25000` produces $375.00. Time charges round to the nearest cent, with half cents rounded up.
 
+Under **Expense provenance**, counsel can open **Approve expense markup** on an unbilled, billable expense. Enter a percentage from 0 to 100 with up to two decimal places and the reference counsel reviewed. Satchel rounds the markup to the nearest cent, with half cents rounded up. To clear an approval before billing, revise it to 0%.
+
+The reviewed bill and issued invoice show the original expense cost and billed markup separately. The selected expense tax treatment applies to their combined billed amount. If an issued invoice is voided and its released expense is edited, review the markup again before rebilling.
+
 ## Review and export a bill
 
 1. Check every entry in **Unbilled work**. Enter **Bill title** and **Bill date**.

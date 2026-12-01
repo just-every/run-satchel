@@ -1,6 +1,6 @@
 import {matterScope} from './matter-scope';
 import {entryEdits,releasedSql} from './released-entries';
-import {expenseInput,expenseInsert,expenseReplay,expenseReceipt,expenseDetails} from './expenses';
+import {expenseInput,expenseInsert,expenseReplay,expenseReceipt,expenseDetails,expenseMarkups,expenseMarkupGuard} from './expenses';
 import {invoiceCounter} from './invoice-schemes';
 import {invoiceIssue} from './invoice-issue';
 import {getInvoiceVoid} from './invoice-void';
@@ -66,6 +66,10 @@ function artifact(bill: Data) {
    ['Expense source id','Category','Vendor','Vendor reference','Accounting code','Imported source system','Imported charge reference'],
    ...s.lines.filter((l:Data)=>l.expense).map((l:Data)=>[l.sourceId,l.expense.category,l.expense.vendor,l.expense.vendorReference,l.expense.accountingCode,l.expense.sourceSystem,l.expense.sourceId]),
   ]:[]),
+  ...(s.lines.some((l:Data)=>l.expenseMarkup?.rateBps)?[
+   ['Marked-up expense source id','Original cost USD cents','Approved markup basis points','Approved markup USD cents','Billed markup USD cents'],
+   ...s.lines.filter((l:Data)=>l.expenseMarkup?.rateBps).map((l:Data)=>[l.sourceId,l.expenseMarkup.originalCostCents,l.expenseMarkup.rateBps,l.expenseMarkup.markupCents,l.billedMarkupCents]),
+  ]:[]),
   ...(s.taxReview ? [
    ['SUBTOTAL USD cents',s.subtotalCents],
    ['Tax calculation ID',s.taxReview.id,'Reviewed bill revision',s.taxReview.billRevision],
@@ -128,8 +132,12 @@ export async function listBilling(db: D1Database, actor: Actor, matterId: string
   rows(db,`SELECT e.*,s.bill_id,${releasedSql} released FROM s_entries e LEFT JOIN s_billing_sources s ON s.entry_id=e.id WHERE e.matter_id=? ORDER BY e.date,e.created_at,e.id`,matterId),
   matterBills(db,matterId),
  ]);
- const expenses=await expenseDetails(db,actor,entries.map(e=>e.id)),edits=await entryEdits(db,entries.map(e=>e.id));
- return {entries:entries.map(e=>({...entryRow(e),expense:expenses.get(e.id)??null,...(e.released?{released:true,editHistory:edits.get(e.id)??[]}:{} )})),bills:await Promise.all(bills.map(async b=>({...b,taxReviews:b.status==='draft'?(await taxCalculations(db,actor,b.id)).calculations:[],issue:await invoiceIssue(db,b.id),invoiceVoid:await getInvoiceVoid(db,b.id),trustPayment:await invoiceFunds(db,b.id),ledes:await billLedes(db,b.id),earningReview:await stmt(db,'SELECT * FROM s_fee_earning_reviews WHERE bill_id=?',b.id).first<Data>()}))),correctionReviews:correctionReviews(bills)};
+ const entryIds=entries.map(e=>e.id);
+ const [expenses,edits,markups]=await Promise.all([expenseDetails(db,actor,entryIds),entryEdits(db,entryIds),expenseMarkups(db,entryIds)]);
+ return {entries:entries.map(e=>{
+  const approval=markups.get(e.id);
+  return {...entryRow(e),expense:expenses.get(e.id)??null,...(approval?.entryRevision===e.revision?{expenseMarkup:approval}:{}),...(e.released?{released:true,editHistory:edits.get(e.id)??[]}:{} )};
+ }),bills:await Promise.all(bills.map(async b=>({...b,taxReviews:b.status==='draft'?(await taxCalculations(db,actor,b.id)).calculations:[],issue:await invoiceIssue(db,b.id),invoiceVoid:await getInvoiceVoid(db,b.id),trustPayment:await invoiceFunds(db,b.id),ledes:await billLedes(db,b.id),earningReview:await stmt(db,'SELECT * FROM s_fee_earning_reviews WHERE bill_id=?',b.id).first<Data>()}))),correctionReviews:correctionReviews(bills)};
 }
 
 export async function prepareBill(db: D1Database, actor: Actor, matterId: string, body: Data,stage?:BillStage) {
@@ -141,8 +149,15 @@ export async function prepareBill(db: D1Database, actor: Actor, matterId: string
  insist(entries.length === ids.length && entries.every(e => !e.bill_id), 'Entries must belong to this matter and be unbilled',409);
  insist(entries.every(e => e.billable !== 0), 'Nonbillable time is recorded but never billed',409);
  let lines:Data[] = entries.map(e => ({kind:e.kind,sourceId:e.id,sourceRevision:e.revision,date:e.date,description:e.description,minutes:e.minutes,rateCents:e.rate_cents,timekeeper:e.timekeeper_email??e.created_by,rateRuleId:e.rate_rule_id??null,rateSource:e.rate_source??'legacy-recorded-entry',utbmsTask:e.utbms_task,utbmsActivity:e.utbms_activity,utbmsExpense:e.utbms_expense,discountBps:e.discount_bps??0,amountCents:e.amount_cents,rounding:e.kind !== 'time' ? 'exact USD cents' : e.billed_minutes == null || e.rate_source === 'entry' ? 'minutes × hourly USD cents / 60; half-up to cents' : `${e.billed_minutes} billed minutes (${e.minutes} worked, rounded up to the agreed increment) × hourly USD cents / 60${e.discount_bps ? `, less ${e.discount_bps / 100}% discount` : ''}; half-up to cents`}));
- const expenses=await expenseDetails(db,actor,entries.map(e=>e.id));
- lines=lines.map(l=>{const expense=expenses.get(l.sourceId);if(!expense)return l;const {receipt,...provenance}=expense;return {...l,expense:provenance};});
+ const [expenses,markups]=await Promise.all([expenseDetails(db,actor,ids),expenseMarkups(db,ids)]);
+ lines=lines.map(l=>{
+  const expense=expenses.get(l.sourceId);if(!expense)return l;
+  const {receipt,...provenance}=expense,approval=markups.get(l.sourceId);
+  if(!approval)return {...l,expense:provenance};
+  insist(approval.entryRevision===l.sourceRevision,'Expense changed; review the current expense',409);
+  return {...l,expense:provenance,expenseMarkup:approval,billedMarkupCents:approval.markupCents,amountCents:l.amountCents+approval.markupCents,rounding:'markup rounded half-up to USD cents'};
+ });
+ const expenseSources=lines.filter(l=>l.expense).map(l=>({sourceId:l.sourceId,sourceRevision:l.sourceRevision,markupId:l.expenseMarkup?.id??null}));
  const fee=await feeAdjustedLines(db,actor,matterId,entries,lines,body);lines=fee.feePlan?.kind==='blended'&&!fee.exception?fee.lines.map(l=>({...l,discountBps:0})):fee.lines;
  // TIME-007: a client with a billing guideline gets a coded LEDES invoice; preparation
  // refuses every line that does not conform, naming each reason.
@@ -150,7 +165,11 @@ export async function prepareBill(db: D1Database, actor: Actor, matterId: string
  let ledes: Data | undefined;
  if (g) {
   insist(body.coding === undefined || (body.coding && typeof body.coding === 'object' && !Array.isArray(body.coding)), 'Give line coding by entry ID');
-  const coded = await Promise.all(entries.map((e,i) => codeLine(db,g,{...e,rate_cents:lines[i].rateCents,billed_minutes:fee.feePlan?.kind==='blended'?e.minutes:e.billed_minutes},body.coding?.[e.id],i+1,lines[i].amountCents,e.description)));
+  const coded = await Promise.all(entries.map(async (e,i) => {
+   const l=lines[i],coded=await codeLine(db,g,{...e,rate_cents:l.rateCents,billed_minutes:fee.feePlan?.kind==='blended'?e.minutes:e.billed_minutes},body.coding?.[e.id],i+1,l.amountCents,e.description);
+   if(l.expenseMarkup)Object.assign(coded.line,{unitCostCents:e.amount_cents,adjustmentCents:l.billedMarkupCents});
+   return coded;
+  }));
   const problems = coded.flatMap(c => c.problems);
   insist(!problems.length, `This bill does not meet the ${g.client} billing guideline: ${problems.join('; ')}`, 422);
   insist(!/[|]|\[\]/.test(title), 'Bill title cannot contain | or []');
@@ -158,7 +177,8 @@ export async function prepareBill(db: D1Database, actor: Actor, matterId: string
   if(g.xmlProfile){xmlText(title,'XML bill title',2048);xmlText(g.clientLedesId,'XML client ID',20);xmlText(g.lawFirmId,'XML law firm ID',20);}
   ledes.xml=await snapshotXml(db,g.xmlProfile,m.client,matterId,m.matter_number,m.title,ledes.invoiceNumber||'DRAFT',ledes.lines);
  }
- return createBill(db,actor,matterId,{title,date:billDate,currency:'USD',matterId,matterNumber:m.matter_number,matterTitle:m.title,client:m.client,lines,totalCents:sum(lines),...(fee.feePlan?{feePlan:fee.feePlan,feePeriod:fee.feePeriod,exception:fee.exception}:{}),...(ledes ? {ledes} : {})},lines,fee.guards??[],undefined,[],stage);
+ const guards=[...(fee.guards??[]),...(expenseSources.length?[expenseMarkupGuard(db,expenseSources)]:[])];
+ return createBill(db,actor,matterId,{title,date:billDate,currency:'USD',matterId,matterNumber:m.matter_number,matterTitle:m.title,client:m.client,lines,totalCents:sum(lines),...(fee.feePlan?{feePlan:fee.feePlan,feePeriod:fee.feePeriod,exception:fee.exception}:{}),...(ledes ? {ledes} : {})},lines,guards,undefined,[],stage);
 }
 
 export async function approveBill(db: D1Database, actor: Actor, billId: string, body: Data) {
@@ -224,7 +244,7 @@ export async function correctBill(db: D1Database, actor: Actor, billId: string, 
  const ledes = bill.snapshot.ledes ? await ledesReplacement(db,bill,source,body,corrected) : undefined;
  insist(corrected !== prior || ledes?.changed, bill.snapshot.ledes ? 'Correction must change the reviewed amount, codes or narrative' : 'Correction must change the reviewed amount');
  const feeGuards=await feeCorrectionGuards(db,bill,body,corrected-prior);
- const {currentAmountCents:_,...line} = source;
+ const {currentAmountCents:_,expenseMarkup:_markup,billedMarkupCents:_billedMarkup,...line} = source;
  const lines = [{...line,description:reason,amountCents:corrected-prior,priorAmountCents:prior,correctedAmountCents:corrected}];
  return createBill(db,actor,bill.matterId,{title:body.title == null ? `Correction: ${bill.snapshot.title}`.slice(0,200) : text(body.title,'Bill title',200),date:date(body.date),currency:'USD',matterId:bill.matterId,matterNumber:bill.snapshot.matterNumber,matterTitle:bill.snapshot.matterTitle,client:bill.snapshot.client,correctsBillId:bill.id,originalBillId:review.originalBillId,reason,lines,totalCents:sum(lines),...(bill.snapshot.taxReview?{taxBasis:{rule:bill.snapshot.taxReview.snapshot.rule,calculationId:bill.snapshot.taxReview.id,correctedBillId:bill.id}}:{}),...(bill.snapshot.feePlan?{feePlan:bill.snapshot.feePlan,feePeriod:bill.snapshot.feePeriod}:{}),...(ledes ? {ledes:ledes.ledes} : {})},[],[
   revisionGuard(db,bill),...feeGuards,guard(db,"NOT EXISTS(SELECT 1 FROM s_bills WHERE corrects_bill_id=? AND status<>'void')",bill.id),

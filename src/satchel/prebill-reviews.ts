@@ -31,6 +31,8 @@ export async function reviewPrebill(db:D1Database,actor:Actor,billId:string,body
      adjustments.push(adjustment);line.prebillAdjustments=[...(line.prebillAdjustments??[]),adjustment];
     }
     line.amountCents=amount;
+    // Apply a write-down to the markup first, retaining the reviewed original cost.
+    if(line.expenseMarkup)line.billedMarkupCents=Math.max(0,amount-line.expenseMarkup.originalCostCents);
    }
   }
   snapshot.lines=snapshot.lines.filter((l:Data)=>!excluded.includes(l.sourceId));insist(snapshot.lines.length,'A prebill must retain at least one source; void an entirely excluded bill');

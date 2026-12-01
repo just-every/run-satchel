@@ -26,7 +26,14 @@ export async function invoicePdf(bill:Data,number:string,issuedAt:string,brandin
   write(branding.firmName);write(branding.address);write('Invoice template version '+branding.templateVersion);
  }
  const s=bill.snapshot;write('Invoice '+number);write(s.title);write('Client: '+s.client);write('Matter: '+s.matterNumber+' '+s.matterTitle);write('Issued: '+issuedAt);write('Approved by: '+bill.approved_by+' at '+bill.approved_at);write('Approved CSV SHA-256: '+bill.artifact_digest);
- if(branding?.layout==='summary')write('Services and expenses USD '+((s.subtotalCents??s.totalCents)/100).toFixed(2));
+ if(branding?.layout==='summary'){
+  write('Services and expenses USD '+((s.subtotalCents??s.totalCents)/100).toFixed(2));
+  const expenses=s.lines.filter((l:Data)=>l.expenseMarkup?.rateBps);
+  if(expenses.length){
+   write('Original cost of marked-up expenses USD '+(expenses.reduce((n:number,l:Data)=>n+l.expenseMarkup.originalCostCents,0)/100).toFixed(2));
+   write('Expense markup USD '+(expenses.reduce((n:number,l:Data)=>n+l.billedMarkupCents,0)/100).toFixed(2));
+  }
+ }
  else for(const l of s.lines){
   if(branding?.showNoChargeLines===false&&l.amountCents===0)continue;
   const detail:string[]=[];
@@ -36,6 +43,7 @@ export async function invoicePdf(bill:Data,number:string,issuedAt:string,brandin
   if(branding?.showTimekeepers&&l.timekeeper)detail.push('Timekeeper '+l.timekeeper);
   if(branding?.showUtbms){const coded=s.ledes?.lines?.find((c:Data)=>c.sourceId===l.sourceId);const codes=[coded?.task??l.utbmsTask,coded?.activity??l.utbmsActivity,coded?.expense??l.utbmsExpense].filter(Boolean);if(codes.length)detail.push('UTBMS '+codes.join(' '));}
   if(branding?.showDiscounts){if(l.discountBps)detail.push('Agreement discount '+(l.discountBps/100)+'%');for(const a of l.prebillAdjustments??[])if(a.adjustmentCents<0)detail.push('Reviewed reduction USD '+(-a.adjustmentCents/100).toFixed(2));}
+  if(l.expenseMarkup?.rateBps)detail.push('Original expense cost USD '+(l.expenseMarkup.originalCostCents/100).toFixed(2),'Expense markup USD '+(l.billedMarkupCents/100).toFixed(2));
   detail.push('USD '+(l.amountCents/100).toFixed(2));write(detail.join(' | '));
  }
  if(s.taxReview){write('Subtotal USD '+(s.subtotalCents/100).toFixed(2));write('Tax USD '+(s.taxCents/100).toFixed(2));write('Tax review: '+s.taxReview.id+' | '+s.taxReview.snapshot.rule.jurisdiction+' | '+s.taxReview.snapshot.rule.reference);}

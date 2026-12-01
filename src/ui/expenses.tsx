@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Field,type Row} from './common';
+import {api,dollars,Field,Form,type Row,type Run} from './common';
 
 const categories:Record<string,string>={
  client_disbursement:'Client disbursement',
@@ -41,4 +41,28 @@ export function ExpenseDetails({expense}:{expense:Row}){
   {(expense.sourceSystem||expense.sourceId)&&<p>Imported reference: {expense.sourceSystem} · {expense.sourceId}<br/><small>Provider record not verified.</small></p>}
   {expense.receipt&&(expense.receipt.documentId?<p><a href={`/api/satchel/documents/${encodeURIComponent(expense.receipt.documentId)}/file?version=${expense.receipt.version}`}>Download receipt · version {expense.receipt.version}</a></p>:<p>Receipt unavailable.</p>)}
  </>;
+}
+
+export function ExpenseMarkup({entry,canApprove,run}:{entry:Row;canApprove:boolean;run:Run}){
+ const approval=entry.expenseMarkup;
+ return <>
+  {approval&&<p>Approved markup: {dollars(approval.markupCents)} ({approval.rateBps/100}%)<br/>
+   Before tax: {dollars(entry.amountCents+approval.markupCents)}<br/>
+   <small>Approved by {approval.approvedBy} · {approval.reference}</small></p>}
+  {canApprove&&entry.billable&&entry.expense.category!=='overhead'&&!entry.reservedBy&&
+   <details key={entry.revision+':'+(approval?.id??'')}><summary>{approval?'Revise expense markup':'Approve expense markup'}</summary>
+    <Form label="Approve markup" submit={d=>run(()=>api('/entries/'+entry.id+'/markup',{
+     revision:entry.revision,priorApprovalId:approval?.id,rateBps:Math.round(Number(d.percent)*100),reference:d.reference,
+    }),'Expense markup approved')}>
+     <Field label="Markup percentage" name="percent"><input name="percent" type="number" min="0" max="100" step="0.01" required defaultValue={approval?approval.rateBps/100:undefined}/></Field>
+     <Field label="Markup review reference" name="reference"/>
+     <small>Markup is calculated on the original expense cost and rounded to cents before tax. Enter 0% to clear a markup.</small>
+    </Form>
+   </details>}
+ </>;
+}
+
+export function ExpenseLineBreakdown({line}:{line:Row}){
+ if(!line.expenseMarkup?.rateBps)return null;
+ return <small>Original expense cost: {dollars(line.expenseMarkup.originalCostCents)} · Expense markup: {dollars(line.billedMarkupCents)}</small>;
 }

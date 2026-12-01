@@ -784,6 +784,12 @@
       "name": "0134_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0135_expense_markups.sql",
+      "sha256": "1244c752cdfed5f7e1bca993e880d2cb13e61c6edb5738c9112b52749e561110",
+      "sql": "CREATE TABLE s_expense_markup_approvals (\n id TEXT PRIMARY KEY,\n entry_id TEXT NOT NULL REFERENCES s_expense_details(entry_id),\n matter_id TEXT NOT NULL REFERENCES s_matters(id),\n entry_revision TEXT NOT NULL,\n version INTEGER NOT NULL CHECK(version > 0),\n rate_bps INTEGER NOT NULL CHECK(rate_bps BETWEEN 0 AND 10000),\n cost_cents INTEGER NOT NULL CHECK(cost_cents >= 0),\n markup_cents INTEGER NOT NULL CHECK(markup_cents >= 0),\n reference TEXT NOT NULL,\n approved_by TEXT NOT NULL,\n approved_at TEXT NOT NULL,\n UNIQUE(entry_id,entry_revision,version)\n);\nCREATE TRIGGER s_expense_markup_immutable_update BEFORE UPDATE ON s_expense_markup_approvals\n BEGIN SELECT RAISE(ABORT,'expense markup approvals are immutable'); END;\nCREATE TRIGGER s_expense_markup_immutable_delete BEFORE DELETE ON s_expense_markup_approvals\n BEGIN SELECT RAISE(ABORT,'expense markup approvals are immutable'); END;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
