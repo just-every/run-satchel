@@ -16,7 +16,7 @@ function Lead({l,state,data,counsel,run,tick}:{l:Row;state:Row;data:Row;counsel:
   <LeadFollowups lead={l} run={run} tick={tick}/>
   <details><summary>Update {l.name}</summary><Form label="Save lead" submit={f=>run(()=>api('/leads/'+l.id,{revision:l.revision,stageId:f.stageId,practiceCode:f.practiceCode,qualification:f.qualification,consultationOutcome:f.consultationOutcome,nextAction:f.nextAction,nextActionDate:f.nextActionDate,...(counsel?{assignedEmail:f.assignedEmail}:{})}),'Lead saved')}>
    <Field label="Stage" name="stageId"><select name="stageId" defaultValue={l.stageId??''}><option value="">No stage</option>{data.stages.map((s:Row)=><option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-   <LeadPractice areas={state.firm?.practiceAreas??[]} code={l.practiceCode}/>
+   <LeadPractice areas={state.practiceAreas} code={l.practiceCode}/>
    {counsel&&<Field label="Assigned to" name="assignedEmail" type="email" required={false} value={l.assignedEmail??''}/>}
    <Field label="Qualification" name="qualification"><select name="qualification" defaultValue={l.qualification}>{Object.entries(qualification).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field>
    <Field label="Consultation outcome" name="consultationOutcome" required={false} value={l.consultationOutcome}/><Field label="Next action" name="nextAction" required={false} value={l.nextAction}/><Field label="Next action date" name="nextActionDate" type="date" required={false} value={l.nextActionDate??''}/></Form></details>
@@ -36,7 +36,7 @@ export function Leads({state,run,tick}:{state:Row;run:Run;tick:number}){
   <details><summary>Add a lead</summary><Form label="Add lead" submit={f=>run(()=>api('/leads',{name:f.name,email:f.email,phone:f.phone,summary:f.summary,referralSource:f.referralSource,stageId:f.stageId,practiceCode:f.practiceCode,nextAction:f.nextAction,nextActionDate:f.nextActionDate||undefined,...(counsel?{assignedEmail:f.assignedEmail}:{})}),'Lead added')}>
    <Field label="Prospect name" name="name"/><Field label="Email" name="email" type="email" required={false}/><Field label="Phone" name="phone" required={false}/><Field label="Inquiry summary" name="summary"/><Field label="Referral source" name="referralSource"/>
    <Field label="Stage" name="stageId"><select name="stageId"><option value="">No stage</option>{data.stages.map((s:Row)=><option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-   <LeadPractice areas={state.firm?.practiceAreas??[]}/>
+   <LeadPractice areas={state.practiceAreas}/>
    {counsel&&<Field label="Assigned to" name="assignedEmail" type="email" required={false}/>}<Field label="Next action" name="nextAction" required={false}/><Field label="Next action date" name="nextActionDate" type="date" required={false}/></Form></details>
   {counsel&&<details><summary>Edit lead stages</summary><p>{data.stages.map((s:Row)=>s.name).join(' → ')||'No stages yet.'}</p><Form key={data.stages.length} label="Add stage" submit={f=>run(()=>api('/lead-stages',{name:f.name,position:Number(f.position)}),'Lead stage added')}><Field label="Stage name" name="name"/><Field label="Position" name="position" type="number" value={data.stages.length}/></Form></details>}
   <h3>Conversion report</h3><p>{report.total} leads · {report.converted} converted ({percent(report.converted,report.total)}) · {report.lost} lost · merged duplicates not counted</p>

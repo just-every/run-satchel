@@ -11,8 +11,8 @@ rer dev
 ```
 
 Use the setup prompt instead of the owner-email flag when entering the real
-mailbox. Follow the newest ordinary sign-in message in the printed local
-outbox; no external email is sent. Stop `dev` with
+mailbox. Use the private owner entry link printed by `rer dev` to sign in
+locally. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
 
@@ -33,9 +33,8 @@ provider.
 ## Local data and recovery
 
 Setup and development use explicit owner identity and real local migrations.
-Dev and preview use the same owner and canonical `.wrangler/state`; the local
-development outbox is available only on loopback. Any process with access to
-the machine can read that outbox and sign in as the owner. Private settings are
+Dev and preview use the same owner and canonical `.wrangler/state`. Keep the
+local owner entry link private. Private settings are
 kept in `.dev.vars` with mode 0600 and are not copied into build output.
 
 Local export creates a private archive with an integrity receipt and explicit
@@ -80,6 +79,5 @@ Managed hosting assigns the RER mail provider, sender, relay URL and private
 API key. Assisted hosting asks for the selected provider's sender and private
 API key, plus the relay URL for RER or the account ID for Cloudflare.
 Resend and SendGrid connect directly to the selected provider. Provider
-configuration does not grant authority for firm reminders or scheduled sends;
-the principal must still record the existing provider review. Local development
-uses the private local outbox and sends no external email.
+configuration does not grant authority for firm reminders or scheduled sends.
+The principal must still record the existing provider review.

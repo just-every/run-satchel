@@ -27,8 +27,8 @@ The matter register displays the name and finds either the name or code.
 Workspace search matches the same category on matters the viewer can access.
 Under **Reports**, use the practice filter and export **Case status** rows.
 Each CSV row keeps its exact category in `practiceCode`. An optional
-`practiceAreaLabel` in `src/branding.json` renames this picker on the matter
-opening form.
+`practiceAreaLabel` in `src/branding.json` renames the category picker on the
+matter-opening, intake and lead forms.
 
 Use **Matters → Matter type and fields** for several typed fields tied to a
 type version. Create a type for a configured practice area, then select it on
@@ -38,11 +38,13 @@ Case status CSV use the practice category.
 
 Firm settings require a US address and phone number and use USD billing.
 For an empty local prototype outside that scope, the Brightpath example shows
-how a fixture can populate the same native practice categories.
+how a fixture can populate the same native practice categories. Those choices
+are included in the full firm archive along with the records that use them.
 
 ## Change what happens when a record opens
 
-As an owner or lawyer, open **Matters → Workflows → New workflow** and choose **On matter opening
+An agent can draft a checklist for a staff member to review. As an owner or
+lawyer, open **Matters → Workflows → New workflow**, choose **On matter opening
 (proposed for review)** and enter a version note. For a task, enter one line
 as `key | task | title | days after approval | priority`. Priorities are
 `low`, `normal`, `high` and `urgent`. Open a fresh matter, preview the

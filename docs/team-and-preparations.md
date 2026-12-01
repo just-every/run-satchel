@@ -6,7 +6,7 @@ The principal manages firm membership. Each lawyer or assistant also needs a mat
 
 1. Open **Team & safety**. Under **Firm members**, enter **Full name**, **Email** and **Firm role**: **Lawyer** or **Assistant**.
 2. Choose **Save member**.
-3. Find that member's record and choose **Send invitation**. In local development, retrieve it from the development outbox.
+3. With hosted mail configured, find that member's record and choose **Send invitation**.
 4. Open the matter in **Matters** and use **Matter access** → **Firm member** → **Grant access**.
 
 Lawyers can review and open matters, prepare and approve bills, export reviewed CSVs, and confirm and complete deadlines. Assistants can record time and disbursements, save documents and propose deadlines on assigned matters.

@@ -192,7 +192,7 @@
       "executable": false
     },
     "docs/adapt-satchel.md": {
-      "sha256": "0cbe0948eca64cb3e762bba25f5a515fda696b2824eee195e27f90c745362104",
+      "sha256": "63cc99ebe1888459d42fc23f31ccfdce1e6f7037458c5ca9b0476141a06edc44",
       "executable": false
     },
     "docs/agents.md": {
@@ -272,7 +272,7 @@
       "executable": false
     },
     "docs/team-and-preparations.md": {
-      "sha256": "7d677722259e95551e01bb8b9e79921066f05c40bcd8430a4f648ee9f2b4cda4",
+      "sha256": "6741ae414193eb173aaff4c37adedc07bbbf26a660c4d429cc1e8c573ede5d83",
       "executable": false
     },
     "docs/time-and-bills.md": {
@@ -292,7 +292,7 @@
       "executable": false
     },
     "examples/brightpath-physio/README.md": {
-      "sha256": "6944f0ed5249f646ce866a49478e66beb08c0c3f15c841922495b899a2d5a2d7",
+      "sha256": "cc4616e143da1a011b144655fc71282c6d9c40c3313903d058fc33edcd1218fb",
       "executable": false
     },
     "examples/brightpath-physio/workflow.json": {
@@ -840,7 +840,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "31dbf44f24514b9f626261911b9b83c806cacdf00dd23e49f465f3fdfebb715e",
+      "sha256": "4a1d7ca7612c8a6f1d08e4979d09549524c69c9dc108758057331f2b805ea326",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -848,7 +848,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "7283d63e2b5544652dbaf21b526598bad240169cf67f7284e792eede84df4f52",
+      "sha256": "eb57a50c1dd9072dd8afbc2ddb7fba2121d0736684b24f044d64b8eac6617221",
       "executable": false
     },
     "package.json": {
@@ -4900,11 +4900,11 @@
       "executable": false
     },
     "src/ui/lead-practice.tsx": {
-      "sha256": "8db2f964bb80ad83175cdadf07fd8e7cd0718646886fe444bbe6c6327d603149",
+      "sha256": "86cbb16eccfee5df77725272b96b84dbc71728e21681a8f4c312a51424cf8e7d",
       "executable": false
     },
     "src/ui/leads.tsx": {
-      "sha256": "100ddc383e0c4bce286a0582d8808568f65043c4b2aef36a598dae68194074b9",
+      "sha256": "428c71967be64feaa4084e8ce1cf84021b52edf6176d22ec15b16c199e3e4c83",
       "executable": false
     },
     "src/ui/ledes-xml.tsx": {
@@ -4916,11 +4916,11 @@
       "executable": false
     },
     "src/ui/matter-board.tsx": {
-      "sha256": "f002f4cb5541aa4af8ad57d750a26d7d58cd67569d6be68c89195d0ac8bfcef2",
+      "sha256": "16b5359dde57fd71522b9f8b64e8781bcb48f4e5aee01a392ea544946336b861",
       "executable": false
     },
     "src/ui/matter-fields.tsx": {
-      "sha256": "740b88013741154739ed328962f509d72b968af3c0862aaa1e863bebe2c41647",
+      "sha256": "9844165c1742ef359ec3c136a6d0628e221df927f540995be04314c88e487a0b",
       "executable": false
     },
     "src/ui/matter-import.tsx": {
@@ -5300,7 +5300,7 @@
       "executable": false
     },
     "tests/satchel/custom-roles.test.mjs": {
-      "sha256": "53fb7d65ea4b72d2d50f880c29e8ee51a7575679f49217360d5f91ffa9658f2d",
+      "sha256": "110c5c86ad13837086bfab01cf7fe269f61de77fcd51d1acd89aa8c707ab2e48",
       "executable": false
     },
     "tests/satchel/document-packet-fixture.mjs": {
@@ -5372,7 +5372,7 @@
       "executable": false
     },
     "tests/satchel/harness.mjs": {
-      "sha256": "4f68c438483384a16f00d29d638b09972b535cd86dc7266d0b880c83d3b0c99f",
+      "sha256": "3b780e78048336c8e817fd21a7b5a17ecd43ab4f64beb7110984a60ee8ce2c06",
       "executable": false
     },
     "tests/satchel/intake-fixture.mjs": {
@@ -5380,7 +5380,7 @@
       "executable": false
     },
     "tests/satchel/intake-journey.test.mjs": {
-      "sha256": "2e7a4fcbb5ee12338c2d0f6c0f3332b9a906376d14c04d538c8a1dcbf4861110",
+      "sha256": "506e5527d8812dc42f5f8aecbb8ab3684dd616ddbab9206eb2e9360b17b8f3b6",
       "executable": false
     },
     "tests/satchel/intake.test.mjs": {
@@ -5604,7 +5604,7 @@
       "executable": false
     },
     "tests/satchel/reports-journey.test.mjs": {
-      "sha256": "2d52d6be8261333339e2484c5aff6285e233abdf74b2964a2cc4422701ed941d",
+      "sha256": "25bb8ee0776406e4abd0d36ac1c7c69fa58c2c52bb89b79d1bc6a637b56a39c4",
       "executable": false
     },
     "tests/satchel/reports.test.mjs": {
