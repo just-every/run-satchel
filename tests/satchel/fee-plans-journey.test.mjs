@@ -1,3 +1,4 @@
+import {proveWorkToCashReview} from './work-to-cash.mjs';
 import {foundation} from './trust-fixture.mjs';
 import {settlementExecutionJourney,settlementScreens} from './settlement-browser.mjs';
 import {selectExemptTax} from './tax-fixture.mjs';
@@ -60,4 +61,5 @@ test('Settlement workspace prepares recovery, records sole-practitioner settings
   await settlementExecutionJourney({h,page,f,done});
   assert.deepEqual(errors,[]);await context.close();
  }finally{await browser.close();await h.close();}
+ await proveWorkToCashReview();
 });

@@ -1,3 +1,4 @@
+import {proveWorkCoverage} from './work-to-cash.mjs';
 import {settlementExecutionFlow} from './settlement-execution-flow.mjs';
 import {settlementBillingFlow} from './settlement-billing-flow.mjs';
 import {settlementRetentionFlow} from './settlement-retention-flow.mjs';
@@ -226,5 +227,6 @@ test('Settlement statements reconcile recovery and refuse spending without curre
   const restored=await harness();try{const archive=await(await h.request('/api/satchel/backup',undefined,h.owner)).text();await restored.json('/restore',{archive,confirm:'RESTORE'},restored.owner);assert.deepEqual(await restored.json(p,undefined,restored.owner),state);assert.deepEqual(await restored.json('/audit?matterId='+f.m.id+'&action=settlement.terms_reviewed',undefined,restored.owner),termsAudit);}finally{await restored.close();}
   const audit=await h.json('/audit?matterId='+f.m.id+'&action=settlement.approved',undefined,h.owner);assert.equal(audit.records.length,3);assert.deepEqual(audit.records.map(r=>r.evidence.record.version).sort(),[1,1,2]);
   await settlementExecutionFlow();await settlementBillingFlow();await settlementRetentionFlow(h);
+  await proveWorkCoverage();
  }finally{await h.close();}
 });

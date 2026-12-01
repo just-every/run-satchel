@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1aec363b0a74f3c0141a76dba5bf9f096b215d1c6d1b9d75e3c1b823eaa28b90",
+      "sha256": "062e3519468db4cd87007efe8b41ec3ad75d61d04e50c1b921f147d359920311",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0cc17727cc5fbfddd48a147963ef438969fe7630292b8cd886b328f90ac27210",
+      "sha256": "c257296aa2206286f8609f04e3844a3f8cd6db218f023373355309733a1e2ec8",
       "executable": false
     },
     "DEMO.md": {
@@ -212,7 +212,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "b4a45bc0e47c2e7bab525fe2ce921579f300c3edba85b3c4f5f90e4168ee0f44",
+      "sha256": "ca4a6cc84fbd1e76fe7f15c3b90307d368f7c967c0259897570a8bb0c8e26951",
       "executable": false
     },
     "docs/client-portal.md": {
@@ -3788,7 +3788,7 @@
       "executable": false
     },
     "src/satchel/agent-context.ts": {
-      "sha256": "ce956b5ece789528fe8cc88f066bedb060fabf60e165356b2753f9e49764b975",
+      "sha256": "aeddb53d5ed28ca8db4a7e6c49bf003a8fd64fb9a616a0e905dc40f0d96ada27",
       "executable": false
     },
     "src/satchel/agent-jobs.ts": {
@@ -3804,7 +3804,7 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "1c93d6b4e65ed4b08c9335e4b394c1b27d06f06e7f1701276d115594a0ed3dda",
+      "sha256": "a3d6e4cbe9648c96044ca12dc3964adbc8808ae2aea383a476bf596d303f83a5",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -3860,7 +3860,7 @@
       "executable": false
     },
     "src/satchel/billing.ts": {
-      "sha256": "40eaa39cd60adbeb507518068e8dfd0d9298f0a8ccec8fc6e60da2bb3ab7ab49",
+      "sha256": "b533af586355eca69ccd7fd204223c66f32189b342734c0d5a6a4ae497a0691c",
       "executable": false
     },
     "src/satchel/bulk-work.ts": {
@@ -4468,7 +4468,7 @@
       "executable": false
     },
     "src/satchel/revenue-sources.ts": {
-      "sha256": "9888c94ced561c25fb892f73c8871fdf706ee0f9ad676e98bd48e935a7166f4d",
+      "sha256": "380c3b0b1d83361f7791d1cc4331cb9697b0640e158de2c598df0e0b4dad18a3",
       "executable": false
     },
     "src/satchel/revenue.ts": {
@@ -4532,7 +4532,7 @@
       "executable": false
     },
     "src/satchel/settlements.ts": {
-      "sha256": "8c4109bce9b84daeb3a202fbfdc669b7228b0899ce98d3624d90e805b1c237fd",
+      "sha256": "f14f16267e76f6561582dd69065f8caf5897c6426173d19a3b540b52e5e6ad10",
       "executable": false
     },
     "src/satchel/staff-costs.ts": {
@@ -4884,7 +4884,7 @@
       "executable": false
     },
     "src/ui/billing.tsx": {
-      "sha256": "96fe3d51b117bb11cd27c78acfab59230b0bfee7f8f54e7b938b3f8428402cb0",
+      "sha256": "db84b458cfe2ee4c429def240ef322e79b65197dfb675b474098646cedf41bab",
       "executable": false
     },
     "src/ui/booking-public.tsx": {
@@ -5248,7 +5248,7 @@
       "executable": false
     },
     "src/ui/settlements.tsx": {
-      "sha256": "863fc9dd83644deb9f78c6b790c0fb9f32317fca50e587da9d74889e2ad3c64d",
+      "sha256": "5928f126ae8244927b704540e5d39a87fbca48787ffd7e8b5fe52ed8a71622e9",
       "executable": false
     },
     "src/ui/staff-reminders.tsx": {
@@ -5536,11 +5536,11 @@
       "executable": false
     },
     "tests/satchel/fee-plans-journey.test.mjs": {
-      "sha256": "28a2f929536d6124a2c46330e15384deb1780e57c3e683875213ea874d56761b",
+      "sha256": "190381d3932a33f170ffcba068d07787da21e9c5fc32c373daf9ab3e0d8e5bd4",
       "executable": false
     },
     "tests/satchel/fee-plans.test.mjs": {
-      "sha256": "2a3cbd589e029542ed3024833df08abdea4165c6c6a58f0b21ba5fef38e668e7",
+      "sha256": "b4f27e83c536cd84c6ad73b6f00849abcc775c8f555c8824a52efb20d5e3ff14",
       "executable": false
     },
     "tests/satchel/filevine-import.test.mjs": {
@@ -5981,6 +5981,10 @@
     },
     "tests/satchel/wall-expiry.mjs": {
       "sha256": "9199612b61afbf14a4df6792d173c35642e717edd96f51aafc9f9ca54e9f79d3",
+      "executable": false
+    },
+    "tests/satchel/work-to-cash.mjs": {
+      "sha256": "71a7859313780055c0b202317bae4f3dbd11c5a25dac2dde5a2f398034cbb826",
       "executable": false
     },
     "tests/satchel/workflows-journey.test.mjs": {

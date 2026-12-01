@@ -17,6 +17,19 @@ export async function settlements(db:D1Database,a:Actor,m:string){
  for(const s of statements)s.approvals=await rows(db,'SELECT * FROM s_settlement_approvals WHERE statement_id=? ORDER BY capacity',s.id);
  return {ledgers:await rows(db,'SELECT l.id,l.account_id,a.name FROM s_trust_ledgers l JOIN s_trust_accounts a ON a.id=l.account_id WHERE l.matter_id=? ORDER BY l.created_at,l.id',m),terms:(await rows(db,'SELECT * FROM s_contingency_terms WHERE matter_id=? ORDER BY version DESC',m)).map(termsView),statements,transactions:await rows(db,'SELECT t.*,d.statement_id,d.allocation_index,t.id transaction_id,decision.decision,decision.actor decided_by,decision.note review_note FROM s_settlement_disbursements d JOIN s_trust_transactions t ON t.id=d.transaction_id JOIN s_settlement_statements s ON s.id=d.statement_id LEFT JOIN s_trust_decisions decision ON decision.transaction_id=t.id WHERE s.matter_id=? ORDER BY t.created_at,t.id',m)};
 }
+
+// Report retained approvals. The current-authority checks still govern every
+// action on a statement, even after its approved fee becomes a historical fact.
+export async function latestApprovedSettlementFee(db:D1Database,matterId:string){
+ return stmt(db,`SELECT s.id,s.version,CAST(json_extract(s.snapshot,'$.feeCents') AS INTEGER) feeCents
+  FROM s_settlement_statements s WHERE s.matter_id=?
+  AND NOT EXISTS(SELECT 1 FROM s_settlement_erasures WHERE matter_id=s.matter_id)
+  AND EXISTS(SELECT 1 FROM s_settlement_approvals c JOIN s_settlement_approvals f
+   ON f.statement_id=c.statement_id AND f.authority_epoch=c.authority_epoch AND f.policy_version=c.policy_version
+   WHERE c.statement_id=s.id AND c.capacity='counsel' AND f.capacity='finance')
+  ORDER BY s.version DESC LIMIT 1`,matterId).first<{id:string;version:number;feeCents:number|null}>();
+}
+
 export async function saveContingency(db:D1Database,a:Actor,m:string,b:Data){
  await access(db,a,m);need(a,'owner','lawyer');insist(!await stmt(db,'SELECT 1 FROM s_settlement_erasures WHERE matter_id=?',m).first(),'Settlement evidence was erased',409);
  const old=await latest(db,'s_contingency_terms',m),version=old?.version??0;
