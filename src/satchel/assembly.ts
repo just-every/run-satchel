@@ -4,6 +4,8 @@ import {guard} from './trust-guards';
 import {typeVersion} from './matter-types';
 import {questionnaire,render,templateDefinition,type Template} from './assembly-template';
 import {docx,pdf} from './assembly-formats';
+import {preparationWrites} from './agent-authority';
+import {demandClaims,demandPageResponse,demandSourceFence,demandSources,readDemandPage,type DemandClaim} from './demand-sources';
 async function outputs(title:string,paragraphs:string[]){
  try{return [{format:'docx',mime:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',bytes:docx(title,paragraphs)},{format:'pdf',mime:'application/pdf',bytes:await pdf(title,paragraphs)}];}
  catch(error){insist(false,(error as Error).message);}
@@ -78,4 +80,105 @@ export async function assemblyPreview(db:D1Database,actor:Actor,revisionId:strin
  insist(await digest(file.bytes)===v.snapshot.hashes[format],'Generated preview failed its integrity check',503);
  await atomic(db,actor,[...matterGuard(db,actor,r.matter_id),audit(db,actor,'assembly.previewed',revisionId,JSON.stringify({matterId:r.matter_id,format,sha256:v.snapshot.hashes[format]}),{matterId:r.matter_id})]);
  return new Response(file.bytes as Uint8Array<ArrayBuffer>,{headers:{'content-type':file.mime,'content-disposition':`attachment; filename="review-revision-${r.number}.${format}"`,'cache-control':'no-store','x-content-type-options':'nosniff','x-satchel-review-sha256':v.snapshot.hashes[format],'content-security-policy':"sandbox; default-src 'none'",'referrer-policy':'no-referrer'}});
+}
+
+type DemandSnapshot={recipient:string;client:string;matterTitle:string;amountCents:number;claims:DemandClaim[]};
+
+const demandRevisionRows=`SELECT r.*,a.approved_by,a.approved_at FROM s_demand_revisions r
+ LEFT JOIN s_demand_approvals a ON a.revision_id=r.id`;
+function demandRevisionJson(r:Data){
+ const snapshot=JSON.parse(r.snapshot) as DemandSnapshot;
+ return {id:r.id,number:r.number,...snapshot,sha256:r.sha256,createdBy:r.created_by,agentLabel:r.agent_label,createdAt:r.created_at,
+  missingAuthority:true,approved:r.approved_at?{by:r.approved_by,at:r.approved_at,acknowledgedMissingAuthority:true}:null};
+}
+
+async function openDemand(db:D1Database,actor:Actor,matterId:string,draftId:string){
+ await matter(db,actor,matterId);
+ const draft=await stmt(db,'SELECT * FROM s_demand_drafts WHERE id=? AND matter_id=?',draftId,matterId).first<Data>();
+ insist(draft,'Settlement demand not found',404);
+ await demandSources(db,actor,draft.delegation_id,matterId);
+ return draft;
+}
+export async function demandState(db:D1Database,actor:Actor,matterId:string){
+ human(actor);await matter(db,actor,matterId);
+ const drafts=[];
+ for(const d of await rows(db,'SELECT * FROM s_demand_drafts WHERE matter_id=? ORDER BY created_at DESC,id',matterId)){
+  const revisions=await rows(db,demandRevisionRows+' WHERE r.draft_id=? AND r.snapshot IS NOT NULL ORDER BY r.number',d.id);
+  if(!revisions.length)continue;
+  // A private original elsewhere in the delegation can still inform its draft.
+  try{
+   const sources=await demandSources(db,actor,d.delegation_id,matterId);
+   drafts.push({id:d.id,sources,revisions:revisions.map(demandRevisionJson)});
+  }catch(error){if((error as {status?:number}).status!==404)throw error;}
+ }
+ return {drafts};
+}
+
+async function saveDemandRevision(db:D1Database,actor:Actor,draft:Data,number:number,snapshot:DemandSnapshot){
+ const creating=number===1,draftId=draft.id,matterId=draft.matter_id,revisionId=id(),at=now();
+ const serialized=JSON.stringify(snapshot),sha256=await digest(serialized);
+ const agentLabel=actor.agentExecution?(actor.agentAttribution?.label??(actor as Actor&{label?:string}).label??'Matter agent'):null;
+ const access=demandSourceFence(actor,draft.delegation_id,matterId);
+ const writes=creating?await preparationWrites(db,actor,revisionId):matterGuard(db,actor,matterId);
+ await atomic(db,actor,[...writes,guard(db,access.sql,...access.values),
+  guard(db,'COALESCE((SELECT MAX(number) FROM s_demand_revisions WHERE draft_id=? AND snapshot IS NOT NULL),0)=?',draftId,number-1),
+  ...(creating?[stmt(db,'INSERT INTO s_demand_drafts(id,matter_id,delegation_id,created_at) VALUES(?,?,?,?)',draftId,matterId,draft.delegation_id,at)]:[]),
+  stmt(db,'INSERT INTO s_demand_revisions(id,draft_id,number,snapshot,sha256,created_by,agent_label,created_at) VALUES(?,?,?,?,?,?,?,?)',revisionId,draftId,number,serialized,sha256,actor.email,agentLabel,at),
+  audit(db,actor,creating?'demand.prepared':'demand.revised',revisionId,JSON.stringify({draftId,number,sha256,flagged:snapshot.claims.filter(c=>c.issue).length}),{matterId,delegationId:draft.delegation_id})]);
+ return {draftId,revisionId,number,sha256,unsupportedClaims:snapshot.claims.filter(c=>c.issue).length,missingAuthority:true};
+}
+
+export async function prepareDemand(db:D1Database,actor:Actor,matterId:string,body:Data){
+ insist(actor.channel==='agent'&&actor.agentExecution?.delegation.matter_id===matterId,'An explicit agent delegation is required',403);
+ need(actor,'owner','lawyer');
+ const m=await matter(db,actor,matterId),delegationId=actor.agentExecution!.delegation.id;
+ const amountCents=integer(body.amountCents,'Settlement demand in USD cents',1,100000000000);
+ const claims=await demandClaims(db,actor,delegationId,matterId,body.claims);
+ return saveDemandRevision(db,actor,{id:id(),matter_id:matterId,delegation_id:delegationId},1,
+  {recipient:m.adverse,client:m.client,matterTitle:m.title,amountCents,claims});
+}
+
+export async function reviseDemand(db:D1Database,actor:Actor,matterId:string,draftId:string,body:Data){
+ human(actor);need(actor,'owner','lawyer');
+ const draft=await openDemand(db,actor,matterId,draftId);
+ const previous=await stmt(db,'SELECT * FROM s_demand_revisions WHERE draft_id=? ORDER BY number DESC LIMIT 1',draftId).first<Data>();
+ insist(previous?.snapshot&&body.expectedRevisionId===previous.id&&body.expectedSha256===previous.sha256,'The draft changed. Review the current revision before saving.',409);
+ const snapshot=JSON.parse(previous.snapshot) as DemandSnapshot;
+ const amountCents=integer(body.amountCents,'Settlement demand in USD cents',1,100000000000);
+ const claims=await demandClaims(db,actor,draft.delegation_id,matterId,body.claims);
+ return saveDemandRevision(db,actor,draft,previous.number+1,{...snapshot,amountCents,claims});
+}
+
+export async function approveDemand(db:D1Database,actor:Actor,matterId:string,draftId:string,body:Data){
+ human(actor);need(actor,'owner','lawyer');
+ const draft=await openDemand(db,actor,matterId,draftId);
+ const r=await stmt(db,demandRevisionRows+' WHERE r.draft_id=? ORDER BY r.number DESC LIMIT 1',draftId).first<Data>();
+ insist(r?.snapshot&&body.revisionId===r.id&&body.sha256===r.sha256,'Review the exact current demand revision before approval',409);
+ insist(!r.approved_at,'This revision is already approved',409);
+ insist(await digest(r.snapshot)===r.sha256,'Demand failed its integrity check',503);
+ const snapshot=JSON.parse(r.snapshot) as DemandSnapshot;
+ insist(snapshot.claims.every(c=>!c.issue),'Resolve every unsupported claim before approval',409);
+ insist(body.acknowledgedMissingAuthority===true,'Acknowledge the missing legal authority before approving the factual draft',409);
+ const at=now(),access=demandSourceFence(actor,draft.delegation_id,matterId);
+ await atomic(db,actor,[...matterGuard(db,actor,matterId),guard(db,access.sql,...access.values),
+  guard(db,'(SELECT MAX(number) FROM s_demand_revisions WHERE draft_id=?)=? AND EXISTS(SELECT 1 FROM s_demand_revisions WHERE id=? AND sha256=? AND snapshot IS NOT NULL)',draftId,r.number,r.id,r.sha256),
+  stmt(db,'INSERT INTO s_demand_approvals(revision_id,approved_by,approved_at,acknowledged_missing_authority) VALUES(?,?,?,1)',r.id,actor.email,at),
+  audit(db,actor,'demand.approved',r.id,JSON.stringify({draftId,sha256:r.sha256,acknowledgedMissingAuthority:true}),{matterId})]);
+ return {revisionId:r.id,approved:{by:actor.email,at,acknowledgedMissingAuthority:true}};
+}
+
+export async function demandCitation(db:D1Database,actor:Actor,matterId:string,draftId:string,revisionId:string,claimNumber:number){
+ human(actor);
+ const index=integer(claimNumber,'Claim number',1,12)-1;
+ const draft=await openDemand(db,actor,matterId,draftId);
+ const r=await stmt(db,'SELECT snapshot FROM s_demand_revisions WHERE id=? AND draft_id=?',revisionId,draftId).first<Data>();
+ insist(r?.snapshot,'Demand revision not found',404);
+ const c=(JSON.parse(r.snapshot) as DemandSnapshot).claims[index]?.citation;
+ insist(c,'Citation not found',404);
+ const {citation,body}=await readDemandPage(db,actor,draft.delegation_id,matterId,c);
+ insist(c.sha256===citation.sha256,'This original does not match the cited hash',409);
+ const access=demandSourceFence(actor,draft.delegation_id,matterId);
+ await atomic(db,actor,[...matterGuard(db,actor,matterId),guard(db,access.sql,...access.values),
+  audit(db,actor,'demand.citation_opened',revisionId,JSON.stringify(citation),{matterId})]);
+ return demandPageResponse(citation,body);
 }

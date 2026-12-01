@@ -78,6 +78,7 @@
     "client-shares-journey.test.mjs",
     "client-shares.test.mjs",
     "contacts-journey.test.mjs",
+    "demand-journey.test.mjs",
     "document-preview.test.mjs",
     "document-sets-journey.test.mjs",
     "fee-plans-journey.test.mjs",

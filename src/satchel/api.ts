@@ -51,7 +51,7 @@ import {voidInvoice} from './invoice-void';
 import {taxRules,saveTaxRule,taxCalculations,calculateBillTax} from './tax-reviews';
 import {feePlans,saveFeePlan} from './fee-plans';
 import {runDueFees} from './fee-scheduler';
-import {assemblyTemplates,saveAssemblyTemplate,assemblyState,prepareAssembly,approveAssembly,assemblyFile,assemblyPreview} from './assembly';
+import {assemblyTemplates,saveAssemblyTemplate,assemblyState,prepareAssembly,approveAssembly,assemblyFile,assemblyPreview,demandState,reviseDemand,approveDemand,demandCitation} from './assembly';
 import {checkState,prepareCheck,requestCheckVoid,decideCheckVoid,matchCheck,prepareDepositSlip} from './trust-checks';
 import {printCheck,printDepositSlip} from './trust-check-print';
 import {prepareOperatingTransaction,decideOperatingTransaction} from './trust-check-operating';
@@ -226,6 +226,10 @@ api.post('/api/satchel/matters/:id/assembly',as(async(a,c)=>prepareAssembly(db(c
 api.post('/api/satchel/assembly/revisions/:id/approve',as(async(a,c)=>approveAssembly(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/assembly/revisions/:id/preview',as((a,c)=>assemblyPreview(db(c),a,param(c),c.req.query('format')??'')));
 api.get('/api/satchel/assembly/revisions/:id/file',as((a,c)=>assemblyFile(db(c),a,param(c),c.req.query('format')??'')));
+api.get('/api/satchel/matters/:id/demands',as((a,c)=>demandState(db(c),a,param(c))));
+api.post('/api/satchel/matters/:id/demands/:draft/revise',as(async(a,c)=>reviseDemand(db(c),a,param(c),param(c,'draft'),await body(c))));
+api.post('/api/satchel/matters/:id/demands/:draft/approve',as(async(a,c)=>approveDemand(db(c),a,param(c),param(c,'draft'),await body(c))));
+api.get('/api/satchel/matters/:id/demands/:draft/revisions/:revision/claims/:claim/source',as((a,c)=>demandCitation(db(c),a,param(c),param(c,'draft'),param(c,'revision'),Number(param(c,'claim')))));
 api.get('/api/satchel/matters/:id/client-reminders',as((a,c)=>clientReminderState(db(c),a,param(c))));
 api.post('/api/satchel/client-reminder-templates',as(async(a,c)=>approveClientReminderTemplate(db(c),a,await body(c))));
 api.post('/api/satchel/matters/:id/client-reminders',as(async(a,c)=>authorizeClientReminders(db(c),a,param(c),await body(c))));
@@ -543,7 +547,11 @@ api.post('/api/satchel/agent-jobs/:id/run',as((a,c)=>runAgentJobAsOwner(db(c),a,
 api.get('/api/satchel/agent/matters/:id',asAgent((a,c)=>agentMatterContext(db(c),a,param(c),c.req.header('x-satchel-delegation'))));
 api.get('/api/satchel/agent/context',asAgent((a,c)=>agentContext(db(c),a)));
 api.post('/api/satchel/agent/jobs',asAgent(async(a,c)=>queueAgentJob(db(c),a,c.req.header('x-satchel-delegation')??'',await body(c))));
-api.post('/api/satchel/agent/:command',asAgent(async(a,c)=>prepareAgent(db(c),a,c.req.header('x-satchel-delegation')??'',param(c,'command'),await body(c))));
+api.post('/api/satchel/agent/:command',asAgent(async(a,c)=>{
+ const command=param(c,'command');
+ insist(command!=='prepare-demand','Settlement demand preparation is available through the MCP door',404);
+ return prepareAgent(db(c),a,c.req.header('x-satchel-delegation')??'',command,await body(c));
+}));
 api.get('/api/satchel/migration',as((a,c)=>migrationState(db(c),a)));
 api.post('/api/satchel/migration/:op',as(async(a,c)=>migrationAction(db(c),a,param(c,'op'),await body(c))));
 api.get('/api/satchel/matters/:id/migration',as((a,c)=>matterMigration(db(c),a,param(c))));

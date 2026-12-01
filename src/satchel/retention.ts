@@ -79,11 +79,14 @@ export async function disposeDocument(db: D1Database, actor: Actor, documentId: 
  const reviewCounts=await stmt(db,'SELECT (SELECT COUNT(*) FROM s_document_annotations WHERE document_id=? AND note IS NOT NULL) annotations,(SELECT COUNT(*) FROM s_document_conflicts WHERE document_id=? AND content_base64 IS NOT NULL) conflicts',d.id,d.id).first<Data>();
  const productionCount=await stmt(db,'SELECT COUNT(*) count FROM s_document_productions WHERE artifact_base64 IS NOT NULL AND id IN (SELECT production_id FROM s_production_sources WHERE document_id=?)',d.id).first<Data>();
  const chronologyCount=await stmt(db,'SELECT COUNT(*) count FROM s_document_chronologies WHERE snapshot IS NOT NULL AND id IN (SELECT chronology_id FROM s_chronology_sources WHERE document_id=?)',d.id).first<Data>();
+ const demandCountSql=`SELECT COUNT(*) count FROM s_demand_revisions r JOIN s_demand_drafts draft ON draft.id=r.draft_id
+  JOIN s_agent_sources s ON s.delegation_id=draft.delegation_id WHERE s.document_id=? AND r.snapshot IS NOT NULL`;
+ const demandCount=(await stmt(db,demandCountSql,d.id).first<{count:number}>())!.count;
  const textCount=await stmt(db,'SELECT (SELECT COUNT(*) FROM s_document_text_pages WHERE document_id=?) count,COALESCE((SELECT ocr_pages FROM s_document_text_indexes WHERE document_id=?),0) ocr',d.id,d.id).first<Data>();
- const journal = { originals: versions, derivatives: { chronologies: chronologyCount!.count, productions: productionCount!.count, previews: 0, ocrText: textCount!.ocr, searchVectors: textCount!.count, connectorCaches: 0, annotations:reviewCounts!.annotations, conflictOriginals:reviewCounts!.conflicts }, archives: 'earlier archives need this erasure journal to restore', retention: { id: r.id, disposeAfter: r.dispose_after, basis: r.basis } };
+ const journal = { originals: versions, derivatives: { chronologies: chronologyCount!.count, productions: productionCount!.count, previews: 0, ocrText: textCount!.ocr, searchVectors: textCount!.count, connectorCaches: 0, annotations:reviewCounts!.annotations, conflictOriginals:reviewCounts!.conflicts, demandRevisions:demandCount }, archives: 'earlier archives need this erasure journal to restore', retention: { id: r.id, disposeAfter: r.dispose_after, basis: r.basis } };
  const scheduleGuard = id();
  await atomic(db, actor, [...documentGuard(db, actor, d, true), ...guards,
-  stmt(db, `INSERT INTO s_guard(id,ok) SELECT ?,CASE WHEN ${schedule()}=? THEN 1 ELSE 0 END FROM s_documents d WHERE d.id=?`, scheduleGuard, r.id, d.id), stmt(db, 'DELETE FROM s_guard WHERE id=?', scheduleGuard),
+  stmt(db, `INSERT INTO s_guard(id,ok) SELECT ?,CASE WHEN ${schedule()}=? AND (${demandCountSql})=? THEN 1 ELSE 0 END FROM s_documents d WHERE d.id=?`, scheduleGuard, r.id, d.id, demandCount, d.id), stmt(db, 'DELETE FROM s_guard WHERE id=?', scheduleGuard),
   ...eraseR2Versions(db,d.id),stmt(db, 'UPDATE s_document_versions SET content_base64=NULL WHERE document_id=?', d.id), ...eraseDocumentText(db,d.id),...eraseDocumentReview(db,d.id),...eraseProductions(db,d.id),...eraseChronologies(db,d.id),
   stmt(db, 'UPDATE s_documents SET erased_at=?,revision=?,updated_by=?,updated_channel=?,updated_at=? WHERE id=?', at, id(), actor.email, actor.channel, at, d.id),
   ...await service.redactionStatements(), ...await service.invalidateTransfersStatements(),
