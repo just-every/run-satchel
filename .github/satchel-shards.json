@@ -37,7 +37,8 @@
     "trust-journey.test.mjs",
     "trust-matter-transfer-journey.test.mjs",
     "trust-matter-transfer.test.mjs",
-    "trust-period-journey.test.mjs"
+    "trust-period-journey.test.mjs",
+    "work-to-cash.test.mjs"
   ],
   [
     "agenda-journey.test.mjs",

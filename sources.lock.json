@@ -116,7 +116,7 @@
   ],
   "files": {
     ".github/satchel-shards.json": {
-      "sha256": "0daae8419b924dce1f64d39a4f769330121bb162d4138ec0c33742554ffd8a5e",
+      "sha256": "284843d1a97ec7ea90b678a6022202d33b83a5d3537703b2a3e9141612c925b1",
       "executable": false
     },
     ".github/workflows/rer-managed.yml": {
@@ -3648,7 +3648,7 @@
       "executable": false
     },
     "src/satchel/agent-context.ts": {
-      "sha256": "ce956b5ece789528fe8cc88f066bedb060fabf60e165356b2753f9e49764b975",
+      "sha256": "97c7b7f7f8b8f45f41d8fb8d027ec3c557394ddc8f107401d66e7711da71b7cf",
       "executable": false
     },
     "src/satchel/agent-jobs.ts": {
@@ -3660,7 +3660,7 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "00e4d90dcd3be44de2432a62f228f5192440aa1deafb7ff27273d69035440165",
+      "sha256": "f7de74309dedb9864145f9cbbc2bdb27a3d746713e24e9000ea2c2b96499953f",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -3716,7 +3716,7 @@
       "executable": false
     },
     "src/satchel/billing.ts": {
-      "sha256": "a7683315d311d5d1e40d16a5007ffd8aff314dae157480a4c581ce725afbfd3e",
+      "sha256": "4b7346f38c93ba68682a517dd532251e0fc84e2b44132377b99508ea9fbbcd75",
       "executable": false
     },
     "src/satchel/bulk-work.ts": {
@@ -4708,7 +4708,7 @@
       "executable": false
     },
     "src/ui/billing.tsx": {
-      "sha256": "41c76f4c51d9bbc7f31f0494fd070eb3b60b6a1584da36cde1e09b8cfa269c18",
+      "sha256": "6d8aca210aad6af0b49f5538ebeb98e42dd81342e6026768b7ee821ed0b1932f",
       "executable": false
     },
     "src/ui/booking-public.tsx": {
@@ -5753,6 +5753,10 @@
     },
     "tests/satchel/wall-expiry.mjs": {
       "sha256": "9199612b61afbf14a4df6792d173c35642e717edd96f51aafc9f9ca54e9f79d3",
+      "executable": false
+    },
+    "tests/satchel/work-to-cash.test.mjs": {
+      "sha256": "45b142ed90e22ca0010fc64453b811890607ad57d69e63f4bab402d05fd7bf6a",
       "executable": false
     },
     "tests/satchel/workflows-journey.test.mjs": {
