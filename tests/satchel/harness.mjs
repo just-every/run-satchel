@@ -8,17 +8,48 @@ import {randomBytes} from 'node:crypto';
 const require=createRequire(await realpath('node_modules/wrangler/package.json'));
 const {Miniflare,convertV4MiniflareOptions}=require('miniflare');
 const {unstable_splitSqlQuery:splitSql}=require('wrangler');
+const databaseId='satchel-test';
+const migrationRunner={
+ name:'test-migrations',
+ d1Databases:{DB:databaseId},
+ modules:true,
+ script:`export default {
+  async fetch(request,{DB}){
+   const {migrations,fixtureSql}=await request.json();
+   for(const {file,statements} of migrations){
+    try{await DB.batch(statements.map(sql=>DB.prepare(sql)));}
+    catch(error){throw new Error('Migration failed: '+file,{cause:error});}
+   }
+   for(const sql of fixtureSql)await DB.prepare(sql).run();
+   return new Response(null,{status:204});
+  }
+ };`,
+};
+async function migrate(mf,fixtureSql){
+ const migrations=[];
+ for(const file of (await readdir('migrations/core')).filter(f=>f.endsWith('.sql')).sort()){
+  migrations.push({file,statements:splitSql(await readFile(join('migrations/core',file),'utf8'))});
+ }
+ // Run D1 transactions from workerd to avoid a Node-to-workerd RPC for every migration.
+ const runner=await mf.getWorker(migrationRunner.name);
+ const result=await runner.fetch('https://test-migrations.invalid',{method:'POST',body:JSON.stringify({
+  migrations,fixtureSql:fixtureSql?splitSql(fixtureSql):[],
+ })});
+ assert.equal(result.status,204,await result.text());
+}
 export async function harness(options={}){
  const socket=createServer();await new Promise(r=>socket.listen(0,'127.0.0.1',r));const port=socket.address().port;await new Promise(r=>socket.close(r));
  const directory=await mkdtemp(join(tmpdir(),'satchel-http-')),origin=`https://127.0.0.1:${port}`,mails=[];
  const config=JSON.parse(await readFile('dist/server/wrangler.json','utf8'));
  const vars={AUTH_LOCAL:'false',AUTH_ORIGIN:origin,OWNER_EMAIL:'owner@example.test',SESSION_SECRET:randomBytes(32).toString('hex'),SETUP_TOKEN:randomBytes(32).toString('hex'),MAIL_PROVIDER:'resend',MAIL_FROM:'auth@example.test',MAIL_API_KEY:'synthetic-satchel-1',...options.bindings};
  const build=async()=>({...convertV4MiniflareOptions({
-  host:'127.0.0.1',port,https:true,modulesRoot:resolve('dist/server'),modules:[config.main,...(await readdir('dist/server/assets')).filter(f=>f.endsWith('.js')||f.endsWith('.wasm')).map(f=>'assets/'+f)].map(f=>({type:f.endsWith('.wasm')?'CompiledWasm':'ESModule',path:resolve('dist/server',f)})),
+  host:'127.0.0.1',port,https:true,workers:[{
+  name:'satchel',modulesRoot:resolve('dist/server'),modules:[config.main,...(await readdir('dist/server/assets')).filter(f=>f.endsWith('.js')||f.endsWith('.wasm')).map(f=>'assets/'+f)].map(f=>({type:f.endsWith('.wasm')?'CompiledWasm':'ESModule',path:resolve('dist/server',f)})),
   compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,
-  assets:{directory:resolve('dist/client'),routerConfig:{has_user_worker:true}},d1Databases:{DB:'satchel-test'},r2Buckets:{ORIGINALS:'satchel-originals-test'},bindings:vars,
+  assets:{directory:resolve('dist/client'),routerConfig:{has_user_worker:true}},d1Databases:{DB:databaseId},r2Buckets:{ORIGINALS:'satchel-originals-test'},bindings:vars,
   // Only paid/network boundaries are fake; the built application is unchanged.
   outboundService:async request=>{if(options.microsoftResponse&&['login.microsoftonline.com','graph.microsoft.com'].includes(new URL(request.url).hostname))return options.microsoftResponse(request);if(options.stripeResponse&&new URL(request.url).hostname==='api.stripe.com')return options.stripeResponse(request);if(options.sendgridResponse&&new URL(request.url).hostname==='api.sendgrid.com'){const wire=await request.clone().json();mails.push({to:wire.personalizations.flatMap(p=>p.to.map(a=>a.email)),subject:wire.subject,text:wire.content?.find(c=>c.type==='text/plain')?.value});return options.sendgridResponse(request);}if(options.webhookResponse&&request.url==='https://receiver.example.com/events')return options.webhookResponse(request);if(options.mailReadback&&request.method==='GET'&&request.url.startsWith('https://api.resend.com/emails/'))return options.mailReadback(request);assert.equal(request.url,'https://api.resend.com/emails');const message=await request.json();mails.push(message);return options.mailResponse?options.mailResponse(message,request):Response.json({id:'test-mail-'+mails.length});},
+  },{...migrationRunner,compatibilityDate:config.compatibility_date}],
  }),resourcePersistencePath:join(directory,'state')});
  let configOptions=await build();
  let mf=new Miniflare(configOptions);
@@ -34,9 +65,7 @@ export async function harness(options={}){
   return result.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');
  }
  try{
-  await mf.ready;const db=await mf.getD1Database('DB');
-  for(const file of (await readdir('migrations/core')).filter(f=>f.endsWith('.sql')).sort())for(const sql of splitSql(await readFile(join('migrations/core',file),'utf8')))await db.prepare(sql).run();
-  if(options.fixtureSql)for(const sql of splitSql(options.fixtureSql))await db.prepare(sql).run();
+  await migrate(mf,options.fixtureSql);
   assert.equal((await request('/health')).status,200);
   const boot=await request('/auth/bootstrap',{token:vars.SETUP_TOKEN,displayName:'Principal'});assert.equal(boot.status,303,await boot.text());
   const owner=await login(vars.OWNER_EMAIL);

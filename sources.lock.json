@@ -5468,7 +5468,7 @@
       "executable": false
     },
     "tests/satchel/contacts-journey.test.mjs": {
-      "sha256": "760f03ca24e4f9f542f8fb3cc59c412db08e61563bd15231161225cd21c75907",
+      "sha256": "4acf364c17d02b4af4f78fab4ca63d8dfbf43072fab2ed933447dd2e8a4301ef",
       "executable": false
     },
     "tests/satchel/contacts.test.mjs": {
@@ -5560,7 +5560,7 @@
       "executable": false
     },
     "tests/satchel/harness.mjs": {
-      "sha256": "3b780e78048336c8e817fd21a7b5a17ecd43ab4f64beb7110984a60ee8ce2c06",
+      "sha256": "6f62706e0f901b959911d9e49b69396c577ff927250b7307c579f5173cddf11e",
       "executable": false
     },
     "tests/satchel/intake-fixture.mjs": {
