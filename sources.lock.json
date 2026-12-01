@@ -5360,7 +5360,7 @@
       "executable": false
     },
     "tests/satchel/agenda-journey.test.mjs": {
-      "sha256": "21d7f625cbe7057e68739285a6191d1261494f1e4958039ea6e5c981ebac096d",
+      "sha256": "30e55ff5ca8a9dcd2cb34d15144aecffd83a10507bac2aa950fb11d795602ee8",
       "executable": false
     },
     "tests/satchel/agenda.test.mjs": {

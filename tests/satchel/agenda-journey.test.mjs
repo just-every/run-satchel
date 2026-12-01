@@ -6,6 +6,19 @@ import {harness,open} from './harness.mjs';
 import {assertViewportFits,capturePanel} from './browser-shots.mjs';
 const form=(page,name)=>page.locator('form',{has:page.getByRole('button',{name,exact:true})});
 async function notice(page,text){await page.getByRole('status').getByText(text).waitFor();}
+async function showAgenda(page,from,to){
+ const range=form(page,'Show agenda');
+ await range.getByLabel('Agenda from').fill(from);
+ await range.getByLabel('Agenda to').fill(to);
+ const [response]=await Promise.all([
+  page.waitForResponse(r=>{
+   const url=new URL(r.url());
+   return url.pathname==='/api/satchel/agenda'&&url.searchParams.get('from')===from&&url.searchParams.get('to')===to;
+  }),
+  range.getByRole('button',{name:'Show agenda'}).click(),
+ ]);
+ assert.equal(response.status(),200);
+}
 const width=390,height=844;
 test(`CAL-008 view overlapping hearings and an unconfirmed limitation date, assign coverage and export the agenda at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
@@ -29,7 +42,7 @@ test(`CAL-008 view overlapping hearings and an unconfirmed limitation date, assi
   await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
   await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Calendar',exact:true}).click();await page.getByRole('heading',{level:1,name:'Calendar',exact:true}).waitFor();
   const panel=page.locator('section',{has:page.getByRole('heading',{name:'Agenda and coverage',exact:true})});
-  const range=form(page,'Show agenda');await range.getByLabel('Agenda from').fill('2026-11-01');await range.getByLabel('Agenda to').fill('2027-02-28');await range.getByRole('button',{name:'Show agenda'}).click();
+  await showAgenda(page,'2026-11-01','2027-02-28');
   const item=title=>panel.locator('article',{has:page.getByText(title,{exact:true})});
   await item('Motion hearing').getByText('Next action: Resolve conflict with Deposition hearing').waitFor();await item('Motion hearing').getByText(`Conflicts with Deposition hearing (Matter ${m2.matter_number})`).waitFor();
   await item('Statute of limitations').getByText('unconfirmed (proposed; needs lawyer confirmation)').waitFor();
@@ -54,7 +67,7 @@ test(`CAL-008 view overlapping hearings and an unconfirmed limitation date, assi
   if(readerPage.url().includes('/setup')){await readerPage.getByLabel('Your name').fill('Marcus Lee');await readerPage.getByRole('checkbox').check();await readerPage.getByRole('button',{name:'Finish setup'}).click();await readerPage.waitForURL(/\/app/);}
   await readerPage.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();
   await readerPage.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Calendar',exact:true}).click();
-  const readerRange=form(readerPage,'Show agenda');await readerRange.getByLabel('Agenda from').fill('2026-11-01');await readerRange.getByLabel('Agenda to').fill('2027-02-28');await readerRange.getByRole('button',{name:'Show agenda'}).click();
+  await showAgenda(readerPage,'2026-11-01','2027-02-28');
   const readerPanel=readerPage.locator('section',{has:readerPage.getByRole('heading',{name:'Agenda and coverage',exact:true})});
   await readerPanel.locator('p',{hasText:'2027-02-01 · Matter '+m.matter_number+' · Statute of limitations'}).waitFor();
   assert.equal(await readerPanel.getByText(/Private future limitation|2028-03-01/).count(),0,'Upcoming limitations hide a private source from another matter reader');
