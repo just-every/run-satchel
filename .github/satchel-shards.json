@@ -95,6 +95,7 @@
     "assembly-journey.test.mjs",
     "client-requests.test.mjs",
     "contacts.test.mjs",
+    "demand-milestone.test.mjs",
     "expenses-journey.test.mjs",
     "integrations-journey.test.mjs",
     "invoice-numbering.test.mjs",

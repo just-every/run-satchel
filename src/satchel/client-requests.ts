@@ -69,7 +69,7 @@ export async function reviewUpload(db:D1Database,actor:Actor,requestId:string,bo
   const {documentId,writes}=await documentSaveWrites(db,actor,m.id,{name:u.name,mime:u.mime,contentBase64:u.content_base64,visibility:'matter'});
   await atomic(db,actor,[reviewGuard,...writes,...stopRequestReminders(db,q.id,'accepted',at),stopPortalEvidenceChase(db,q.id,'Accepted'),
    stmt(db,"UPDATE s_request_uploads SET review='accepted',reviewed_by=?,reviewed_at=?,review_note=?,document_id=?,content_base64='' WHERE id=? AND review='submitted'",actor.email,at,note,documentId,u.id),
-   stmt(db,"UPDATE s_document_requests SET status='received',document_id=?,received_by=?,received_at=? WHERE id=? AND status='open'",documentId,actor.email,at,q.id),audit(db,actor,'document_request.accepted',q.id,JSON.stringify({uploadId:u.id,documentId,sha256:u.sha256}),{matterId:m.id})]);
+   stmt(db,"UPDATE s_document_requests SET status='received',document_id=?,received_version=1,received_by=?,received_at=? WHERE id=? AND status='open'",documentId,actor.email,at,q.id),audit(db,actor,'document_request.accepted',q.id,JSON.stringify({uploadId:u.id,documentId,sha256:u.sha256}),{matterId:m.id})]);
  }
  return requestState(db,actor,m.id);
 }
