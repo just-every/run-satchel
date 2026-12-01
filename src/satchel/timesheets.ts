@@ -1,4 +1,4 @@
-import {matterScope} from './matter-scope';
+import {matterScope,wallAllows} from './matter-scope';
 // TIME-001: weekly timesheets of draft entries. A timekeeper edits durations,
 // billability and UTBMS codes, rejects drafts, and posts a day or week once.
 import {atomic,audit,date,id,insist,integer,matter,now,rows,stmt,text,type Actor,type Data} from './model';
@@ -61,9 +61,12 @@ export async function postTime(db:D1Database,actor:Actor,body:Data) {
  const from=date(body.from),to=date(body.to);insist(from<=to&&to<=addDays(from,6),'Post one day or one week at a time');
  const live=await stmt(db,`SELECT t.description,m.matter_number FROM s_timers t JOIN s_matters m ON m.id=t.matter_id WHERE t.owner_email=? AND t.status='running' AND ${matterScope('t.matter_id')}`,actor.email,actor.role,actor.email).first<Data>();
  insist(!live,`Pause or stop your running timer (${live?.matter_number} · ${live?.description}) before posting`,409);
+ // A draft behind an ethical wall is outside this posting run. Validate the
+ // ordinary matter grant for each remaining draft before posting anything.
  const drafts=await rows(db,`SELECT d.*,m.client FROM s_time_drafts d JOIN s_matters m ON m.id=d.matter_id
-  WHERE d.owner_email=? AND d.status='draft' AND d.date BETWEEN ? AND ? AND ${matterScope('d.matter_id')}
-  ORDER BY d.date,d.created_at,d.id`,actor.email,from,to,actor.role,actor.email);
+  WHERE d.owner_email=? AND d.status='draft' AND d.date BETWEEN ? AND ?
+   AND EXISTS(SELECT 1 FROM (SELECT ? email) reader WHERE ${wallAllows('d.matter_id','reader.email')})
+  ORDER BY d.date,d.created_at,d.id`,actor.email,from,to,actor.email);
  const pricing=await loadPricing(db),at=now(),writes:D1PreparedStatement[]=[guard(db,"NOT EXISTS(SELECT 1 FROM s_timers WHERE owner_email=? AND status='running')",actor.email),pricingGuard(db,pricing)],posted:string[]=[],last=new Map<string,string>();
  for(const d of drafts) {
   await matter(db,actor,d.matter_id);
