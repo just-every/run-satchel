@@ -5536,7 +5536,7 @@
       "executable": false
     },
     "tests/satchel/portal-identities.test.mjs": {
-      "sha256": "011278d2d3f54c587fc0ee2ff7edad557313055c6461ed6f1ee58075797dbf72",
+      "sha256": "fe2e6e2f177d5570592a4d4d2c10b4a3064f1e9c84198b34fd15d5c5c8efce5b",
       "executable": false
     },
     "tests/satchel/portal-threads-journey.test.mjs": {

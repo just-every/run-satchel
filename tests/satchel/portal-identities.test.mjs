@@ -224,6 +224,7 @@ test('CLIENT-011 a reviewed delegate replacement revokes its old download links 
    assert.deepEqual(portalRows(await backup(target)),archived,'Every field of the grants and replacement history survives restore');
    assert.deepEqual((await target.json(base+'/portal',undefined,target.owner)).grants.find(g=>g.id===grantId).replacement,next);
    assert.equal((await target.request(newUrl,undefined,delegate)).status,401,'Restore never copies native sessions');
+   await target.json('/team/invite',{email},target.owner);
    const restoredDelegate=await target.login(email);
    assert.equal((await target.request(oldUrl,undefined,restoredDelegate)).status,404);
    assert.equal(await (await target.request(newUrl,undefined,restoredDelegate)).text(),files[1][1]);
