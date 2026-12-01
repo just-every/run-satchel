@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8af2c472d2a9e5ca09e1d88b7740f291bcc7848651fd15f97635f892de04c4b3",
+      "sha256": "618c8d8172c52bd73a8a0e5686beb099269b02da9899245b826ae3a9fa8c4bc8",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fd03cc85b0953a2b26fc867b6ec3875f2628b858b68aa737ab6bc4ea789694b9",
+      "sha256": "bc8f6242542cca15fb2e3786407e01da4c9674e21a39c485549542a351b7073a",
       "executable": false
     },
     "DEMO.md": {
@@ -224,7 +224,7 @@
       "executable": false
     },
     "docs/documents-and-deadlines.md": {
-      "sha256": "6e1f80b4c085650bd9a8a7683eb28d00065fb6824d579b61d364d14bdbcc9520",
+      "sha256": "af37af9b714cfe173686bfbbe713116ece00a86a27824dc93a893047c1be8adb",
       "executable": false
     },
     "docs/evidence/time005-assertions.md": {
@@ -3660,7 +3660,7 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "3b4f9bd1f4ac4916df41d26f6a8aab320791c6c76f8513152b19e9364978170c",
+      "sha256": "cc5a6eb3aa75735abbb6e407763879f4a83a58b295642351d5e7826a03168a90",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -3704,7 +3704,7 @@
       "executable": false
     },
     "src/satchel/audit-record.ts": {
-      "sha256": "b1575d6e2044ee106e9a4aee3c2c1550ad4bf28c4d7902a34a75deb3eb78e89d",
+      "sha256": "77ec4c8267bcaa40ac6f72169cdf7fcc5161515d16c79a69291e4788660c8029",
       "executable": false
     },
     "src/satchel/audit.ts": {
@@ -3812,7 +3812,7 @@
       "executable": false
     },
     "src/satchel/deadlines.ts": {
-      "sha256": "7aa828839d951e4433df39c7c88fa0e59b97979487d159f697482a338af95b62",
+      "sha256": "7e8df32d643f843189c8dfefbe09c6e9622436ff822bb26fc0619723402d7d9e",
       "executable": false
     },
     "src/satchel/document-chronologies.ts": {
@@ -4136,7 +4136,7 @@
       "executable": false
     },
     "src/satchel/matters.ts": {
-      "sha256": "03ec834dad8370dbbf455c65f75a0fd0b2cb525fcc765457327a1d64311810ad",
+      "sha256": "5bbbc635276c8ba8fec5d400683b73f0634ec98468720a0e992407539198a680",
       "executable": false
     },
     "src/satchel/microsoft-authority.ts": {
@@ -4160,7 +4160,7 @@
       "executable": false
     },
     "src/satchel/model.ts": {
-      "sha256": "2b65421308c777d75daf829fc0d402fbea85f87721a4e998ce3d98e6e4a91705",
+      "sha256": "ee00e198b011c939c27a18809283ded7ae263fdf571e6ffbb0159fde23c9631d",
       "executable": false
     },
     "src/satchel/numbering.ts": {
@@ -4180,7 +4180,7 @@
       "executable": false
     },
     "src/satchel/order-comparison.ts": {
-      "sha256": "edfc612fc598d483613ffa5e46161e185cf91057b3e0a45d59c2871eca10d42a",
+      "sha256": "6103cd6190bfe8c9d5e78a72c1208cef9f4ef3cd9b2e52018e9040b42d3f4f64",
       "executable": false
     },
     "src/satchel/payer-statements.ts": {
@@ -4240,7 +4240,7 @@
       "executable": false
     },
     "src/satchel/proposals.ts": {
-      "sha256": "b348bec6cebb8e90183c0ac0a79c1814d649d65b3bb0a52c8303dfe21b2555fd",
+      "sha256": "10c12075b95fd631a8f1d3c68468b9d45c604c8d675798238507ff3e91d85c2d",
       "executable": false
     },
     "src/satchel/providers.ts": {
@@ -4584,7 +4584,7 @@
       "executable": false
     },
     "src/site/landing/matter.ts": {
-      "sha256": "02d814089a3bbad73a5d1a5b12c34978122b2233172a1012211947fc78ccba9f",
+      "sha256": "a928530fb8262bdf7871fe24e466ffc14c0a0a3b9b63ae8d5c4f6be98838ab0d",
       "executable": false
     },
     "src/site/landing/parts.tsx": {
@@ -4600,7 +4600,7 @@
       "executable": false
     },
     "src/site/landing/sections/Deadlines.tsx": {
-      "sha256": "196ffcf1f25f7e94edfe5614ecb842f2e8c4d86924178ea47a53b6144f5f81a5",
+      "sha256": "25eabb9339db937fc1a24e9ee3312de747b91e63ce1883ee4c8d0acc9c66eb89",
       "executable": false
     },
     "src/site/landing/sections/Documents.tsx": {
@@ -4612,7 +4612,7 @@
       "executable": false
     },
     "src/site/landing/sections/Hero.tsx": {
-      "sha256": "d0583e9bf2daafd16c5cd7bc3b8b98e030c8833c97e35d1a48cd199289945c85",
+      "sha256": "9cdb7a38992016ac4bd282b9317c24bf964592f6396d70d22d5af1f48f0be3c8",
       "executable": false
     },
     "src/site/landing/sections/Intake.tsx": {
@@ -4796,7 +4796,7 @@
       "executable": false
     },
     "src/ui/deadlines.tsx": {
-      "sha256": "67d43a4ead373ac333c67474af84eb330a2bf5f791e895be7eb4a4d021235acb",
+      "sha256": "a191c7d1b36a988bced5ae2f9ba3b2fb0e91f850f4f34d0462eb90439d6ce58a",
       "executable": false
     },
     "src/ui/document-chronologies.tsx": {
@@ -5188,7 +5188,7 @@
       "executable": false
     },
     "tests/satchel/amended-orders.test.mjs": {
-      "sha256": "1bed3c895bbd9b2e1f5932ee08c24b1a51fef5c8fe1deea8b56bfcb1eb71f451",
+      "sha256": "7b7cbede461cf299c92d4f00453f3719b33251623350b41611759e96b03f4f38",
       "executable": false
     },
     "tests/satchel/assembly-fixture.mjs": {

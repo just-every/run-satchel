@@ -22,15 +22,7 @@ export const intake = {
   retainerAt: 'Sep 8 · 11:52 am',
 }
 
-/** Trial moves Feb 8 → Mar 22, 2027; every scheduling-order deadline moves the same 42 days. */
-export const trial = { was: 'Feb 8, 2027', now: 'Mar 22, 2027', day: 'Mon Mar 22, 2027', time: '9:00 am', room: 'Courtroom 4B', shiftDays: 42 }
-export const deadlines: [name: string, was: string, now: string, rule: string][] = [
-  ['Expert designations', 'Dec 9, 2026', 'Jan 20, 2027', 'Scheduling order ¶2'],
-  ['Discovery closes', 'Jan 8, 2027', 'Feb 19, 2027', 'Scheduling order ¶3'],
-  ['Mediation completed', 'Jan 22, 2027', 'Mar 5, 2027', 'Scheduling order ¶4'],
-  ['Pretrial motions', 'Jan 25, 2027', 'Mar 8, 2027', 'Scheduling order ¶5'],
-  ['Pretrial conference', 'Feb 1, 2027', 'Mar 15, 2027', 'Scheduling order ¶6'],
-]
+export const trial = { now: 'Mar 22, 2027', day: 'Mon Mar 22, 2027', time: '9:00 am', room: 'Courtroom 4B' }
 export const discoveryDue = 'Nov 14'
 export const mediation = { date: 'Mar 5, 2027', day: 'Fri Mar 5', time: '9:00 am', place: '600 Congress Ave, Suite 1200' }
 

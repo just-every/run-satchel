@@ -6,7 +6,7 @@ import { Icon, Painting, Tick } from '../parts'
 const MOMENTS: { icon: string; first: string; second: string; done?: boolean }[] = [
   { icon: 'doc', first: `Intake · ${matter.title}`, second: 'conflict check clear', done: true },
   { icon: 'calendar', first: 'Discovery due', second: discoveryDue },
-  { icon: 'sync', first: 'Court date moved →', second: 'deadlines recalculated · client notified', done: true },
+  { icon: 'sync', first: 'Amended order', second: 'two date changes to review' },
   { icon: 'invoice', first: `Invoice ${invoice2041.number}`, second: `paid online · ${usd(invoice2041Total, true)}` },
 ]
 

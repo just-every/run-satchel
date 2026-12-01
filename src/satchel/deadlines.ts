@@ -53,6 +53,16 @@ export async function listDeadlines(db: D1Database, actor: Actor, matterId: stri
 
 export async function proposeDeadline(db: D1Database, actor: Actor, matterId: string, body: Data) {
  need(actor, 'owner', 'lawyer', 'assistant');
+ return recordDeadline(db,actor,matterId,body);
+}
+
+export async function approveOrderDeadline(db:D1Database,actor:Actor,matterId:string,body:Data,sourceGuards:D1PreparedStatement[]){
+ human(actor);need(actor,'owner','lawyer');
+ insist(actor.approval?.orderReview,'A reviewed order proposal is required',403);
+ return recordDeadline(db,actor,matterId,body,{note:text(body.note,'Review note',4000),sourceGuards});
+}
+
+async function recordDeadline(db:D1Database,actor:Actor,matterId:string,body:Data,review?:{note:string;sourceGuards:D1PreparedStatement[]}){
  await matter(db, actor, matterId);
  const kind = body.kind ?? 'deadline'; insist(deadlineKinds.includes(kind), 'Choose deadline, limitation, hearing or filing');
  const title = text(body.title, 'Deadline title', 500), date = calendarDate(body.date), zone = timezone(body.timezone), source = text(body.source, 'Source and citation', 4000);
@@ -65,11 +75,23 @@ export async function proposeDeadline(db: D1Database, actor: Actor, matterId: st
  if (document) insist(version === document.current_version, 'Use the current source document version', 409);
  const deadlineId = actor.approval?.resultId ?? id(), revision = id(), at = now();
  const deadline = { id: deadlineId, matter_id: matterId, title, kind, owner_email: null, date, timezone: zone, source, document_id: document?.id ?? null, document_version: version, status: 'proposed', revision, proposed_by: actor.email, proposed_channel: actor.channel, proposed_at: at, confirmed_by: null, confirmed_at: null, completed_by: null, completed_at: null, completion_evidence: null };
- const writes = [...matterGuard(db, actor, matterId)];
+ const writes = [...matterGuard(db, actor, matterId),...(review?.sourceGuards??[])];
  if (document) writes.push(...documentGuard(db, actor, document));
  writes.push(stmt(db, `INSERT INTO s_deadlines(id,matter_id,title,kind,date,timezone,source,document_id,document_version,status,revision,proposed_by,proposed_channel,proposed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, deadlineId, matterId, title, kind, date, zone, source, deadline.document_id, version, 'proposed', revision, actor.email, actor.channel, at), ...event(db, actor, deadline, 'propose', at));
- await atomic(db, actor, writes);
+ if(review){
+  writes.push(...await confirmationWrites(db,actor,deadline,id(),at,review.note));
+  await atomic(db,actor,writes);
+  return deadlineJson(await visibleDeadline(db,actor,deadlineId),await rows(db,'SELECT * FROM s_deadline_events WHERE deadline_id=? ORDER BY at,id',deadlineId));
+ }
+ await atomic(db,actor,writes);
  return deadlineJson(deadline);
+}
+
+async function confirmationWrites(db:D1Database,actor:Actor,deadline:Data,revision:string,at:string,evidence:string){
+ const status='confirmed';
+ return [stmt(db,"UPDATE s_deadlines SET status='confirmed',revision=?,confirmed_by=?,confirmed_at=? WHERE id=?",revision,actor.email,at,deadline.id),
+  ...await confirmedMatterUpdateWrites(db,actor,{...deadline,revision,status,confirmed_by:actor.email,confirmed_at:at}),
+  ...event(db,actor,deadline,'confirm',at,{evidence,previousStatus:'proposed',status})];
 }
 
 async function transition(db: D1Database, actor: Actor, deadlineId: string, body: Data, action: 'confirm' | 'complete') {
@@ -80,16 +102,16 @@ async function transition(db: D1Database, actor: Actor, deadlineId: string, body
  const document = deadline.document_id ? await visibleDocument(db, actor, deadline.document_id) : null;
  if (document) insist(!document.erased_at && document.current_version === deadline.document_version, 'Source changed; prepare and review a new deadline', 409);
  const evidence = action === 'complete' ? text(body.evidence, 'Completion evidence', 4000) : (body.note === undefined ? '' : text(body.note, 'Review note', 4000));
- const at = now(), revision = id(), guardId = id(), status = action === 'confirm' ? 'confirmed' : 'done';
+ const at = now(), revision = id(), guardId = id();
  const writes = [...matterGuard(db, actor, deadline.matter_id)];
  if (document) writes.push(...documentGuard(db, actor, document));
  // The observed state, authority and source version are checked in the same
  // transaction as the decision and its audit. A repeated decision loses CAS.
  writes.push(stmt(db, 'INSERT INTO s_guard(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM s_deadlines WHERE id=? AND revision=? AND status=?) THEN 1 ELSE 0 END', guardId, deadline.id, deadline.revision, expected));
- if (action === 'confirm') writes.push(stmt(db, "UPDATE s_deadlines SET status='confirmed',revision=?,confirmed_by=?,confirmed_at=? WHERE id=?", revision, actor.email, at, deadline.id));
- else writes.push(stmt(db, "UPDATE s_deadlines SET status='done',revision=?,completed_by=?,completed_at=?,completion_evidence=? WHERE id=?", revision, actor.email, at, evidence, deadline.id));
- if(action==='confirm')writes.push(...await confirmedMatterUpdateWrites(db,actor,{...deadline,revision,status,confirmed_by:actor.email,confirmed_at:at}));
- writes.push(...event(db, actor, deadline, action, at, { evidence, previousStatus: expected, status }), stmt(db, 'DELETE FROM s_guard WHERE id=?', guardId));
+ if(action==='confirm')writes.push(...await confirmationWrites(db,actor,deadline,revision,at,evidence));
+ else writes.push(stmt(db,"UPDATE s_deadlines SET status='done',revision=?,completed_by=?,completed_at=?,completion_evidence=? WHERE id=?",revision,actor.email,at,evidence,deadline.id),
+  ...event(db,actor,deadline,'complete',at,{evidence,previousStatus:expected,status:'done'}));
+ writes.push(stmt(db,'DELETE FROM s_guard WHERE id=?',guardId));
  await atomic(db, actor, writes);
  return deadlineJson(await visibleDeadline(db, actor, deadline.id), await rows(db, 'SELECT * FROM s_deadline_events WHERE deadline_id=? ORDER BY at,id', deadline.id));
 }

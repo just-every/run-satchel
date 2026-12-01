@@ -52,6 +52,15 @@ originals, and older archives cannot restore it across the erasure fence.
 
 Only confirmed deadlines are active. Satchel records the date and timezone you review; your firm determines the correct deadline from its source.
 
+## Compare an amended order
+
+1. Retain both orders in **Documents**. Upload the amendment as another file or append it as a new version of the earlier order.
+2. In **Deadlines**, select the earlier version and the current amended version under **Review an amended order**, then choose **Compare orders**.
+3. Compare the extracted passages and open their version and page links to check the originals. An uncertain date requires a date you have verified independently. This includes ambiguous numeric dates, relative dates and passages whose earlier wording could not be matched.
+4. Choose **Reject date** and enter a reason, or choose **Approve date** and enter the reviewed date, timezone and note. Only approval adds a confirmed date to Satchel’s Calendar. Reopening the same comparison shows the recorded decisions.
+
+Comparison uses readable text from the originals. Use the manual deadline form for legal dates that the comparison doesn't surface. A newer version of the amended order requires a fresh review.
+
 ## Record completion or review a changed source
 
 For a confirmed deadline, the principal or a lawyer enters **What was done (evidence or reference)** and chooses **Mark complete**. Expand **Decision history** to see recorded actions, people and times.

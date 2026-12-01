@@ -1,6 +1,6 @@
-import {documentFile,documentGuard,visibleDocument} from './documents';
+import {documentFile,visibleDocument} from './documents';
 import {readableText} from './document-readable-text';
-import {atomic,insist,integer,need,stmt,text,matter,human,type Actor,type Data} from './model';
+import {insist,integer,need,stmt,text,matter,human,type Actor,type Data} from './model';
 
 const months='Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
 const monthDay='(?:'+months+')\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?';
@@ -28,13 +28,20 @@ function passages(pages:Page[]){
  }));
 }
 
-async function orderVersion(db:D1Database,actor:Actor,matterId:string,input:Data,current:boolean){
+export async function orderSource(db:D1Database,actor:Actor,matterId:string,input:Data,current:boolean){
  const documentId=text(input?.documentId,'Order document',100),version=integer(input?.version,'Order version',1);
  const document=await visibleDocument(db,actor,documentId);
  insist(document.matter_id===matterId&&!document.erased_at,'Order file not found',404);
  if(current)insist(version===document.current_version,'Choose the current amended order version',409);
  const original=await stmt(db,'SELECT name,mime,declared_mime,sha256 FROM s_document_versions WHERE document_id=? AND version=? AND content_base64 IS NOT NULL',documentId,version).first<Data>();
  insist(original,'Order file version not found',404);
+ insist(!input.sha256||input.sha256===original.sha256,'The order file no longer matches the cited version',409);
+ return {document,original};
+}
+
+async function orderVersion(db:D1Database,actor:Actor,matterId:string,input:Data,current:boolean){
+ const {document,original}=await orderSource(db,actor,matterId,input,current);
+ const {documentId,version}=input;
  const file=await documentFile(db,actor,documentId,version,original.sha256);
  const extracted=await readableText(new Uint8Array(await file.arrayBuffer()),original.mime,{mime:original.mime,declaredMime:original.declared_mime,name:original.name}).catch(()=>null);
  insist(extracted&&extracted.pages.some(page=>page.body.trim()),'Order text is unavailable. Choose a readable original.',422);
@@ -49,7 +56,7 @@ export async function compareOrders(db:D1Database,actor:Actor,matterId:string,bo
   orderVersion(db,actor,matterId,body.earlier,false),
   orderVersion(db,actor,matterId,body.amended,true)
  ]);
- insist(earlier.citation.sha256!==amended.citation.sha256,'Choose two different order versions');
+ insist(earlier.citation.documentId!==amended.citation.documentId||earlier.citation.version!==amended.citation.version,'Choose two different order versions');
  const oldByKey=new Map<string,typeof earlier.passages>();
  for(const passage of earlier.passages){
   const matches=oldByKey.get(passage.key)??[];matches.push(passage);oldByKey.set(passage.key,matches);
@@ -57,10 +64,14 @@ export async function compareOrders(db:D1Database,actor:Actor,matterId:string,bo
  const exactOld=new Set(earlier.passages.map(p=>p.exact));
  const newKeyCounts=new Map<string,number>();
  for(const passage of amended.passages)newKeyCounts.set(passage.key,(newKeyCounts.get(passage.key)??0)+1);
+ const exactNew=new Set(amended.passages.map(p=>p.exact));
+ const matchedEarlier=new Set<(typeof earlier.passages)[number]>();
+ const extractionNeedsReview=earlier.uncertain||amended.uncertain;
  const rows=amended.passages.flatMap(passage=>{
   if(exactOld.has(passage.exact))return [];
   const matches=oldByKey.get(passage.key);
   const before=matches?.length===1&&newKeyCounts.get(passage.key)===1?matches[0]:null;
+  if(before)matchedEarlier.add(before);
   return passage.dates.flatMap((expression,index)=>{
    if(before&&clean(before.dates[index])===clean(expression))return [];
    const suggestedDate=explicitDate(expression);
@@ -68,11 +79,14 @@ export async function compareOrders(db:D1Database,actor:Actor,matterId:string,bo
     earlier:before?{...earlier.citation,page:before.page,text:before.passage}:null,
     amended:{...amended.citation,page:passage.page,text:passage.passage},
     expression,suggestedDate,
-    uncertain:!suggestedDate||!before||earlier.uncertain||amended.uncertain
+    uncertain:!suggestedDate||!before||extractionNeedsReview
    }];
   });
  });
- insist(rows.length<=40&&rows.every(row=>row.amended.text.length<=2000&&(row.earlier?.text.length??0)<=2000),'Orders exceed the review limit of 40 date changes and 2,000 characters per passage.',422);
- await atomic(db,actor,[...documentGuard(db,actor,earlier.document,false,false),...documentGuard(db,actor,amended.document)]);
- return {earlier:earlier.citation,amended:amended.citation,rows};
+ const unmatchedEarlier=earlier.passages.filter(p=>!exactNew.has(p.exact)&&!matchedEarlier.has(p))
+  .map(p=>({...earlier.citation,page:p.page,text:p.passage}));
+ const excerpts=[...rows.flatMap(row=>[row.amended,row.earlier]),...unmatchedEarlier];
+ insist(rows.length+unmatchedEarlier.length<=40&&excerpts.every(p=>(p?.text.length??0)<=2000),
+  'Orders exceed the review limit of 40 date changes and 2,000 characters per passage.',422);
+ return {earlier,amended,rows,unmatchedEarlier,extractionNeedsReview};
 }
