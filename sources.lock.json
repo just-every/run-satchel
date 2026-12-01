@@ -5608,7 +5608,7 @@
       "executable": false
     },
     "tests/satchel/invoice-payer-split.test.mjs": {
-      "sha256": "2eb314e76fd09a8613295fcfabadac41a6d0d7903a56899dbda867b2af848ef6",
+      "sha256": "c6e3d1f170d653a2e2a19e07518adccb6a938c582ecfa841b809bb1e3619762a",
       "executable": false
     },
     "tests/satchel/invoice-qr-scan.swift": {

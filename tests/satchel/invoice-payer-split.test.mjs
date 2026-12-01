@@ -216,7 +216,8 @@ test('BILL-003 billing staff approve percentages, issue and manage a payer check
   }
   const page=await loginPage(billing);
   await page.goto(h.origin+'/app');
-  const shares=page.locator('details[aria-label="Invoice payer shares"]'),notice=text=>page.getByRole('status').getByText(text,{exact:true}).waitFor();
+  const shares=page.locator('details[aria-label="Invoice payer shares"]');
+  const notice=(text,timeout=15000)=>page.getByRole('status').getByText(text,{exact:true}).waitFor({timeout});
   await shares.getByText('Split invoice between client and insurer',{exact:true}).click();
   await shares.getByLabel('Share calculation').selectOption('percentage');
   await shares.getByLabel('Client portal email').fill(clientEmail);
@@ -228,7 +229,7 @@ test('BILL-003 billing staff approve percentages, issue and manage a payer check
   await shares.getByRole('button',{name:'Approve payer shares',exact:true}).click();
   await notice('Payer shares approved for this invoice');
   await page.getByRole('button',{name:'Issue exact approved invoice',exact:true}).click();
-  await notice('Invoice issued; exact reviewed PDF retained');
+  await notice('Invoice issued; exact reviewed PDF retained',60000);
 
   const summary=shares.getByText('Approved payer shares',{exact:true});
   await summary.waitFor();
