@@ -47,8 +47,8 @@ export function LeadEngagement({lead,run,tick,choose}:{lead:Row;run:Run;tick:num
     </Form>}
    </>}
    {current.status==='sending'&&<button type="button" className="quiet" onClick={()=>run(async()=>setData(await api(path)),'Engagement send status refreshed')}>Refresh send status</button>}
-   {current.status==='pending'&&lead.status==='open'&&<button type="button" className="quiet" onClick={()=>run(check,'Inkwell signatures checked')}>Check Inkwell signatures</button>}
-   {current.status==='uncertain'&&lead.status==='open'&&<>
+   {['pending','expired'].includes(current.status)&&['open','lost'].includes(lead.status)&&<button type="button" className="quiet" onClick={()=>run(check,'Inkwell signatures checked')}>Check Inkwell signatures</button>}
+   {current.status==='uncertain'&&['open','lost'].includes(lead.status)&&<>
     <p>Find this agreement in Inkwell before reconciling. Reference {current.id}.</p>
     <Form label="Reconcile Inkwell envelope" submit={f=>run(()=>api(path+'/check',{agreementId:current.id,providerId:f.providerId}),'Inkwell envelope reconciled')}>
      <Field label="Inkwell envelope ID" name="providerId"/>
@@ -60,6 +60,7 @@ export function LeadEngagement({lead,run,tick,choose}:{lead:Row;run:Run;tick:num
     choose(matter.id);
    },'Matter opened and signed packet filed')}>
     <ConflictSearchField searches={searches} selected={current.conflictId}/>
+    {searches.length===0&&<p>Run a fresh conflict search and record its disposition before opening.</p>}
     <Field label="Engaged matter title" name="title" value={current.title}/>
     <Field label="Conflict review conclusion" name="reviewNote"/>
     <label className="check"><input type="checkbox" name="confirmed" required/>I reviewed the current clearance and authorize opening this matter.</label>
@@ -72,7 +73,7 @@ export function LeadEngagement({lead,run,tick,choose}:{lead:Row;run:Run;tick:num
   </div>}
   {agreements.length>1&&<ul aria-label="Earlier engagement versions">{agreements.slice(1).map((v:Row)=>
    <li key={v.id}>Version {v.version} · {v.title} · {v.status==='draft'?'Replaced draft':labels[v.status]}{v.providerId?' · '+v.providerId:''}</li>)}</ul>}
-  {data&&prepare&&(searches.length===0?<p>Record a conflict search for this client and include the payer among the additional names.</p>:
+  {data&&prepare&&(searches.length===0?<p>Record a current conflict search and its disposition for this client. Include the payer among the additional names.</p>:
    <details open={!current}><summary>{current?'Prepare a new version':'Prepare hourly agreement'}</summary>
     <Form key={current?.id??lead.id} label="Prepare letter for review" submit={f=>run(()=>api(path,{
      ...f,revision:current?.revision,attorneyRateCents:Number(f.attorneyRateCents),paralegalRateCents:Number(f.paralegalRateCents)

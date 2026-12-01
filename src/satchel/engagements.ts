@@ -19,6 +19,22 @@ const latestIs=(db:D1Database,leadId:string,revision:string|null)=>guard(db,
  '(SELECT revision FROM s_engagements WHERE lead_id=? ORDER BY version DESC LIMIT 1) IS ?',leadId,revision);
 const envelopeTitle=(row:Data)=>row.title+' ['+row.id+']';
 const checkable=(row:Data)=>row.status==='uncertain'||(row.status==='sending'&&Date.now()-Date.parse(row.sent_at)>20_000);
+const unusedSearch='NOT EXISTS(SELECT 1 FROM s_matters WHERE conflict_id=?)';
+const permittedLetter=`(e.matter_id IS NOT NULL OR NOT EXISTS(
+ SELECT 1 FROM (
+  SELECT json_extract(e.terms,'$.sendRestrictions.excludedStaff') AS excluded
+  UNION ALL
+  SELECT r.excluded_staff FROM s_conflict_reviews r WHERE r.id=(
+   SELECT id FROM s_conflict_reviews WHERE search_id=e.conflict_id ORDER BY sequence DESC LIMIT 1)
+  UNION ALL
+  SELECT d.excluded_staff FROM s_conflict_routes r JOIN s_conflict_route_decisions d ON d.id=(
+   SELECT id FROM s_conflict_route_decisions WHERE referral_id=r.id ORDER BY sequence DESC LIMIT 1) WHERE r.search_id=e.conflict_id
+ ) policy JOIN json_each(policy.excluded) staff WHERE staff.value=?))`;
+
+async function requireLetterAccess(db:D1Database,actor:Actor,agreementId:string) {
+ insist(await stmt(db,`SELECT 1 FROM s_engagements e WHERE e.id=? AND ${permittedLetter}`,agreementId,actor.email).first(),
+  'Engagement letter not found',404);
+}
 function counsel(actor:Actor,write=false) {
  human(actor);need(actor,'owner','lawyer');
  requireArea(actor,'contacts',write?'write':'read');
@@ -38,13 +54,15 @@ function view(row:Data) {
 
 function reviewedParties(search:Data,lead:Data,payerName:string) {
  insist(sameName(search.client,lead.name),'The reviewed client must match the lead',409);
- insist(!sameName(search.adverse,payerName)&&JSON.parse(search.queries).some((q:string)=>sameName(q,payerName)),
+ insist((JSON.parse(search.queries) as string[]).slice(2).some(q=>sameName(q,payerName)),
   'Include the payer name among the additional names in the conflict search',409);
 }
 
 async function clearance(db:D1Database,actor:Actor,lead:Data,searchId:string,payerName:string) {
  const search=await stmt(db,'SELECT * FROM s_conflicts WHERE id=? AND actor=?',searchId,actor.email).first<Data>();
  insist(search,'Choose a conflict search you reviewed',404);
+ insist((await stmt(db,'SELECT '+unusedSearch+' AS available',searchId).first<Data>())?.available,
+  'This conflict search already cleared another matter. Run a new search.',409);
  const result=await gateEngagement(db,actor,search);
  reviewedParties(search,lead,payerName);
  insist(result.reviewId,'Record counsel disposition on the conflict search first',409);
@@ -54,10 +72,19 @@ async function clearance(db:D1Database,actor:Actor,lead:Data,searchId:string,pay
 
 function clearanceGuards(db:D1Database,c:Awaited<ReturnType<typeof clearance>>) {
  return [...c.guards,
+  guard(db,unusedSearch,c.search.id),
   guard(db,'(SELECT party_revision FROM s_meta WHERE id=1)=? AND NOT EXISTS(SELECT 1 FROM s_conflict_policy_disposals WHERE search_id=?)',
    c.search.party_revision,c.search.id),
   guard(db,`EXISTS(SELECT 1 FROM s_conflict_reviews r WHERE r.id=(SELECT id FROM s_conflict_reviews WHERE search_id=? ORDER BY sequence DESC LIMIT 1)
    AND r.id=? AND NOT EXISTS(SELECT 1 FROM s_conflict_disposals WHERE waiver_id=r.waiver_id))`,c.search.id,c.reviewId)];
+}
+
+async function approvedRestrictions(c:Awaited<ReturnType<typeof clearance>>) {
+ return {
+  restrictions:await Promise.all(c.restrictions.map(digest)),
+  excludedStaff:c.excludedStaff,
+  screened:Boolean(c.screenCustodian),
+ };
 }
 
 function signer(name:string,value:unknown):EngagementSigner {
@@ -68,14 +95,15 @@ function signer(name:string,value:unknown):EngagementSigner {
 
 export async function engagementState(db:D1Database,actor:Actor,leadId:string) {
  counsel(actor);const lead=await visibleLead(db,actor,leadId);
- const versions=await rows(db,'SELECT * FROM s_engagements WHERE lead_id=? ORDER BY version DESC',leadId);
- const {searches}=lead.status==='open'?await savedConflictSearches(db,actor):{searches:[]};
+ const versions=await rows(db,`SELECT e.* FROM s_engagements e WHERE e.lead_id=? AND ${permittedLetter} ORDER BY e.version DESC`,leadId,actor.email);
+ const {searches}=lead.status==='open'?await savedConflictSearches(db,actor,true):{searches:[]};
  return {agreements:versions.map(view),searches:searches.filter(s=>sameName(s.client,lead.name))};
 }
 
 export async function prepareEngagement(env:Store,actor:Actor,leadId:string,b:Data) {
  counsel(actor,true);
  const db=env.DB,lead=await visibleLead(db,actor,leadId),previous=await latest(db,leadId);
+ if(previous)await requireLetterAccess(db,actor,previous.id);
  insist(lead.status==='open'&&(!previous||replaceable.includes(previous.status)),'This lead already has an active engagement letter',409);
  insist((b.revision??null)===(previous?.revision??null),'The engagement letter changed. Review the current version.',409);
  const title=text(b.title,'Agreement title',150);
@@ -99,11 +127,14 @@ export async function prepareEngagement(env:Store,actor:Actor,leadId:string,b:Da
 
 export async function engagementPreview(db:D1Database,actor:Actor,leadId:string,agreementId:string) {
  counsel(actor);await visibleLead(db,actor,leadId);
- const row=await stmt(db,'SELECT original_base64,original_sha256 FROM s_engagements WHERE lead_id=? AND id=?',leadId,agreementId).first<Data>();
+ const row=await stmt(db,`SELECT e.original_base64,e.original_sha256 FROM s_engagements e WHERE e.lead_id=? AND e.id=? AND ${permittedLetter}`,
+  leadId,agreementId,actor.email).first<Data>();
  insist(row?.original_base64,'Engagement preview is unavailable',404);
  const bytes=decode(row.original_base64);
  insist(await digest(bytes)===row.original_sha256,'The agreement preview failed its fingerprint check',503);
- return new Response(bytes,{headers:{'content-type':'application/pdf','content-disposition':'attachment; filename="engagement-letter.pdf"','content-security-policy':"sandbox; default-src 'none'"}});
+ return new Response(bytes,{headers:{'content-type':'application/pdf','content-disposition':'attachment; filename="engagement-letter.pdf"',
+  'cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"sandbox; default-src 'none'",
+  'x-satchel-original-sha256':row.original_sha256}});
 }
 
 export async function requestEngagement(env:Store,actor:Actor,leadId:string,b:Data) {
@@ -118,14 +149,17 @@ export async function requestEngagement(env:Store,actor:Actor,leadId:string,b:Da
  const connection=inkwellConnection(env);
  insist(connection.origin===row.provider_origin,'The Inkwell installation changed. Prepare a new version.',409);
  insist(await digest(decode(row.original_base64))===row.original_sha256,'The approved PDF failed its fingerprint check',503);
- const attempt=id(),at=now();
+ const attempt=id(),at=now(),policy=await approvedRestrictions(c);
  await atomic(db,actor,[scopedLead(db,actor,leadId,lead.revision),latestIs(db,leadId,row.revision),...clearanceGuards(db,c),
-  stmt(db,"UPDATE s_engagements SET status='sending',sent_at=?,provider_reply=NULL,revision=? WHERE id=?",at,attempt,row.id),
+  stmt(db,"UPDATE s_engagements SET status='sending',sent_at=?,provider_reply=NULL,revision=?,terms=json_set(terms,'$.sendRestrictions',json(?)) WHERE id=?",
+   at,attempt,JSON.stringify(policy),row.id),
   audit(db,actor,'engagement.send_claimed',row.id,JSON.stringify({reviewId:c.reviewId,originalSha256:row.original_sha256}))]);
  let externalId:string|null=null,reply='No confirmed response',status='uncertain';
  try {
   const response=await sendEnvelope(connection,{commandId:row.id,status:'sent',title:envelopeTitle(row),filename:'engagement-letter.pdf',
-   pdfBase64:row.original_base64,signers:JSON.parse(row.signers),fields:JSON.parse(row.terms).fields});
+   pdfBase64:row.original_base64,
+   signers:(JSON.parse(row.signers) as EngagementSigner[]).map((s,i)=>({...s,order:i+1})),
+   fields:JSON.parse(row.terms).fields});
   externalId=response.id??null;
   reply='HTTP '+response.http;
   if(externalId)status='pending';
@@ -134,9 +168,10 @@ export async function requestEngagement(env:Store,actor:Actor,leadId:string,b:Da
   // A lost or invalid receipt may have followed a successful send.
   if(error instanceof Fault)reply=error.message;
  }
- await atomic(db,actor,[scopedLead(db,actor,leadId,lead.revision),latestIs(db,leadId,attempt),
+ await atomic(db,actor,[latestIs(db,leadId,attempt),
   stmt(db,'UPDATE s_engagements SET provider_id=?,status=?,provider_reply=?,revision=? WHERE id=?',externalId,status,reply,id(),row.id),
   audit(db,actor,'engagement.send_result',row.id,JSON.stringify({leadId,providerId:externalId,status,reply}))]);
+ await visibleLead(db,actor,leadId);
  return view((await latest(db,leadId))!);
 }
 
@@ -144,8 +179,10 @@ export async function checkEngagement(env:Store,actor:Actor,leadId:string,b:Data
  counsel(actor,true);
  const db=env.DB,lead=await visibleLead(db,actor,leadId),row=await latest(db,leadId);
  insist(row&&row.id===b.agreementId,'Choose the current engagement letter',409);
- if(['complete','filed','declined','expired','voided'].includes(row.status))return view(row);
- insist(lead.status==='open'&&(row.status==='pending'||checkable(row)),'Send the approved agreement before checking signatures',409);
+ await requireLetterAccess(db,actor,row.id);
+ if(['complete','filed','declined','voided'].includes(row.status))return view(row);
+ insist(['open','lost'].includes(lead.status)&&(row.status==='pending'||row.status==='expired'||checkable(row)),
+  'Send the approved agreement before checking signatures',409);
  await requireProviderReview(db,'inkwell');
  const connection=inkwellConnection(env);
  insist(connection.origin===row.provider_origin,'Reconnect the original Inkwell installation to check this envelope',409);
@@ -157,6 +194,8 @@ export async function checkEngagement(env:Store,actor:Actor,leadId:string,b:Data
  const signedAt=record.signers.map((s:Data)=>s.signedAt??null),known=JSON.parse(row.signed_at);
  insist(signedAt.every((v:unknown,i:number)=>(v===null||typeof v==='string'&&Number.isFinite(Date.parse(v)))&&(!known[i]||v===known[i])),
   'Inkwell returned inconsistent signature evidence',502);
+ insist(!signedAt[1]||(signedAt[0]&&Date.parse(signedAt[0])<=Date.parse(signedAt[1])),
+  'Inkwell returned signatures out of the approved order',502);
  const status=record.status==='completed'?'complete':['declined','expired','voided'].includes(record.status)?record.status:'pending';
  insist(status!=='pending'||['prepared','awaiting_signature','in_progress'].includes(record.status),'Inkwell returned an unknown envelope status',502);
  if(status==='complete')insist(signedAt.every(Boolean),'Both Inkwell signers must sign before completion',409);
@@ -193,9 +232,20 @@ export async function engagementOpening(db:D1Database,actor:Actor,b:Data,search:
  const row=await latest(db,lead.id);
  insist(row&&row.id===b.agreementId&&row.status==='complete'&&lead.status==='open',
   'Both signatures and the verified completion packet are required to open an engaged matter',409);
+ await requireLetterAccess(db,actor,row.id);
  const c=await clearance(db,actor,lead,search.id,JSON.parse(row.signers)[1].name);
- const original=await stmt(db,'SELECT adverse FROM s_conflicts WHERE id=?',row.conflict_id).first<Data>();
- insist(original&&sameName(search.adverse,original.adverse),'The reviewed adverse party must match the signed engagement',409);
+ const original=await stmt(db,'SELECT adverse,queries FROM s_conflicts WHERE id=?',row.conflict_id).first<Data>();
+ const freshNames=JSON.parse(c.search.queries) as string[];
+ insist(original&&sameName(search.adverse,original.adverse)&&
+  (JSON.parse(original.queries) as string[]).every(name=>freshNames.some(fresh=>sameName(name,fresh))),
+  'The current search must cover the same adverse party and every name reviewed for the signed engagement',409);
+ const approved=JSON.parse(row.terms).sendRestrictions as Awaited<ReturnType<typeof approvedRestrictions>>|undefined;
+ if(approved){
+  const current=await approvedRestrictions(c);
+  insist(approved.restrictions.every(r=>current.restrictions.includes(r))&&
+   approved.excludedStaff.every(email=>current.excludedStaff.includes(email))&&(!approved.screened||current.screened),
+   'The current clearance must carry forward the restrictions approved before sending',409);
+ }
  const artifacts=await rows(db,'SELECT * FROM s_engagement_artifacts WHERE engagement_id=?',row.id);
  insist(artifacts.length===2,'The signed PDF and certificate are required',409);
  const files=await Promise.all(artifacts.map(async a=>{
@@ -209,7 +259,7 @@ export async function engagementOpening(db:D1Database,actor:Actor,b:Data,search:
   ...files.flatMap(file=>filingOriginalStatements(db,actor,matterId,file,at,{source:'inkwell',engagementId:row.id,providerId:row.provider_id})),
   ...engagementConversion(db,actor,lead,matterId,at),
   stmt(db,`UPDATE s_engagements SET status='filed',matter_id=?,signed_document_id=?,certificate_document_id=?,original_base64=NULL,
-   terms=json_remove(terms,'$.fields','$.scope'),revision=? WHERE id=?`,matterId,files.find(f=>f.kind==='signed')!.id,files.find(f=>f.kind==='certificate')!.id,id(),row.id),
+   terms=json_remove(terms,'$.fields','$.scope','$.sendRestrictions'),revision=? WHERE id=?`,matterId,files.find(f=>f.kind==='signed')!.id,files.find(f=>f.kind==='certificate')!.id,id(),row.id),
   stmt(db,'DELETE FROM s_engagement_artifacts WHERE engagement_id=?',row.id),
   audit(db,actor,'engagement.filed',row.id,JSON.stringify({leadId:lead.id,providerId:row.provider_id,files:files.map(({id,kind,sha256})=>({id,kind,sha256}))}),{matterId})
  ]};

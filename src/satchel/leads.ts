@@ -124,8 +124,12 @@ export async function mergeLead(db:D1Database,actor:Actor,leadId:string,body:Dat
  const loser=await visibleLead(db,actor,leadId),survivor=await visibleLead(db,actor,text(body.intoId,'Surviving lead',100));
  insist(body.revision===loser.revision&&body.intoRevision===survivor.revision,'A lead changed. Review both before merging.',409);
  insist(loser.status==='open'&&survivor.status==='open'&&loser.id!==survivor.id,'Merge one open lead into another',409);
+ const noEngagement='NOT EXISTS(SELECT 1 FROM s_engagements WHERE lead_id=?)';
+ insist((await stmt(db,'SELECT '+noEngagement+' AS allowed',loser.id).first<Data>())?.allowed,
+  'Keep the lead with the engagement letter as the surviving lead',409);
  const reason=text(body.reason,'Merge reason',1000),at=now(),snapshot={id:loser.id,name:loser.name,email:loser.email,phone:loser.phone,referralSource:loser.referral_source,practiceCode:loser.practice_code??null,createdBy:loser.created_by,createdAt:loser.created_at};
  await atomic(db,actor,[guard(db,'EXISTS(SELECT 1 FROM s_leads WHERE id=? AND revision=?) AND EXISTS(SELECT 1 FROM s_leads WHERE id=? AND revision=?)',loser.id,loser.revision,survivor.id,survivor.revision),
+  guard(db,noEngagement,loser.id),
   ...event(db,actor,loser.id,'merged',{into:survivor.id,reason},at),
   stmt(db,"UPDATE s_leads SET status='merged',merged_into=?,revision=?,last_activity_at=? WHERE id=?",survivor.id,id(),at,loser.id),
   stmt(db,'UPDATE s_leads SET revision=?,last_activity_at=? WHERE id=?',id(),at,survivor.id),

@@ -4,6 +4,7 @@ import {contactState} from './contact-read';
 import {contactMatches} from './contact-graph';
 import {recordedConflict} from './conflict-context';
 import {atomic,audit,date,digest,human,id,insist,matter,need,now,rows,stmt,text,type Actor,type Data} from './model';
+import {guard} from './trust-guards';
 
 async function ownSearch(db:D1Database,actor:Actor,searchId:string){
  human(actor);need(actor,'owner','lawyer');const s=await stmt(db,`SELECT c.* FROM s_conflicts c WHERE c.id=? AND c.actor=? AND NOT EXISTS(SELECT 1 FROM s_matters m WHERE m.conflict_id=c.id AND NOT ${matterScope('m.id')})`,searchId,actor.email,actor.role,actor.email).first<Data>();
@@ -122,7 +123,14 @@ export async function gateEngagement(db:D1Database,actor:Actor,search:Data){
   insist(w.custodian_email&&d&&d.decision!=='decline'&&d.revision===w.revision,'A current custodian disposition is required before opening this engagement',409);
   insist(d.decision!=='waiver_recorded'||d.waiver_id&&!await stmt(db,'SELECT 1 FROM s_conflict_disposals WHERE waiver_id=?',d.waiver_id).first(),'A waivable restricted match requires its waiver',409);
   restrictions.push(...JSON.parse(d.restrictions));excludedStaff.push(...JSON.parse(d.excluded_staff));if(d.screen_custodian)screens.push(d.screen_custodian);
-  const fence=id();guards.push(stmt(db,'INSERT INTO s_guard VALUES(?,CASE WHEN (SELECT id FROM s_conflict_route_decisions WHERE referral_id=? ORDER BY sequence DESC LIMIT 1)=? AND NOT EXISTS(SELECT 1 FROM s_conflict_disposals WHERE waiver_id=?) THEN 1 ELSE 0 END)',fence,referral!.id,d.id,d.waiver_id),stmt(db,'DELETE FROM s_guard WHERE id=?',fence));
+  guards.push(guard(db,`(SELECT id FROM s_conflict_route_decisions WHERE referral_id=? ORDER BY sequence DESC LIMIT 1)=?
+   AND NOT EXISTS(SELECT 1 FROM s_conflict_disposals WHERE waiver_id=?)`,referral!.id,d.id,d.waiver_id));
+  guards.push(w.matter_id?guard(db,`EXISTS(SELECT 1 FROM s_ethical_walls w JOIN s_wall_members m
+   ON m.matter_id=w.matter_id AND m.email=w.custodian_email
+   WHERE w.id=? AND w.revision=? AND w.custodian_email=? AND w.dissolved_at IS NULL
+   AND (EXISTS(SELECT 1 FROM oa_operators o WHERE o.email=m.email AND o.role='owner' AND o.status='active')
+   OR EXISTS(SELECT 1 FROM s_members s WHERE s.email=m.email AND s.role='lawyer' AND s.active=1)))`,w.id,w.revision,w.custodian_email):
+   guard(db,"(SELECT email FROM oa_operators WHERE role='owner' AND status='active' ORDER BY email LIMIT 1)=?",w.custodian_email));
  }
  insist(new Set(screens).size<=1,'Counsel must reconcile conflicting screen custodians',409);
  return {reviewId:r?.id??null,restrictions:[...new Set(restrictions)],excludedStaff:[...new Set(excludedStaff)],screenCustodian:screens[0]??null,guards};
@@ -132,4 +140,13 @@ export async function removeEngagementExclusion(db:D1Database,actor:Actor,matter
  const e=await stmt(db,'SELECT * FROM s_matter_exclusions WHERE matter_id=? AND email=? AND released_at IS NULL',matterId,email).first<Data>();insist(e,'Active restriction not found',404);
  await atomic(db,actor,[stmt(db,'UPDATE s_matter_exclusions SET released_by=?,released_at=?,release_reason=? WHERE matter_id=? AND email=? AND released_at IS NULL',actor.email,now(),reason,matterId,email),audit(db,actor,'conflict.restriction_removed',matterId,JSON.stringify({email,reason}),{matterId})]);return {ok:true};
 }
-export async function savedConflictSearches(db:D1Database,actor:Actor){human(actor);need(actor,'owner','lawyer');return {searches:await rows(db,`SELECT c.id,c.client,c.adverse,c.at FROM s_conflicts c WHERE c.actor=? AND NOT EXISTS(SELECT 1 FROM s_matters m WHERE m.conflict_id=c.id AND NOT ${matterScope('m.id')}) ORDER BY c.at DESC,c.id`,actor.email,actor.role,actor.email)};}
+export async function savedConflictSearches(db:D1Database,actor:Actor,forEngagement=false){
+ human(actor);need(actor,'owner','lawyer');
+ const eligible=forEngagement?`AND c.party_revision=(SELECT party_revision FROM s_meta WHERE id=1)
+  AND NOT EXISTS(SELECT 1 FROM s_matters WHERE conflict_id=c.id)
+  AND NOT EXISTS(SELECT 1 FROM s_conflict_policy_disposals WHERE search_id=c.id)
+  AND (SELECT decision FROM s_conflict_reviews WHERE search_id=c.id ORDER BY sequence DESC LIMIT 1)='cleared'`:'';
+ return {searches:await rows(db,`SELECT c.id,c.client,c.adverse,c.at FROM s_conflicts c WHERE c.actor=? AND NOT EXISTS(
+  SELECT 1 FROM s_matters m WHERE m.conflict_id=c.id AND NOT ${matterScope('m.id')}) ${eligible} ORDER BY c.at DESC,c.id`,
+  actor.email,actor.role,actor.email)};
+}

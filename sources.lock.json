@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b53869f9d7658ececa3d3c14e9cb317a57ba1ca5f2531841e30a58d6942a5ebf",
+      "sha256": "ff527c9a2fce6ba6788da2b75784c33f6111825135800ed0e9f9581dbcc4c695",
       "executable": false
     },
     "agent-surface.json": {
@@ -156,7 +156,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "e53d673da9d188dcf9c1ffa5c848ee8a0f7dd53bcec6889a928d9a432aabd17c",
+      "sha256": "f795525e374361c2c3f068b2b4a9b6afebe43fc88f6fe265a03a9c380c5ae981",
       "executable": false
     },
     "base-copies.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "c00cb89d9c586aa256071b5d3e618e7681e15d4badfda7a9d87f0cab89eeaae4",
+      "sha256": "e118e3c6478a34dadadfde7c280abde0139941438bb89dd03b1c98782d22024a",
       "executable": false
     },
     "DEMO.md": {
@@ -232,7 +232,7 @@
       "executable": false
     },
     "docs/free-and-providers.md": {
-      "sha256": "fe5f8f2d697d1aef19051f4cf5cc047b1eb99ed59e481a35434441da2316e892",
+      "sha256": "fd39e971103ecd410c8387cfd1ab349ab0049344de6b512ca32ba36620c8ab33",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -3764,7 +3764,7 @@
       "executable": false
     },
     "src/satchel/conflict-dispositions.ts": {
-      "sha256": "b8df83ff443bf66a0d48f21dc3033e6835073b2f0f1064a3e8d70eaa863611df",
+      "sha256": "c600c6268fddb46407f1c09f02f74ffbd2f0d837137dd1409eb17228e85d4a2e",
       "executable": false
     },
     "src/satchel/conflict-routes.ts": {
@@ -3896,7 +3896,7 @@
       "executable": false
     },
     "src/satchel/engagements.ts": {
-      "sha256": "db17a968ba6b324bc571fdffbc3a072939883be2bd318076e5e6cabe5814d1db",
+      "sha256": "45ae4baf471602fb0974a65e19735fdab97678ec83f242b17beb0961abeed920",
       "executable": false
     },
     "src/satchel/ethical-walls.ts": {
@@ -4056,7 +4056,7 @@
       "executable": false
     },
     "src/satchel/leads.ts": {
-      "sha256": "d49e694c175b92281ca6e79e0d6961f66385fec07a2d517f283fe45f98ee392f",
+      "sha256": "4617da6e557d9946ee594a644c8c6380bfd2e70ca5491ad3b1ddf75a79404cb0",
       "executable": false
     },
     "src/satchel/ledes-guidelines.ts": {
@@ -4840,7 +4840,7 @@
       "executable": false
     },
     "src/ui/engagement.tsx": {
-      "sha256": "cfd2f9cd323567c98c14d6bebbcee00eead4ebc7bf9198f0713d4b574a2714ff",
+      "sha256": "6325ff13a7a4083b0be76752d37a4f1dd3a4211ada77c6be215e47621e4a57be",
       "executable": false
     },
     "src/ui/ethical-walls.tsx": {
@@ -5340,7 +5340,7 @@
       "executable": false
     },
     "tests/satchel/engagement-journey.test.mjs": {
-      "sha256": "f0e5bee065fda8644902cf06980e10a86d43c58bdac015d9c0603b83529cb5d4",
+      "sha256": "b36b609574ca311e2f67914a3c8e2fd90be4a5afe0b4809d5aec491aac7be262",
       "executable": false
     },
     "tests/satchel/expenses-journey.test.mjs": {
