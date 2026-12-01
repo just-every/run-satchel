@@ -137,7 +137,8 @@ test('MOBILE-001 capture, retake, cancel and search a matter original at 390px',
   const cameraFile=join(fixture,'page.y4m');
   await writeFile(cameraFile,Buffer.concat([Buffer.from(`YUV4MPEG2 W${width} H${height} F10:1 Ip A1:1 C420jpeg\nFRAME\n`),luma,Buffer.alloc(width*height/2,128)]));
 
-  browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--use-fake-device-for-media-stream',`--use-file-for-fake-video-capture=${cameraFile}`]});
+  // Chromium's full headless mode provides the camera device in CI.
+  browser=await chromium.launch({channel:'chromium',headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--use-fake-device-for-media-stream',`--use-file-for-fake-video-capture=${cameraFile}`]});
   const matter=await open(h,'Paper evidence review'),other=await open(h,'Other file','Willow Workshop LLC','Cedar Holdings LLC');
   const base='/matters/'+matter.id;
   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,ignoreHTTPSErrors:true});

@@ -5608,7 +5608,7 @@
       "executable": false
     },
     "tests/satchel/search-journey.test.mjs": {
-      "sha256": "e0fec417d2bea396fc9d6113ef722ef9fa616a58ae4bcc64553efa0fb20c0845",
+      "sha256": "d7ea8a652e0c22b39efa85a66e9a41a9c130382e2383aa8f4893b28902518f02",
       "executable": false
     },
     "tests/satchel/security-flow.mjs": {
