@@ -1,4 +1,4 @@
-import {stopRequestReminders} from './request-reminders';
+import {manualRequest,stopRequestReminders} from './request-reminders';
 import {matterScope} from './matter-scope';
 // MATTER-004: reviewed workflow runs on one matter. Counsel previews a version, approves
 // selected steps, stops or restarts the run; each approved step creates its record once.
@@ -49,7 +49,7 @@ export async function matterWorkflows(db:D1Database,actor:Actor,matterId:string)
   rows(db,'SELECT r.*,w.name FROM s_workflow_runs r JOIN s_workflows w ON w.id=r.workflow_id WHERE r.matter_id=? ORDER BY r.created_at,r.id',matterId),
   rows(db,'SELECT i.* FROM s_workflow_run_items i JOIN s_workflow_runs r ON r.id=i.run_id WHERE r.matter_id=? ORDER BY i.created_at,i.step_key',matterId),
   rows(db,'SELECT e.* FROM s_workflow_run_events e JOIN s_workflow_runs r ON r.id=e.run_id WHERE r.matter_id=? ORDER BY e.at,e.id',matterId),
-  rows(db,'SELECT * FROM s_document_requests WHERE matter_id=? ORDER BY created_at,id',matterId)]);
+  rows(db,`SELECT q.* FROM s_document_requests q WHERE q.matter_id=? AND ${manualRequest} ORDER BY q.created_at,q.id`,matterId)]);
  return {runs:await Promise.all(runs.map(async r=>runJson(r,items,events,await workflowVersion(db,r.workflow_id,r.version)))),
   documentRequests:requests.map(q=>({id:q.id,title:q.title,dueDate:q.due_date,status:q.status,documentId:q.document_id,receivedBy:q.received_by,receivedAt:q.received_at}))};
 }
@@ -104,6 +104,7 @@ export async function restartRun(db:D1Database,actor:Actor,runId:string,body:Dat
 export async function receiveDocumentRequest(db:D1Database,actor:Actor,requestId:string,body:Data) {
  counsel(actor);const q=await stmt(db,'SELECT * FROM s_document_requests WHERE id=?',requestId).first<Data>();insist(q,'Document request not found',404);
  await matter(db,actor,q.matter_id);insist(q.status==='open','This request is already received',409);
+ insist(await stmt(db,`SELECT 1 FROM s_document_requests q WHERE q.id=? AND ${manualRequest}`,q.id).first(),'Accept the client upload from Document requests',409);
  const d=await visibleDocument(db,actor,text(body.documentId,'Received document',100));insist(d.matter_id===q.matter_id&&!d.erased_at,'Choose a retained document on this matter',409);
  const at=now();
  await atomic(db,actor,[...matterGuard(db,actor,q.matter_id),...stopRequestReminders(db,q.id,'accepted',at),stmt(db,"UPDATE s_document_requests SET status='received',document_id=?,received_by=?,received_at=? WHERE id=? AND status='open'",d.id,actor.email,at,q.id),

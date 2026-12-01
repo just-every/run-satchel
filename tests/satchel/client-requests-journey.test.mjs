@@ -44,3 +44,79 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`CLIENT-003 counsel req
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await h.close();}
 });
+
+test('AGENT-002 counsel authorizes a named portal chase, takes over at the cap, and files the corrected original',async()=>{
+ const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
+ try{
+  const m=await open(h),base='/matters/'+m.id,email='client@example.test',lawyerEmail='lawyer@example.test',title='October bank statement';
+  await h.json('/team',{email:lawyerEmail,name:'Marcus Lee',role:'lawyer'},h.owner);
+  await h.json('/team/invite',{email:lawyerEmail},h.owner);
+  await h.json(base+'/access',{email:lawyerEmail},h.owner);
+  await h.json('/team',{email,name:'Casey Client',role:'client'},h.owner);
+  await h.json('/team/invite',{email},h.owner);
+  await h.json(base+'/portal',{email,reason:'Client on this matter'},h.owner);
+  const counsel=await(await browser.newContext({ignoreHTTPSErrors:true,timezoneId:'UTC'})).newPage();
+  const client=await(await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844}})).newPage();
+  counsel.setDefaultTimeout(15000);client.setDefaultTimeout(15000);
+  const matters=async()=>counsel.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();
+  await signIn(counsel,h,lawyerEmail);await matters();
+  const panel=counsel.getByRole('region',{name:'Document requests'});
+  await panel.getByText('Authorize agent to chase a record').click();
+  const form=panel.locator('form',{has:counsel.getByRole('button',{name:'Authorize portal chase'})});
+  await form.getByLabel('Record requested').fill(title);
+  await form.getByLabel('Instructions for the client').fill('Upload all three pages of the October statement.');
+  await form.getByLabel('Acceptance criteria').fill('Every page and the statement period are legible.');
+  await form.getByLabel('Client email with portal access').fill(email);
+  await form.getByLabel('Total agent contacts').fill('2');
+  await form.getByLabel('Authority expires (your local time)').fill(new Date(Date.now()+7*86400000).toISOString().slice(0,16));
+  await form.getByRole('checkbox',{name:/I authorize/}).check();
+  await form.getByRole('button',{name:'Authorize portal chase'}).click();
+  await counsel.getByRole('status').getByText('Portal chase authorized').waitFor();
+  const card=panel.getByRole('article',{name:'Request '+title});
+  await card.getByText(/1 of 2 contacts used/).waitFor();
+  const q=(await h.json(base+'/requests',undefined,h.owner)).requests[0];
+  const firstFollowup=Date.parse(q.portalChase.nextContactAt);
+
+  await signIn(client,h,email);
+  const record=client.getByLabel('Requests from your firm').getByRole('listitem').filter({hasText:title});
+  await record.getByText('Upload all three pages of the October statement.').waitFor();
+  const send=async(name,content)=>{
+   await record.getByLabel('File for '+title).setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(content)});
+   await record.getByRole('button',{name:'Upload for '+title}).click();
+   await record.getByText(new RegExp(name+' · .* · submitted')).waitFor();
+  };
+  const before=h.mails.length;
+  await send('partial.txt','Page 1 of 3');
+  await h.scheduled(firstFollowup);
+  assert.equal((await h.json(base+'/requests',undefined,h.owner)).requests[0].portalChase.contactCount,1,'A submitted original waits for counsel');
+  await counsel.reload();await matters();
+  await card.getByLabel('What is missing from partial.txt').fill('Pages 2 and 3 are missing.');
+  await card.getByRole('button',{name:'Mark partial.txt deficient'}).click();
+  await counsel.getByRole('status').getByText('Deficiency sent to the client').waitFor();
+  const nextTick=firstFollowup+15*60000;
+  await h.restart();
+  await h.scheduled(nextTick);await h.scheduled(nextTick);
+  await client.reload();
+  await record.getByText(/needs correction: Pages 2 and 3 are missing/).waitFor();
+  await record.getByText(/Portal agent: Reminder:/).waitFor();
+  assert.equal(await record.getByText(/Portal agent: Reminder:/).count(),1);
+
+  await h.scheduled(nextTick+86400000);
+  await counsel.reload();await matters();
+  await card.getByText(title+' · open',{exact:true}).waitFor();
+  await card.getByText(/2 of 2 contacts used/).waitFor();
+  await card.getByText('Escalated to '+lawyerEmail+' · Portal contact limit reached',{exact:false}).waitFor();
+  const original='Pages 1, 2 and 3 of the October statement';
+  await send('complete.txt',original);
+  await counsel.reload();await matters();
+  await card.getByRole('button',{name:'Accept complete.txt'}).click();
+  await counsel.getByRole('status').getByText('Upload accepted and filed').waitFor();
+  await card.getByText('Portal chase stopped · Accepted').waitFor();
+  const accepted=(await h.json(base+'/requests',undefined,h.owner)).requests[0];
+  assert.equal(await(await h.request('/api/satchel/documents/'+accepted.documentId+'/file',undefined,h.owner)).text(),original);
+  await h.scheduled(nextTick+3*86400000);
+  await client.reload();await record.getByText(new RegExp(title+' · received')).waitFor();
+  assert.equal(await record.getByText(/Portal agent: Reminder:/).count(),1);
+  assert.equal(h.mails.length,before,'All contacts stayed in the portal');
+ }finally{await browser.close();await h.close();}
+});

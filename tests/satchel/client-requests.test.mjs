@@ -2,6 +2,71 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {harness,open} from './harness.mjs';
 const upload=(name,text)=>({name,contentBase64:Buffer.from(text).toString('base64')});
+
+test('AGENT-002 portal authority is matter and recipient scoped and stops on acceptance, expiry or grant withdrawal',async()=>{
+ const h=await harness();
+ try{
+  const m=await open(h),other=await open(h,'Separate client matter','Other Client LLC','Other Parties LLC');
+  const base='/matters/'+m.id,portal='/portal/matters/'+m.id+'/requests';
+  const lawyerEmail='lawyer@example.test',assistantEmail='assistant@example.test',clientEmail='casey@example.test',coClientEmail='second@example.test',otherEmail='other@example.test';
+  const people=new Map();
+  for(const [email,role] of [[lawyerEmail,'lawyer'],[assistantEmail,'assistant'],[clientEmail,'client'],[coClientEmail,'client'],[otherEmail,'client']]){
+   await h.json('/team',{email,name:email,role},h.owner);
+   await h.json('/team/invite',{email},h.owner);
+   people.set(email,await h.login(email));
+  }
+  const lawyer=people.get(lawyerEmail),assistant=people.get(assistantEmail),client=people.get(clientEmail),coClient=people.get(coClientEmail);
+  for(const email of [lawyerEmail,assistantEmail])await h.json(base+'/access',{email},h.owner);
+  const grant=(await h.json(base+'/portal',{email:clientEmail,reason:'Client'},h.owner)).grants[0];
+  await h.json(base+'/portal',{email:coClientEmail,kind:'co_client',reason:'Other reader on this matter'},h.owner);
+  await h.json('/matters/'+other.id+'/portal',{email:otherEmail,reason:'Different matter'},h.owner);
+  const expiry=new Date(Date.now()+7*86400000).toISOString();
+  const ask=async(title,options={},cookie=lawyer,status=200,path=base)=>{
+   const result=await h.json(path+'/requests',{title,instructions:'Upload all pages of the statement.',criteria:'Every page is legible.',portalChase:{recipient:clientEmail,maxContacts:3,expiresAt:expiry,confirmed:true,...options}},cookie,status);
+   return result.requests?.find(q=>q.title===title);
+  };
+  await ask('Missing authority',{confirmed:false},lawyer,400);
+  await ask('Invalid limit',{maxContacts:0},lawyer,400);
+  await ask('Assistant authority',{},assistant,403);
+  await ask('Outside matter',{recipient:otherEmail},lawyer,404,'/matters/'+other.id);
+  await ask('Wrong recipient',{recipient:otherEmail},lawyer,409);
+
+  const withdrawn=await ask('Withdrawn');
+  const expired=await ask('Expired',{recipient:coClientEmail,expiresAt:new Date(Date.now()+3600000).toISOString()});
+  const halted=await ask('Stopped',{recipient:coClientEmail});
+  const accepted=await ask('Accepted',{recipient:coClientEmail});
+  assert.deepEqual((await h.json(portal,undefined,client)).requests.map(q=>q.title),['Withdrawn']);
+  assert.deepEqual((await h.json(portal,undefined,coClient)).requests.map(q=>q.title).sort(),['Accepted','Expired','Stopped']);
+  await h.json('/portal/requests/'+accepted.id+'/uploads',upload('wrong.txt','Not my request'),client,404);
+  await h.json('/portal/requests/'+accepted.id+'/notes',{body:'Not my request'},client,404);
+  await h.json('/portal/requests/'+accepted.id+'/reminder-consent',{consent:true},coClient,404);
+  await h.json('/requests/'+accepted.id+'/reminders',{email:coClientEmail,approved:true},lawyer,409);
+  await h.json('/document-requests/'+accepted.id+'/receive',{documentId:'unrelated'},lawyer,409);
+  await h.json('/requests/'+halted.id+'/portal-chase/stop',{},assistant,403);
+  await h.json('/requests/'+halted.id+'/portal-chase/stop',{},lawyer);
+  await h.json('/portal-grants/'+grant.id+'/revoke',{reason:'Remove the initial grant'},h.owner);
+  await h.json(base+'/portal',{email:clientEmail,reason:'New grant'},h.owner);
+
+  let final;
+  for(const name of ['complete-a.txt','complete-b.txt']){
+   final=(await h.json('/portal/requests/'+accepted.id+'/uploads',upload(name,'Complete statement'),coClient)).requests.find(q=>q.id===accepted.id);
+  }
+  const reviews=await Promise.all(final.uploads.map(u=>h.request('/api/satchel/requests/'+accepted.id+'/review',{decision:'accept',uploadId:u.id},lawyer)));
+  assert.deepEqual(reviews.map(r=>r.status).sort(),[200,409]);
+  const documents=await h.json(base+'/documents',undefined,lawyer);
+  assert.equal(documents.length,1,'A losing concurrent acceptance cannot file another original');
+
+  await h.scheduled(Date.parse(withdrawn.portalChase.nextContactAt)+86400000);
+  const state=(await h.json(base+'/requests',undefined,lawyer)).requests;
+  const chase=q=>state.find(r=>r.id===q.id).portalChase;
+  assert.match(chase(withdrawn).escalationReason,/access ended/);
+  assert.equal(chase(expired).escalationReason,'Portal authority expired');
+  assert.equal(chase(halted).stopReason,'Counsel stopped the portal chase');
+  assert.equal(chase(accepted).stopReason,'Accepted');
+  assert.ok(state.every(q=>q.portalChase.contactCount===1&&q.notes.length===0));
+ }finally{await h.close();}
+});
+
 test('CLIENT-003 two records are requested, an incomplete upload is explained, a corrected one is accepted and filed, and the second request stays due',async()=>{
  const h=await harness();
  try{
