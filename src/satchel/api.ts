@@ -96,7 +96,7 @@ import {gateRole} from './role-doors';
 import {areasOf,gateGrants} from './role-areas';
 import {redact} from './role-redaction';
 import {rolesState,saveRole} from './custom-roles';
-import {portalState,matterPortal,grantPortal,revokePortal} from './portal';
+import {portalState,matterPortal,grantPortal,revokePortal,recordPortalReplacement,grantPortalReplacement} from './portal';
 import {Fault,insist,type Actor,type Data} from './model';
 import {conflictSearch,openMatter,workspace,matterDetail,grantMatter} from './matters';
 import {saveMember,inviteMember,createAgentKey,revokeAgentKey,teamState} from './team';
@@ -144,7 +144,18 @@ api.onError((e,c)=>{if(e instanceof Fault)return c.json({error:e.message},e.stat
 async function body(c:C):Promise<Data>{const raw=await c.req.text();insist(raw.length<=24_000_000,'Request too large',413);const b=JSON.parse(raw);insist(b&&typeof b==='object'&&!Array.isArray(b),'Supply a JSON object');return b;}
 const db=(c:C)=>runtimeBindings(c.env).DB;
 const param=(c:C,key='id')=>c.req.param(key)!;
-const as=(fn:(a:Actor,c:C)=>Promise<unknown>)=>async(c:C)=>{const actor=await person(c.req.raw,c.env);await assertStripeEnvironment(runtimeBindings(c.env));gateRole(actor,c.req.method,c.req.path);gateGrants(actor,c.req.method,c.req.path);await recordWallExpiries(db(c),actor);const result=await fn(actor,c);if(c.req.method==='GET'&&(!(result instanceof Response)||result.ok))await auditWallReads(db(c),actor,c.req.path);return result instanceof Response?result:c.json(await redact(db(c),actor,c.req.path,result));};
+const as=(fn:(a:Actor,c:C)=>Promise<unknown>,{wallExpiriesAfterSuccess=false}={})=>async(c:C)=>{
+ const actor=await person(c.req.raw,c.env);
+ await assertStripeEnvironment(runtimeBindings(c.env));
+ gateRole(actor,c.req.method,c.req.path);gateGrants(actor,c.req.method,c.req.path);
+ if(!wallExpiriesAfterSuccess)await recordWallExpiries(db(c),actor);
+ const result=await fn(actor,c);
+ if(!(result instanceof Response)||result.ok){
+  if(wallExpiriesAfterSuccess)await recordWallExpiries(db(c),actor);
+  if(c.req.method==='GET')await auditWallReads(db(c),actor,c.req.path);
+ }
+ return result instanceof Response?result:c.json(await redact(db(c),actor,c.req.path,result));
+};
 const asAgent=(fn:(a:Actor,c:C)=>Promise<unknown>)=>async(c:C)=>{const actor=await agent(c.req.raw,c.env);await assertStripeEnvironment(runtimeBindings(c.env));gateGrants(actor,c.req.method,c.req.path);return c.json(await redact(db(c),actor,c.req.path,await fn(actor,c)));};
 // Integration keys carry their sponsor's custom-role ceiling exactly as the sponsor's own session does.
 const viaIntegration=async(c:C,fn:(i:Integration)=>Promise<unknown>)=>{const i=await integrationAuth(db(c),c.req.raw);await assertStripeEnvironment(runtimeBindings(c.env));gateGrants(i.actor,c.req.method,c.req.path);return c.json(await redact(db(c),i.actor,c.req.path,await fn(i)));};
@@ -246,10 +257,10 @@ api.get('/api/satchel/portal/matters/:id/timeline',as((a,c)=>clientTimeline(db(c
 api.get('/api/satchel/matters/:id/client-shares',as((a,c)=>clientShares(db(c),a,param(c))));
 api.post('/api/satchel/matters/:id/client-shares',as(async(a,c)=>shareWithClient(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/client-shares/:id/revoke',as((a,c)=>revokeShare(db(c),a,param(c))));
-api.get('/api/satchel/portal/matters/:id/shares',as((a,c)=>portalShares(db(c),a,param(c))));
+api.get('/api/satchel/portal/matters/:id/shares',as((a,c)=>portalShares(db(c),a,param(c),c.req.query('grant'))));
 api.post('/api/satchel/portal/shares/:id/acknowledge',as(async(a,c)=>acknowledgeShare(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/portal/shares/:id/complete',as(async(a,c)=>completeShare(db(c),a,param(c),await body(c))));
-api.get('/api/satchel/portal/shares/:id/file',as((a,c)=>portalFile(db(c),a,param(c))));
+api.get('/api/satchel/portal/shares/:id/file',as((a,c)=>portalFile(db(c),a,param(c),c.req.query('grant')),{wallExpiriesAfterSuccess:true}));
 api.get('/api/satchel/portal/matters/:id/invoices',as((a,c)=>portalInvoices(db(c),a,param(c))));
 api.get('/api/satchel/portal/invoices/:id/pdf',as((a,c)=>portalInvoicePdf(db(c),a,param(c))));
 api.get('/api/satchel/matters/:id/portal-preview',as((a,c)=>portalPreview(db(c),a,param(c),c.req.query('email'))));
@@ -497,6 +508,8 @@ api.get('/api/satchel/portal',as((a,c)=>portalState(db(c),a)));
 api.get('/api/satchel/matters/:id/portal',as((a,c)=>matterPortal(db(c),a,param(c))));
 api.post('/api/satchel/matters/:id/portal',as(async(a,c)=>grantPortal(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/portal-grants/:id/revoke',as(async(a,c)=>revokePortal(db(c),a,param(c),await body(c))));
+api.post('/api/satchel/portal-grants/:id/replacements',as(async(a,c)=>recordPortalReplacement(db(c),a,param(c),await body(c))));
+api.post('/api/satchel/portal-replacements/:id/grant',as(async(a,c)=>grantPortalReplacement(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/team',as((a,c)=>teamState(db(c),a)));
 api.post('/api/satchel/team',as(async(a,c)=>saveMember(db(c),a,await body(c))));
 api.post('/api/satchel/team/invite',as(async(a,c)=>inviteMember(c.req.raw,c.env,a,await body(c))));

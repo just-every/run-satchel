@@ -2,7 +2,7 @@
 // the portal door returns only shared records and exposes only acknowledge and (for a client task) mark done. It has
 // no door that changes an event, a deadline or the firm's own task, so a confirmed court date cannot be altered here.
 import {atomic,audit,digest,human,id,insist,matter,need,now,rows,stmt,text,type Actor,type Data} from './model';
-import {portalAccess,readerKinds} from './portal';
+import {currentReaderGrant,portalAccess,readerKinds} from './portal';
 import {decode} from './documents';
 import {matterGuard} from './documents';
 import {guard} from './trust-guards';
@@ -34,8 +34,8 @@ export async function clientShares(db:D1Database,actor:Actor,matterId:string) {
  const shares=await rows(db,'SELECT * FROM s_client_shares WHERE matter_id=? ORDER BY shared_at DESC,id',m.id),acks=shares.length?await rows(db,`SELECT * FROM s_client_acks WHERE share_id IN (${shares.map(()=>'?').join(',')}) ORDER BY at,id`,...shares.map(s=>s.id)):[];
  return {shares:shares.map(s=>({id:s.id,kind:s.kind,recordId:s.record_id,title:(d.tasks.get(s.record_id)??d.events.get(s.record_id)??d.deadlines.get(s.record_id)??d.documents.get(s.record_id))?.title??'Unavailable record',instructions:s.instructions,sharedBy:s.shared_by,sharedAt:s.shared_at,revokedAt:s.revoked_at,acks:acks.filter(a=>a.share_id===s.id).map(a=>({kind:a.kind,by:a.client_email,note:a.note,at:a.at}))}))};
 }
-export async function portalShares(db:D1Database,actor:Actor,matterId:string) {
- human(actor);need(actor,'client');insist(await stmt(db,`SELECT ${portalAccess('?',readerKinds)} ok`,actor.email,matterId).first<Data>().then(r=>r?.ok),'Matter not found',404);
+export async function portalShares(db:D1Database,actor:Actor,matterId:string,grantId?:string) {
+ human(actor);need(actor,'client');const currentGrant=await currentReaderGrant(db,actor,matterId,grantId);
  // The portal grant above is the authority. The task and calendar readers take a staff-shaped actor; only records the
  // matter's lawyer shared are ever returned from what they load.
  const staff={...actor,role:'owner'} as Actor,d=await details(db,staff,matterId);
@@ -44,7 +44,7 @@ export async function portalShares(db:D1Database,actor:Actor,matterId:string) {
   const mine=(k:string)=>acks.find(a=>a.share_id===s.id&&a.kind===k)?.at??null,base={id:s.id,kind:s.kind,instructions:s.instructions,acknowledgedAt:mine('acknowledged'),completedAt:mine('completed')};
   if(s.kind==='task'){const t=d.tasks.get(s.record_id);return t?[{...base,title:t.title,dueDate:t.dueDate,canComplete:!mine('completed')}]:[];}
   if(s.kind==='event'){const a=d.events.get(s.record_id),o=(a?.occurrences as Data[]|undefined)?.filter(x=>x.status!=='cancelled'&&Date.parse(x.end)>Date.now());return a&&o?.length?[{...base,title:a.title,timezone:a.timezone,location:a.location,videoUrl:a.videoUrl,occurrences:o.map(x=>({date:x.date,time:x.time,start:x.start,end:x.end,status:x.status})),canComplete:false}]:[];}
-  if(s.kind==='document'){const doc=d.documents.get(s.record_id);return doc?[{...base,title:doc.title,fileUrl:'/api/satchel/portal/shares/'+s.id+'/file',canComplete:false}]:[];}
+  if(s.kind==='document'){const doc=d.documents.get(s.record_id);return doc?[{...base,title:doc.title,fileUrl:'/api/satchel/portal/shares/'+s.id+'/file?grant='+encodeURIComponent(currentGrant),canComplete:false}]:[];}
   const dl=d.deadlines.get(s.record_id);return dl&&dl.status==='confirmed'?[{...base,title:dl.title,date:dl.date,timezone:dl.timezone,canComplete:false}]:[];
  })};
 }
@@ -62,12 +62,20 @@ async function record(db:D1Database,actor:Actor,shareId:string,kind:'acknowledge
 export const acknowledgeShare=(db:D1Database,actor:Actor,shareId:string,body:Data)=>record(db,actor,shareId,'acknowledged',body);
 export const completeShare=(db:D1Database,actor:Actor,shareId:string,body:Data)=>record(db,actor,shareId,'completed',body);
 
-// The shared document's current original, with an integrity check, to a client reader of that matter and no one else.
-export async function portalFile(db:D1Database,actor:Actor,shareId:string) {
- const s=await mine(db,actor,shareId);insist(s.kind==='document','Item not found',404);
- const v=await stmt(db,'SELECT v.* FROM s_document_versions v JOIN s_documents d ON d.id=v.document_id WHERE d.id=? AND d.matter_id=? AND d.visibility=\'matter\' AND d.erased_at IS NULL AND v.version=d.current_version AND v.content_base64 IS NOT NULL',s.record_id,s.matter_id).first<Data>();insist(v,'Item not found',404);
+const sharedOriginal=`FROM s_client_shares s JOIN s_documents d ON d.id=s.record_id AND d.matter_id=s.matter_id
+ JOIN s_document_versions v ON v.document_id=d.id AND v.version=d.current_version
+ WHERE s.id=? AND s.kind='document' AND s.revoked_at IS NULL AND d.visibility='matter' AND d.erased_at IS NULL
+ AND v.content_base64 IS NOT NULL AND ${portalAccess('s.matter_id',readerKinds,true)}`;
+export async function portalFile(db:D1Database,actor:Actor,shareId:string,grantId?:string) {
+ human(actor);need(actor,'client');insist(grantId,'Item not found',404);
+ const v=await stmt(db,`SELECT v.*,s.matter_id ${sharedOriginal}`,shareId,actor.email,grantId).first<Data>();
+ insist(v,'Item not found',404);
  const bytes=decode(v.content_base64);insist(bytes.length===v.size&&await digest(bytes)===v.sha256,'Stored original failed its integrity check',503);
- await db.batch([audit(db,actor,'client.file_downloaded',s.id,JSON.stringify({documentId:s.record_id,version:v.version,sha256:v.sha256}),{matterId:s.matter_id})]);
+ // Recheck the exact grant and original in the audit transaction before releasing bytes.
+ await atomic(db,actor,[
+  guard(db,`EXISTS(SELECT 1 ${sharedOriginal} AND v.version=? AND v.sha256=?)`,shareId,actor.email,grantId,v.version,v.sha256),
+  audit(db,actor,'client.file_downloaded',shareId,JSON.stringify({documentId:v.document_id,version:v.version,sha256:v.sha256,grantId}),{matterId:v.matter_id}),
+ ]);
  const filename=encodeURIComponent(v.name).replace(/['()*]/g,c=>`%${c.charCodeAt(0).toString(16).toUpperCase()}`);
  return new Response(bytes,{headers:{'content-type':v.mime,'content-length':String(bytes.length),'content-disposition':`attachment; filename*=UTF-8''${filename}`,'cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"sandbox; default-src 'none'; base-uri 'none'",'referrer-policy':'no-referrer'}});
 }

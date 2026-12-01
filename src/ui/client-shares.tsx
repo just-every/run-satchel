@@ -17,10 +17,10 @@ export function ClientShares({matterId,state,run,tick}:{matterId:string;state:Ro
   </Form>}
  </section>;
 }
-export function PortalShares({matterId}:{matterId:string}){
+export function PortalShares({matterId,grantId}:{matterId:string;grantId:string}){
  const [items,setItems]=useState<Row[]|null>(null),[error,setError]=useState('');
- const load=()=>api('/portal/matters/'+matterId+'/shares').then(r=>setItems(r.items)).catch(e=>setError(e.message));
- useEffect(()=>{void load();},[matterId]);
+ const load=()=>api('/portal/matters/'+matterId+'/shares?grant='+encodeURIComponent(grantId)).then(r=>setItems(r.items)).catch(e=>setError(e.message));
+ useEffect(()=>{void load();},[matterId,grantId]);
  const act=async(id:string,op:'acknowledge'|'complete')=>{setError('');try{const r=await api('/portal/shares/'+id+'/'+op,{});setItems(r.items);}catch(e){setError((e as Error).message);}};
  return <div aria-label="Tasks and events"><h3>Tasks and events</h3>{error&&<p className="error" role="alert">{error}</p>}
   {!items?<p>Opening your tasks…</p>:!items.length?<p>Your firm has not shared a task or event on this matter yet.</p>:<ul className="shared-items">{items.map(i=><li key={i.id} className="record"><strong>{i.title}</strong>
