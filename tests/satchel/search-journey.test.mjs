@@ -1,7 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {chromium} from '@playwright/test';
-import {harness} from './harness.mjs';
+import {harness,open} from './harness.mjs';
 import {searchFixture} from './search-fixture.mjs';
 import {capturePanel} from './browser-shots.mjs';
 async function signIn(page,h,email,name){
@@ -113,4 +117,105 @@ test('MATTER-009 one search box: grouped keyboard results, matter and case numbe
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await h.close();}
  }
+});
+
+test('MOBILE-001 capture, retake, cancel and search a matter original at 390px',async()=>{
+ const fixture=await mkdtemp(join(tmpdir(),'satchel-scan-'));
+ const h=await harness();
+ let browser;
+ try{
+  const {createCanvas}=await import('@napi-rs/canvas');
+  const width=960,height=720,phrase='Quartz harbor witness statement';
+  const canvas=createCanvas(width,height),drawing=canvas.getContext('2d');
+  drawing.fillStyle='white';drawing.fillRect(0,0,width,height);
+  drawing.fillStyle='black';drawing.font='44px sans-serif';drawing.fillText(phrase,75,155);
+  drawing.fillText('Recorded from the scanned original',75,230);
+  const rgba=drawing.getImageData(0,0,width,height).data;
+  // A looping grayscale YUV frame feeds Chromium's camera, including the live video and frame capture path.
+  const luma=Buffer.alloc(width*height);
+  for(let pixel=0;pixel<luma.length;pixel++)luma[pixel]=16+Math.round(rgba[pixel*4]*219/255);
+  const cameraFile=join(fixture,'page.y4m');
+  await writeFile(cameraFile,Buffer.concat([Buffer.from(`YUV4MPEG2 W${width} H${height} F10:1 Ip A1:1 C420jpeg\nFRAME\n`),luma,Buffer.alloc(width*height/2,128)]));
+
+  browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--use-fake-device-for-media-stream',`--use-file-for-fake-video-capture=${cameraFile}`]});
+  const matter=await open(h,'Paper evidence review'),other=await open(h,'Other file','Willow Workshop LLC','Cedar Holdings LLC');
+  const base='/matters/'+matter.id;
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,ignoreHTTPSErrors:true});
+  await context.grantPermissions(['camera'],{origin:h.origin});
+  const page=await context.newPage(),errors=[],writes=[];
+  page.setDefaultTimeout(15000);
+  page.on('pageerror',error=>errors.push(String(error)));
+  page.on('request',request=>{if(request.method()==='POST'&&request.url().endsWith('/documents'))writes.push(request.url());});
+  await signIn(page,h,'owner@example.test','Avery Barton');
+  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Documents',exact:true}).click();
+  await page.getByRole('combobox',{name:'Current matter',exact:true}).selectOption(matter.id);
+  const scan=page.getByRole('region',{name:/^(Scan paper|Review scanned page)$/});
+  const opener=scan.getByRole('button',{name:'Open camera'}),capture=scan.getByRole('button',{name:'Capture page'});
+  const reviewed=scan.getByRole('img',{name:'Scanned page to review'}),save=scan.getByRole('button',{name:'Save scanned page'});
+  const noClipping=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+  const captureAndReview=async()=>{
+   await capture.click();
+   await reviewed.waitFor();
+   await page.waitForFunction(()=>{const image=document.querySelector('.document-scan img');return image?.complete&&image.naturalWidth>0;});
+   await noClipping();
+  };
+  await opener.click();
+  await capture.waitFor();
+  const track=await scan.locator('video').evaluateHandle(video=>video.srcObject.getVideoTracks()[0]);
+  await captureAndReview();
+  assert.equal(await track.evaluate(mediaTrack=>mediaTrack.readyState),'ended','Review releases the live camera');
+  await scan.getByRole('button',{name:'Retake page'}).click();
+  await captureAndReview();
+  await scan.getByRole('button',{name:'Cancel scan'}).click();
+  await opener.waitFor();
+  assert.equal(await opener.evaluate(button=>button===document.activeElement),true);
+  assert.equal(await reviewed.count(),0);
+  assert.deepEqual(writes,[],'Capture, retake and cancel make no document write');
+  assert.deepEqual(await h.json(base+'/documents',undefined,h.owner),[]);
+
+  await opener.click();
+  await captureAndReview();
+  const reviewedHash=await reviewed.evaluate(async image=>{
+   const bytes=await fetch(image.src).then(response=>response.arrayBuffer());
+   const hash=await crypto.subtle.digest('SHA-256',bytes);
+   return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+  });
+  await save.click();
+  await page.getByRole('status').getByText('Scanned page saved as a matter original').waitFor();
+  const [original,...extra]=await h.json(base+'/documents',undefined,h.owner);
+  assert.deepEqual(extra,[]);assert.equal(original.matterId,matter.id);assert.equal(original.versions[0].sha256,reviewedHash);
+  assert.deepEqual(writes,[h.origin+'/api/satchel'+base+'/documents']);
+
+  const box=page.getByRole('combobox',{name:'Search the firm'});
+  const answer=await ask(page,box,'quartz harbor');
+  assert.equal(answer.total,1);assert.match(answer.documentIndex.find(index=>index.documentId===original.id).detail,/OCR/);
+  const result=page.getByRole('listbox',{name:'Search results'}).getByRole('option').filter({hasText:original.title});
+  assert.match(await result.innerText(),/Version 1 · page 1 · SHA-256/);
+  await result.click();
+  const citation=page.getByRole('region',{name:'Search citation'});
+  await citation.getByRole('img',{name:'Original image, version 1'}).waitFor();
+  assert.match(await citation.locator('pre').innerText(),new RegExp(phrase,'i'));
+  const exactFile=await citation.getByRole('link',{name:'Download original version 1'}).getAttribute('href');
+  assert.equal(exactFile,`/api/satchel/documents/${original.id}/file?version=1&sha256=${reviewedHash}`);
+  const download=await context.request.get(new URL(exactFile,h.origin).href);
+  assert.equal(download.status(),200);assert.equal(createHash('sha256').update(await download.body()).digest('hex'),reviewedHash);
+  await noClipping();
+  await citation.getByRole('button',{name:'Close search citation'}).click();
+
+  const cdp=await context.newCDPSession(page);
+  const {targetInfo}=await cdp.send('Target.getTargetInfo');
+  await cdp.send('Browser.setPermission',{permission:{name:'camera'},setting:'denied',origin:h.origin,browserContextId:targetInfo.browserContextId});
+  await opener.click();
+  await scan.getByRole('alert').getByText(/camera is unavailable/i).waitFor();
+  const fallback=canvas.toBuffer('image/png');
+  await scan.getByLabel(/Choose a page image/).setInputFiles({name:'Selected page.png',mimeType:'image/png',buffer:fallback});
+  await reviewed.waitFor();
+  await scan.getByLabel('Who can read the scanned page').selectOption('private');
+  await save.click();
+  await page.locator('.document-originals').getByText('Selected page.png',{exact:true}).waitFor();
+  const selected=(await h.json(base+'/documents',undefined,h.owner)).find(document=>document.title==='Selected page.png');
+  assert.equal(selected.visibility,'private');assert.equal(selected.versions[0].sha256,createHash('sha256').update(fallback).digest('hex'));
+  assert.deepEqual(await h.json('/matters/'+other.id+'/documents',undefined,h.owner),[]);
+  assert.deepEqual(errors,[]);
+ }finally{await browser?.close();await h.close();await rm(fixture,{recursive:true,force:true});}
 });

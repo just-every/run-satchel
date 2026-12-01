@@ -8,6 +8,8 @@
 .document-preview pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:32rem; overflow:auto; }
 .document-hash { overflow-wrap:anywhere; }
 .document-originals:has(.document-preview) { grid-column:1 / -1; }
+.document-scan video:not([hidden]),.document-scan img { display:block; max-width:100%; max-height:min(55vh,36rem); object-fit:contain; margin-bottom:.75rem; }
+.document-scan .scan-filename { overflow-wrap:anywhere; }
 
 .office-preview { max-width:100%; overflow-x:auto; }
 .office-preview table { border-collapse:collapse; margin:.75rem 0; }
