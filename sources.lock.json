@@ -116,7 +116,7 @@
   ],
   "files": {
     ".github/satchel-shards.json": {
-      "sha256": "ee099c4d01404907e7160dc9d7472cbacdd571d223ac2c240d544014f596b723",
+      "sha256": "0daae8419b924dce1f64d39a4f769330121bb162d4138ec0c33742554ffd8a5e",
       "executable": false
     },
     ".github/workflows/rer-managed.yml": {
@@ -240,7 +240,7 @@
       "executable": false
     },
     "docs/integrations.md": {
-      "sha256": "65a833c514f09bbb5b0ada26a63ac2299c004fe789069a4186943828bfb5d4f2",
+      "sha256": "7dc5c137680138760e4d4b87cd5af43f0a73fb3475124fcaa2a5010cf7e48247",
       "executable": false
     },
     "docs/invoice-payments.md": {
@@ -5179,8 +5179,8 @@
       "sha256": "629b68e7c14af30fdfdc8b0caaf9099d95fba86428c5486739f6cd6d61907aea",
       "executable": false
     },
-    "tests/satchel/agent-events.test.mjs": {
-      "sha256": "c85c577b730e2f3934a39a3afa0a0c5a0713d99f2eee69e724ae5828d40a5092",
+    "tests/satchel/agent-events-flow.mjs": {
+      "sha256": "237cf15ab256eb613a623d63e01b960a5c29e08303c3746e0550bb3192afa856",
       "executable": false
     },
     "tests/satchel/agent-execution-browser.mjs": {
@@ -5268,7 +5268,7 @@
       "executable": false
     },
     "tests/satchel/connector-journal.test.mjs": {
-      "sha256": "c7680031d0a254021dece9414c0c152494fc7fd1d4fd94847eb039a62117c497",
+      "sha256": "5d8344207b8d7e125bbf9c9ea9f24e3e5141a3d43d56141ea0c56a7f8331cffb",
       "executable": false
     },
     "tests/satchel/consolidated-statement-fixture.mjs": {
@@ -5384,7 +5384,7 @@
       "executable": false
     },
     "tests/satchel/integrations.test.mjs": {
-      "sha256": "bc004698a43c686b3fb9d94b01b4d365f0d1f3072b85ed91ed1e8af9a0628f55",
+      "sha256": "1119861041a5ee83b59c1d2b7d06ef3d4a24187a975bfe65b12f270bfe1ca468",
       "executable": false
     },
     "tests/satchel/invoice-delivery-fixture.mjs": {

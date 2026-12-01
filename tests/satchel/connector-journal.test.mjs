@@ -1,10 +1,11 @@
 import {test} from 'node:test';
+import {followApprovalDecisions} from './agent-events-flow.mjs';
 import assert from 'node:assert/strict';
 import {harness,open} from './harness.mjs';
 const create=(h,matters)=>h.json('/integrations',{label:'Docket receiver',matterIds:matters.map(m=>m.id),scopes:['matters:read','tasks:read'],endpoint:'https://receiver.example.com/events',eventTypes:['task.changed']},h.owner);
 const archiveRows=(archive,table)=>archive.trim().split('\n').map(JSON.parse).filter(p=>p.kind==='part').flatMap(p=>p.items.filter(i=>i.kind==='row'&&i.table===table).map(i=>i.row)).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
 const task=(h,m,title)=>h.json('/matters/'+m.id+'/tasks',{title,priority:'normal'},h.owner);
-test('CONNECT-003 interrupted receiver response survives restart, reconciles its external reference without a second effect, and revoked matter work never sends',async()=>{
+test('CONNECT-003 interrupted receiver response survives restart, reconciles its external reference without a second effect, and revoked matter work never sends; BASE-AGENT-010 scopes approval notices to the active delegation',async()=>{
  const effects=new Map(),calls=[];let mode='lost_ack';
  const h=await harness({webhookResponse:async request=>{const event=await request.json();calls.push(event.id);if(mode==='not_received')return new Response('Receiver unavailable',{status:503});if(!effects.has(event.id))effects.set(event.id,{reference:'RX-'+event.id,source:event.objectId});if(mode==='lost_ack')throw new Error('Receiver committed, acknowledgment connection interrupted');return new Response(null,{status:204});}});let restored;
  try{
@@ -22,4 +23,5 @@ test('CONNECT-003 interrupted receiver response survives restart, reconciles its
   const audit=(await h.json('/audit?matterId='+a.id+'&action=integration.reconciled',undefined,h.owner)).records;assert.ok(audit.length>=2);assert.ok(audit.every(r=>r.detail.providerVerified===false));assert.ok(audit.every(r=>r.revision&&r.evidence.record.external_reference&&r.evidence.record.evidence_source==='principal-recorded'));
   const archive=await(await h.request('/api/satchel/backup',undefined,h.owner)).text();assert.ok(!archive.includes(i.key));assert.ok(!archive.includes(i.signingSecret));restored=await harness();await restored.json('/restore',{archive,confirm:'RESTORE'},restored.owner);assert.equal((await restored.json('/integrations',undefined,restored.owner)).integrations.length,0);const recovered=(await restored.json('/audit?matterId='+a.id+'&action=integration.reconciled',undefined,restored.owner)).records;assert.deepEqual(recovered,audit);const history=archiveRows(archive,'s_connector_reconciliations');assert.ok(history.length>=2);const roundtrip=await(await restored.request('/api/satchel/backup',undefined,restored.owner)).text();assert.deepEqual(archiveRows(roundtrip,'s_connector_reconciliations'),history);
  }finally{await restored?.close();await h.close();}
+ await followApprovalDecisions();
 });

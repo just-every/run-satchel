@@ -58,7 +58,6 @@
   [
     "connector-journal.test.mjs",
     "consultations-journey.test.mjs",
-    "agent-events.test.mjs",
     "integrations.test.mjs",
     "invoice-numbering-journey.test.mjs",
     "ledes.test.mjs",

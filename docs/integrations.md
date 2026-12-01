@@ -25,9 +25,25 @@ Preparation requires `Idempotency-Key` (1–100 characters). An exact repeat of 
 
 Integration keys cannot use native session routes, legacy agent routes, decide proposals, approve bills/deadlines, move funds, grant access, restore or erase records. Missing credentials return 401, capability refusal 403, absent/out-of-scope records 404, invalid inputs 400, stale/conflicting requests 409. Credentials belong in headers, never URLs or logs.
 
+## Follow a matter from an agent
+
+Use the admitted agent credential at `POST /mcp`. The agent needs the `satchel:context` and `events:read` scopes, a current matter delegation with the `context` action, and a policy that permits the read. Get the matter ID from `satchel.agent.context`, then open a subscription.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{"notifications":{"resourceSubscriptions":["satchel://matters/<matter-id>"]}}}
+```
+
+Check that the acknowledgement includes the matter URI. Leave the stream open and read the retained events through the same MCP endpoint.
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"satchel.events.list","arguments":{"limit":100}}}
+```
+
+Save each page's cursor after processing it. On a resource update or a reconnect, pass that cursor as `after` in the next call. A live update carries its event ID in `params._meta["com.runeditrun/eventId"]`. Use that ID to match a retained event or signed webhook and to deduplicate retries. Satchel checks the current matter and decision permissions on delivery.
+
 ## Signed webhooks
 
-The principal explicitly supplies a public HTTPS destination (default HTTPS port, no credentials or fragment) and opts into event types covered by the integration capabilities: `matter.created`, `matter.updated`, `task.changed`, `document.changed`, `deadline.changed`, `finance.changed`, `proposal.decided`. Matter events follow changes to the matter row; the other events follow their named native records and decisions. Finance events cover matter-linked bill/work/posted trust records. Firm-wide operating entries without a matter are outside an existing-matter allow-list. Events contain `{id,version:1,type,createdAt,matterId,objectId}` only: fetch authorized current details through v1, not from an event snapshot. Private document and source-linked deadline visibility is checked again before egress.
+The principal selects a public HTTPS destination on the default HTTPS port and opts into event types covered by the integration's capabilities. Matter creation, edits, milestone changes and stage transitions use `matter.created` or `matter.updated`. Other resource events include `task.changed`, `document.changed`, `deadline.changed` and `finance.changed`. With `proposals:prepare`, the receiver can also follow `proposal.decided`, `approval.pending`, `approval.decided` and `review.flagged` for its selected matters. Finance events cover matter-linked bill/work/posted trust records. Firm-wide operating entries without a matter are outside an existing-matter allow-list. The envelope contains `{id,version:1,type,createdAt,matterId,objectId}`. For matter and decision events retained by the agent door, it also carries the record URI and actor IDs. Decisions can include class names, disposition and state. Use the event ID to match the receiver's copy with MCP replay. Fetch record contents through their authorized read doors. Private document and source-linked deadline visibility is checked again before egress.
 
 Mutations append stable event IDs in the same database transaction. The scheduled worker queues selected events and claims up to 25 deliveries per integration per invocation; **Dispatch webhooks** also runs delivery now. A durable lease exposes an interrupted attempt as sending until it expires, then marks it uncertain for receiver reconciliation. A 2xx response means HTTP acceptance only. A 3xx/4xx response is failed; a 5xx response or timeout/connection error is uncertain because acceptance may have preceded the failure. Failed responses retry with the same event ID. Uncertain sends never retry automatically: the principal checks the receiver by event ID and records its external reference and evidence. A received result closes the delivery without another send; a confirmed not-received result allows a later attempt only while current matter authority still permits it. These are principal-recorded attestations, not independent provider verification. Redirects are not followed. Receivers must deduplicate by ID and may receive events out of mutation order.
 
@@ -43,7 +59,7 @@ Verify the exact bytes and signature in constant time, reject timestamps outside
 
 ## Outbound data declaration (FIRM-004) and current gap
 
-Only the principal may enter a webhook destination. Creation applies Base’s current literal/name public-host rule: HTTPS on port 443, no credentials or fragments, no reserved hostnames or non-public literal addresses. Delivery uses Workers fetch with redirects refused, within ten seconds. The selected destination receives only stable event/matter/record IDs, type and time, plus the signing headers described above. It receives no original bytes, document titles, party names or financial amounts in the webhook; scoped API reads are separate explicit capabilities.
+Only the principal may enter a webhook destination. Creation applies Base’s current literal/name public-host rule: HTTPS on port 443, no credentials or fragments, no reserved hostnames or non-public literal addresses. Delivery uses Workers fetch with redirects refused, within ten seconds. The selected destination receives event metadata and the signing headers described above. Matter and decision metadata includes actor identifiers. It receives no original bytes, document titles, party names or financial amounts in the webhook; scoped API reads are separate explicit capabilities.
 
 There is no DNS-over-HTTPS preflight and no application address pin. **Resolved-address/pinned egress (Base egress door)** remains CONNECT-001’s Gap, inherited by FIRM-004 by name; the clause stays partial until that door ships and is adopted. Network-edge tests establish signing, retry, replay and literal/name/redirect refusal, not resolved-address pinning. Destinations entered by anyone without principal authority are refused.
 

@@ -1,4 +1,3 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import {request as httpsRequest} from 'node:https';
@@ -66,7 +65,7 @@ async function editMilestone(page,h,matterId){
  await form.getByLabel('Next milestone',{exact:true}).fill('Counsel-only evidence review');
  return form.getByRole('button',{name:'Save matter milestones'});
 }
-test('BASE-AGENT-010 a UI edit and review decisions share signed, replayable IDs and stop at the matter wall',async()=>{
+export async function followMatterEvents(){
  const received=[];let httpStatus=422;
  const h=await harness({webhookResponse:async request=>{
   received.push({body:await request.text(),headers:request.headers});return new Response(null,{status:httpStatus});
@@ -143,9 +142,9 @@ test('BASE-AGENT-010 a UI edit and review decisions share signed, replayable IDs
   const before=received.length;await h.scheduled(Date.now());
   assert.deepEqual(received.slice(before).map(r=>JSON.parse(r.body).id),[visible.id]);
  }finally{stream?.close();await browser?.close();await h.close();}
-});
+}
 
-test('BASE-AGENT-010 approval notices use the exact delegation and stop on withdrawal',async()=>{
+export async function followApprovalDecisions(){
  const delivered=[];
  const h=await harness({webhookResponse:async r=>{delivered.push(await r.json());return new Response(null,{status:204});}});
  try{
@@ -179,4 +178,4 @@ test('BASE-AGENT-010 approval notices use the exact delegation and stop on withd
   await h.json('/integrations/'+integration.id+'/dispatch',{eventId:events[0].id},h.owner);
   assert.equal(delivered.length,2);
  }finally{await h.close();}
-});
+}

@@ -1,8 +1,9 @@
+import {followMatterEvents} from './agent-events-flow.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import {harness,open} from './harness.mjs';
-test('CONNECT-001 scoped versioned integration pages every native resource, prepares once, delivers signed duplicate ids, journals uncertainty and refuses hidden matters, approvals and revocation',async()=>{
+test('CONNECT-001 scoped versioned integration pages every native resource, prepares once, delivers signed duplicate ids, journals uncertainty and refuses hidden matters, approvals and revocation; BASE-AGENT-010 follows UI edits and review decisions across live, replay and signed webhook delivery',async()=>{
  const received=[];let fail=true;
  const h=await harness({webhookResponse:async r=>{received.push({body:await r.text(),headers:Object.fromEntries(r.headers)});return new Response(null,{status:fail?302:204,headers:fail?{location:'https://127.0.0.1/private'}:{}});}});
  try{
@@ -42,4 +43,5 @@ test('CONNECT-001 scoped versioned integration pages every native resource, prep
   const archive=await(await h.request('/api/satchel/backup',undefined,h.owner)).text();assert.ok(!archive.includes(i.key));assert.ok(!archive.includes(i.signingSecret));assert.ok(!archive.includes('secret_sealed'));
   const rotated=await h.json('/integrations/'+i.id+'/rotate',{},h.owner);await h.json('/v1/matters',undefined,'',401,auth);const newAuth={authorization:'Bearer '+rotated.key};await h.json('/v1/matters',undefined,'',200,newAuth);assert.notEqual(rotated.signingSecret,i.signingSecret);await h.json('/matters/'+a.id+'/tasks',{title:'After credential rotation',priority:'normal'},h.owner);const beforeRotationResume=received.length;await h.json('/integrations/'+i.id+'/dispatch',{},h.owner);assert.equal(received.length,beforeRotationResume);await h.json('/integrations/'+i.id+'/resume',{},h.owner);await h.json('/integrations/'+i.id+'/dispatch',{},h.owner);const fresh=received.at(-1);assert.equal(fresh.headers['satchel-signature'],'sha256='+createHmac('sha256',rotated.signingSecret).update(fresh.headers['satchel-timestamp']+'.'+fresh.headers['satchel-event-id']+'.'+fresh.body).digest('hex'));await h.json('/integrations/'+i.id+'/revoke',{},h.owner);await h.json('/v1/matters',undefined,'',401,newAuth);const count=received.length;await h.json('/integrations/'+i.id+'/dispatch',{},h.owner);assert.equal(received.length,count);
  }finally{await h.close();}
+ await followMatterEvents();
 });
