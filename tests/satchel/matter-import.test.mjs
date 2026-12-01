@@ -4,6 +4,7 @@ import {proveWholeFirmMove,proveMoveRefusals} from './migration-flow.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { harness, open } from './harness.mjs';
 
 const importLawyer=['import-lawyer','example.test'].join('@');
@@ -101,4 +102,87 @@ test('matter import requires principal authority and exact fresh human clearance
     await h.json('/matter-import/commit', { ...body, csv: collision, fingerprint: collisionPlan.fingerprint, sourceId: 'another-source' }, h.owner, 409);
     await proveMoveRefusals(h,lawyer);
   } finally { await h.close(); }
+});
+
+test('MOVE-005 PracticePanther Matters CSV applies valid rows through human review and keeps replay and provenance firm-scoped', async () => {
+  const h = await harness(), other = await harness({ bindings: { OWNER_EMAIL: ['second-principal', 'example.test'].join('@') } });
+  try {
+    const source = 'practicepanther', filename = 'practicepanther-matters.csv';
+    const csv = '\uFEFF' + (await readFile(new URL('../../fixtures/' + filename, import.meta.url), 'utf8')).replaceAll('\n', '\r\n');
+    const input = { source, filename, csv };
+    // Clio's source ID can match a PracticePanther number and represents a distinct record.
+    const clioCsv = 'id,display_number,description,client,adverse_party\nPP-0041,CL-007,Clio matter,Northwood Press,Riverside LLC\n';
+    const clio = await preview(h, clioCsv);
+    await commit(h, clio, clio.rows[0], { csv: clioCsv });
+
+    const plan = await h.json('/matter-import/preview', input, h.owner);
+    assert.equal(plan.summary.total, 18);
+    assert.equal(plan.summary.pending, 12);
+    assert.deepEqual(plan.diagnostics.filter(d => d.line).map(d => [d.code, d.line]).sort(), [
+      ['DUPLICATE_NUMBER', 19], ['DUPLICATE_ROW', 14], ['INVALID_DATE', 17],
+      ['INVALID_FIELD', 15], ['UNSUPPORTED_STATUS', 16],
+    ]);
+    assert.deepEqual(plan.summary.ignoredColumns, ['Tags']);
+    const before = await h.json('/state', undefined, h.owner);
+    assert.equal(before.matters.length, 1, 'Preview made no product writes');
+    assert.equal((await h.json('/matter-import', undefined, h.owner)).imports.length, 1);
+
+    const adverse = 'Bell Orchard Holdings', reviewNote = 'Principal reviewed source matter and recorded conflict clearance.';
+    const commitInput = { ...input, fingerprint: plan.fingerprint, confirmed: true, adverse, reviewNote };
+    const first = plan.rows[0];
+    assert.equal(first.title, 'Lease review, phase "A"');
+    assert.equal(first.client, 'Mélo & Sons, LLC');
+    const search = await h.json('/conflicts', { client: first.client, adverse }, h.owner);
+    const firstCommit = { ...commitInput, sourceId: first.sourceId, conflictId: search.id };
+    await h.json('/matter-import/commit', { ...firstCommit, adverse: 'Wrong party' }, h.owner, 409);
+    await h.json('/matter-import/commit', { ...firstCommit, confirmed: false }, h.owner, 400);
+    await h.json('/matter-import/commit', { ...firstCommit, sourceId: 'PP-0053' }, h.owner, 409);
+    await h.json('/matter-import/commit', { ...firstCommit, sourceId: 'PP-0056' }, h.owner, 409);
+    await h.json('/matter-import/commit', firstCommit, other.owner, 401);
+    await other.json('/matter-import/commit', firstCommit, other.owner, 409);
+    await other.json('/matter-import/preview', input, h.owner, 401);
+
+    const imported = [];
+    for (const row of plan.rows.filter(row => row.status === 'pending')) {
+      const conflict = row === first ? search : await h.json('/conflicts', { client: row.client, adverse }, h.owner);
+      const result = await h.json('/matter-import/commit', { ...commitInput, sourceId: row.sourceId, conflictId: conflict.id }, h.owner);
+      assert.equal(result.matter.matter_number, row.number);
+      assert.equal(result.matter.title, row.title);
+      assert.equal(result.matter.client, row.client);
+      assert.equal(result.matter.adverse, adverse);
+      assert.equal(result.matter.lifecycle_status, row.sourceStatus);
+      if (row.openedAt) assert.equal(result.matter.opened_at, row.openedAt);
+      imported.push(result.matter);
+    }
+    assert.equal(imported[0].opened_at, '2024-02-29T00:00:00.000Z');
+    assert.equal(imported[2].lifecycle_status, 'closed');
+    assert.equal(plan.rows[2].closedDate, '2025-01-14');
+
+    const replay = await h.json('/matter-import/preview', input, h.owner);
+    assert.equal(replay.summary.imported, 12);
+    assert.equal(replay.summary.pending, 0);
+    for (const [index, row] of replay.rows.filter(row => row.status === 'imported').entries()) {
+      const result = await h.json('/matter-import/resume', { ...input, fingerprint: replay.fingerprint, sourceId: row.sourceId }, h.owner);
+      assert.equal(result.replayed, true);
+      assert.equal(result.matter.id, imported[index].id);
+    }
+    assert.equal((await h.json('/state', undefined, h.owner)).matters.length, 13);
+    const changed = await h.json('/matter-import/preview', { ...input, csv: csv.replace('North Fen Studio', 'Different client') }, h.owner);
+    assert.ok(changed.diagnostics.some(d => d.code === 'SOURCE_CHANGED' && d.line === 4));
+    const status = { fingerprint: plan.fingerprint };
+    const journal = await h.json('/matter-import/status', status, h.owner);
+    assert.equal(journal.rows.length, 12);
+    assert.equal(journal.rows[0].source_system, source);
+    assert.equal(JSON.parse(journal.rows[0].source_json).Tags, 'Property, Commercial');
+    assert.equal(Buffer.from(journal.original.original_base64, 'base64').toString('utf8'), csv);
+    assert.equal(journal.original.sha256, createHash('sha256').update(csv).digest('hex'));
+
+    await other.json('/matter-import/status', status, other.owner, 404);
+    assert.equal((await other.json('/matter-import', undefined, other.owner)).imports.length, 0);
+    assert.equal((await other.json('/state', undefined, other.owner)).matters.length, 0);
+    const sameNumber = await other.json('/matter-import/preview', {
+      source, csv: 'Matter Number,Matter Name,Contact,Status\nPP-0041,Independent matter,Other Firm Client,Open\n',
+    }, other.owner);
+    assert.equal(sameNumber.rows[0].status, 'pending');
+  } finally { await other.close(); await h.close(); }
 });
