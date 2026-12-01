@@ -5044,7 +5044,7 @@
       "executable": false
     },
     "src/ui/invoice-numbering.tsx": {
-      "sha256": "203d0a7a82ba76fb1140fd40382563a0b160d58e4d09c0d3c4b682017bc2b722",
+      "sha256": "ea4bbff22fe9a8aa31af460918eb57d0bccf1b65eb66d58f579bf6a0a7c5dcad",
       "executable": false
     },
     "src/ui/invoice-payer-split.tsx": {
@@ -5104,7 +5104,7 @@
       "executable": false
     },
     "src/ui/matter-updates.tsx": {
-      "sha256": "593118d9b6cdc09d62157a19a438c3572bc1595a2d2459ec85ceed5be615840c",
+      "sha256": "74f17c6556aad2d2d6587f451ef5569b31b2fafb0b99a9192204278f5f49ee08",
       "executable": false
     },
     "src/ui/matters.tsx": {
@@ -5608,7 +5608,7 @@
       "executable": false
     },
     "tests/satchel/invoice-payer-split.test.mjs": {
-      "sha256": "c6e3d1f170d653a2e2a19e07518adccb6a938c582ecfa841b809bb1e3619762a",
+      "sha256": "f939bb5094bcfb776e590483c73df59e49b68782ee4cc2c5f6e8ac2b00e13656",
       "executable": false
     },
     "tests/satchel/invoice-qr-scan.swift": {
@@ -5624,7 +5624,7 @@
       "executable": false
     },
     "tests/satchel/journey.test.mjs": {
-      "sha256": "5ddc3e2d7fb7181f4799aeda28bbb2c44acee29bb3e2451d04883bf020e0070e",
+      "sha256": "80280851a5c78085d410554c0e2e5de816e3d1295fb80f32b1cfbe65e9a182b5",
       "executable": false
     },
     "tests/satchel/leads-journey.test.mjs": {

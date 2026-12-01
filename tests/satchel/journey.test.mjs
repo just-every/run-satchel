@@ -34,8 +34,13 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`SAT-013 sign-in, setup
   await firm.getByRole('button',{name:'Save firm settings'}).click();await done(page,'Firm settings saved');
   await tab(page,'Matters');await page.getByText('No matters yet').waitFor();
   const search=form(page,'Run conflict search');await search.getByLabel('Client name').fill('Harper Bakery LLC');await search.getByLabel('Adverse party name').fill('Main Street Holdings');await search.getByRole('button',{name:'Run conflict search'}).click();
-  await done(page,'Search recorded');const opening=form(page,'Open reviewed matter');await opening.getByLabel('Matter title').fill('Harper lease dispute');await opening.getByLabel('Review conclusion and any conflict clearance').fill('No matches in firm records; cleared.');await opening.getByRole('checkbox').check();await opening.getByRole('button',{name:'Open reviewed matter'}).click();
-  await done(page,'Matter opened');await page.getByRole('button',{name:/Harper lease dispute/}).waitFor();
+  await done(page,'Search recorded');const opening=form(page,'Open reviewed matter');await opening.getByLabel('Matter title').fill('Harper lease dispute');await opening.getByLabel('Review conclusion and any conflict clearance').fill('No matches in firm records; cleared.');await opening.getByRole('checkbox').check();
+  const [opened]=await Promise.all([
+   page.waitForResponse(r=>new URL(r.url()).pathname==='/api/satchel/matters'&&r.request().method()==='POST'),
+   opening.getByRole('button',{name:'Open reviewed matter'}).click(),
+  ]);
+  assert.equal(opened.status(),200,(await opened.json()).error);
+  await done(page,'Matter opened with recorded conflict review');await page.getByRole('button',{name:/Harper lease dispute/}).waitFor();
   await tab(page,'Team & safety');const member=form(page,'Save member');await member.getByLabel('Full name').fill('Case assistant');await member.getByLabel('Email').fill('assistant@example.test');await member.getByLabel('Firm role').selectOption('assistant');await member.getByRole('button',{name:'Save member'}).click();
   await done(page,'Firm member saved');await page.getByRole('button',{name:'Send invitation'}).click();await done(page,'Invitation sent');
   await tab(page,'Matters');await form(page,'Grant access').getByRole('button',{name:'Grant access'}).click();await done(page,'Matter access granted');

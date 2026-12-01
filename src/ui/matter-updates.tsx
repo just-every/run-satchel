@@ -96,10 +96,10 @@ export function MatterUpdates({matterId,state,run,tick,focusId}:{matterId:string
  const refresh=async()=>{setData(await api(base+'/matter-updates'));};
  useEffect(()=>{setData(undefined);setDeadlines([]);setDocuments([]);setError('');},[matterId]);
  useEffect(()=>{if(!matterId||!staff)return;let live=true;Promise.all([api(base+'/matter-updates'),api(base+'/deadlines'),api(base+'/documents')]).then(([updates,dates,docs])=>{if(live){setData(updates);setDeadlines(dates);setDocuments(docs.filter((d:Row)=>!d.erasedAt));setError('');}}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[matterId,tick,staff,counsel]);
+ const focused=Boolean(matterId&&staff&&focusId&&data?.updates.some((u:Row)=>'matter-update-'+u.id===focusId));
+ useEffect(()=>{if(focused&&focusId)document.getElementById(focusId)?.scrollIntoView({block:'start'});},[focused,focusId]);
  if(!matterId||!staff)return null;
  const recipients=state.members.filter((m:Row)=>m.active&&m.role==='client'),people=[...state.members.filter((m:Row)=>m.active&&['owner','lawyer'].includes(m.role)),...(counsel&&!state.members.some((m:Row)=>m.email===state.actor.email)?[state.actor]:[])],drafts=data?.updates.filter((u:Row)=>u.status==='draft'),approved=data?.updates.filter((u:Row)=>u.status==='approved');
- const focused=Boolean(focusId&&data?.updates.some((u:Row)=>'matter-update-'+u.id===focusId));
- useEffect(()=>{if(focused&&focusId)document.getElementById(focusId)?.scrollIntoView({block:'start'});},[focused,focusId]);
  return <section className="panel" aria-label="Client updates"><h2>Client updates</h2><details open={focused||undefined}><summary>Review client updates{data?' · '+drafts.length+' drafts · '+data.followups.length+' open replies':''}</summary>
   {error&&<p className="error" role="alert">{error}</p>}{!data?<p>Opening client updates…</p>:<>
    <h3>Draft updates</h3>{!drafts.length&&<p>No drafts awaiting review.</p>}{drafts.map((u:Row)=><div id={'matter-update-'+u.id} key={u.id+':'+u.revision}><DraftUpdate update={u} people={people} recipients={recipients} tasks={data.supportingTasks} run={run} refresh={refresh} counsel={counsel} focused={focusId==='matter-update-'+u.id}/></div>)}

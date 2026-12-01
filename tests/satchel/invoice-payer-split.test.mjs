@@ -184,6 +184,7 @@ test('BILL-003 billing approves one USD invoice, isolates payer PDFs and credits
 
 test('BILL-003 billing staff approve percentages, issue and manage a payer check at phone width',async()=>{
  const h=await harness();
+ const allowTemplates=Promise.withResolvers();
  let browser;
  try{
   const m=await open(h,'Coverage review','Browser client'),base='/matters/'+m.id;
@@ -194,7 +195,7 @@ test('BILL-003 billing staff approve percentages, issue and manage a payer check
   await h.json(base+'/access',{email:billingEmail},h.owner);
   const billing=await h.login(billingEmail);
   await h.json('/invoice-numbering',scheme(),h.owner);
-  await h.json('/invoice-templates',invoiceTemplate(),h.owner);
+  const template=await h.json('/invoice-templates',invoiceTemplate(),h.owner);
   await h.json('/trust/accounts',{name:'Check deposit account',kind:'operating',bankReference:'Synthetic register'},h.owner);
   const bill=await approvedBill(h,m,100000,'Coverage services');
   browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--use-mock-keychain','--password-store=basic']});
@@ -215,9 +216,13 @@ test('BILL-003 billing staff approve percentages, issue and manage a payer check
    await owner.waitForURL(/\/app/);
   }
   const page=await loginPage(billing);
+  await page.route('**/api/satchel/invoice-templates',async route=>{
+   await allowTemplates.promise;
+   await route.continue();
+  });
   await page.goto(h.origin+'/app');
   const shares=page.locator('details[aria-label="Invoice payer shares"]');
-  const notice=(text,timeout=15000)=>page.getByRole('status').getByText(text,{exact:true}).waitFor({timeout});
+  const notice=text=>page.getByRole('status').getByText(text,{exact:true}).waitFor();
   await shares.getByText('Split invoice between client and insurer',{exact:true}).click();
   await shares.getByLabel('Share calculation').selectOption('percentage');
   await shares.getByLabel('Client portal email').fill(clientEmail);
@@ -228,8 +233,16 @@ test('BILL-003 billing staff approve percentages, issue and manage a payer check
   await shares.getByRole('checkbox').check();
   await shares.getByRole('button',{name:'Approve payer shares',exact:true}).click();
   await notice('Payer shares approved for this invoice');
-  await page.getByRole('button',{name:'Issue exact approved invoice',exact:true}).click();
-  await notice('Invoice issued; exact reviewed PDF retained',60000);
+  const issueButton=page.getByRole('button',{name:'Issue exact approved invoice',exact:true});
+  try{assert.equal(await issueButton.isDisabled(),true,'Issuance waits for the reviewed template selection');}
+  finally{allowTemplates.resolve();}
+  const [issued]=await Promise.all([
+   page.waitForResponse(r=>new URL(r.url()).pathname==='/api/satchel/invoices/issue'&&r.request().method()==='POST',{timeout:60000}),
+   issueButton.click(),
+  ]);
+  assert.equal(issued.request().postDataJSON().bills[0].templateId,template.id);
+  assert.equal(issued.status(),200,(await issued.json()).error);
+  await notice('Invoice issued; exact reviewed PDF retained');
 
   const summary=shares.getByText('Approved payer shares',{exact:true});
   await summary.waitFor();
@@ -269,5 +282,5 @@ test('BILL-003 billing staff approve percentages, issue and manage a payer check
   if(await shares.getAttribute('open')===null)await summary.click();
   await insurerDue.waitFor();
   await shares.getByText(/^Client ·.*\$400\.00 due$/).waitFor();
- }finally{await browser?.close();await h.close();}
+ }finally{allowTemplates.resolve();await browser?.close();await h.close();}
 });
