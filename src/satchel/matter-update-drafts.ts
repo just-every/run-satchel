@@ -26,10 +26,10 @@ function insertDraft(db:D1Database,actor:Actor,u:Data){
  return [...updateSourceGuards(db,actor,u),guard(db,'NOT EXISTS(SELECT 1 FROM s_matter_updates WHERE deadline_id=? AND source_revision=?)',u.deadline_id,u.source_revision),stmt(db,`INSERT INTO s_matter_updates(${columns.join(',')}) VALUES(${columns.map(()=>'?').join(',')})`,...columns.map(k=>u[k])),audit(db,actor,'matter_update.drafted',u.id,JSON.stringify({deadlineId:u.deadline_id,previousDeadlineId:u.previous_deadline_id,sourceVersion:u.source_version}),{matterId:u.matter_id})];
 }
 // Called while preparing the deadline confirmation transaction. Guards execute after its confirmed-row update.
-export async function confirmedMatterUpdateWrites(db:D1Database,actor:Actor,deadline:Data):Promise<D1PreparedStatement[]>{
+export async function confirmedMatterUpdateWrites(db:D1Database,actor:Actor,deadline:Data,options:Data={}):Promise<D1PreparedStatement[]>{
  human(actor);need(actor,'owner','lawyer');const m=await matter(db,actor,deadline.matter_id);
  if(!deadline.document_id||m.lifecycle_status==='closed')return [];
- const packet=await draftPacket(db,actor,deadline);
+ const packet=await draftPacket(db,actor,deadline,options);
  return insertDraft(db,actor,packet);
 }
 export async function generateMatterUpdate(db:D1Database,actor:Actor,matterId:string,b:Data){

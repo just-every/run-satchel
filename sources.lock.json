@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6d6c8693bfac6cab6875309f99c344f2f326de8859b99be808258760f1afad0d",
+      "sha256": "0d23b47b255e6bde6d647987a9e36e316367032617c69b0bb60c9bbfa3baf55c",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "3d5f956ffd811eef2616b8a420f958c0880efe1d883d556c65724c63615f8730",
+      "sha256": "c14b48209e2db9dc04e5d3ee8f8b205d32226b1ad54b1c820336c37c8a12a80e",
       "executable": false
     },
     "DEMO.md": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "961fb273e69a7cb7f4a64b0a4ddfa12811bc270d58b4b5b513877abfe0e93400",
+      "sha256": "046aad227877bb20ad05df203c2e737fd16b22c968e61cf96ca3c2ceb219f2cd",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -845,6 +845,10 @@
     },
     "migrations/core/0135_time_activity.sql": {
       "sha256": "692434c9ae3865f85c3d12202329a292310cd97543bab3020326eb842fb60020",
+      "executable": false
+    },
+    "migrations/core/0135_trial_date_offsets.sql": {
+      "sha256": "6d0a7294d905390e6f906b593ffc582aa9c5b2adefbc087a48f4e0e8c60d0459",
       "executable": false
     },
     "migrations/core/0136_portal_evidence_escalation.sql": {
@@ -3700,7 +3704,7 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "c5011b265d8bd257d370c22a1a4e94d880026044918d0377e4bcc6067ce1d9fa",
+      "sha256": "d62c8151cf9742235058480631020401aae42ddbfc345044afd562f0b3b2380d",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -3852,7 +3856,7 @@
       "executable": false
     },
     "src/satchel/deadlines.ts": {
-      "sha256": "7aa828839d951e4433df39c7c88fa0e59b97979487d159f697482a338af95b62",
+      "sha256": "f6c9f9e20d954d5a4507084c94e494a41fec0f26e83859c9382937265fc41476",
       "executable": false
     },
     "src/satchel/document-chronologies.ts": {
@@ -4164,7 +4168,7 @@
       "executable": false
     },
     "src/satchel/matter-update-drafts.ts": {
-      "sha256": "bc076e9724dcd86529f9b2ad5d0fc96c1741a23aef062e2695ae1432ae6bb953",
+      "sha256": "716359cb456fe93f822266057a210e965488ccb025bee7f58f653cd2baab3a3d",
       "executable": false
     },
     "src/satchel/matter-update-followups.ts": {
@@ -4360,7 +4364,7 @@
       "executable": false
     },
     "src/satchel/role-areas.ts": {
-      "sha256": "0c59962c1e05c33ea8ed07dc46c22130979900cdbf4226ee1880367d26d74055",
+      "sha256": "1e68d96adb9dff068cf558350f7c005a2ac7590199b0380f597a904f9d97ca02",
       "executable": false
     },
     "src/satchel/role-doors.ts": {
@@ -4452,7 +4456,7 @@
       "executable": false
     },
     "src/satchel/tasks.ts": {
-      "sha256": "629b5beb10ed07311377a209f273112bf1da3ae391599af4b4ae17d29dbbf130",
+      "sha256": "ff8c1095d6ee0b6c885d274f4f03ffdc38b1a447552bb14a2e9979b4f18095ef",
       "executable": false
     },
     "src/satchel/tax-reviews.ts": {
@@ -4848,7 +4852,7 @@
       "executable": false
     },
     "src/ui/deadlines.tsx": {
-      "sha256": "61956d0b2b0a48490a72cbde3febf1d25e6d8bd73c4f35065e806ef6df8b0702",
+      "sha256": "5cc0c147e62ba10c80914363d11a9c0545b1330d9d6061114d532d570b0cb9c5",
       "executable": false
     },
     "src/ui/document-chronologies.tsx": {
@@ -5228,11 +5232,11 @@
       "executable": false
     },
     "tests/satchel/agenda-journey.test.mjs": {
-      "sha256": "4162ce5828242cfc307aee4436af0a09f86c7063dd9e87c24286300342b21850",
+      "sha256": "21d7f625cbe7057e68739285a6191d1261494f1e4958039ea6e5c981ebac096d",
       "executable": false
     },
     "tests/satchel/agenda.test.mjs": {
-      "sha256": "629b68e7c14af30fdfdc8b0caaf9099d95fba86428c5486739f6cd6d61907aea",
+      "sha256": "7af416c8827295da2c133e1d53f370c041d281ad42edaf5cf9b064a92bface5a",
       "executable": false
     },
     "tests/satchel/agent-execution-browser.mjs": {

@@ -80,3 +80,74 @@ test('CAL-008 firm agenda shows overlapping hearings, an unconfirmed limitation 
   }
  }finally{await h.close();}
 });
+
+test('CAL-006 reviews cited trial offsets and replaces only selected dates in Agenda and linked tasks',async()=>{
+ const h=await harness();try{
+  const m=await open(h),other=await open(h,'Other litigation','Cedar Studio','Pine Property'),base='/matters/'+m.id;
+  const order=await h.json(base+'/documents',{name:'Scheduling order.txt',mime:'text/plain',visibility:'matter',
+   contentBase64:Buffer.from('Trial on 2027-03-20. Witness lists 14 calendar days before trial. Exhibits 7 calendar days before trial.').toString('base64')},h.owner);
+  const withSource={timezone:'America/New_York',documentId:order.id};
+  const confirm=async body=>{
+   const proposed=await h.json(base+'/deadlines',{...withSource,...body},h.owner);
+   return h.json('/deadlines/'+proposed.id+'/confirm',{revision:proposed.revision},h.owner);
+  };
+  const trial=await confirm({kind:'hearing',title:'Trial',date:'2027-03-20',source:'Scheduling order ¶1'});
+  const link={trialId:trial.id,kind:'filing'};
+  const witnesses=await confirm({...link,title:'File witness lists',trialOffsetDays:-14,source:'Scheduling order ¶2'});
+  const exhibits=await confirm({...link,title:'Exchange exhibits',trialOffsetDays:-7,source:'Scheduling order ¶3'});
+  await h.json('/deadlines/'+witnesses.id+'/owner',{email:'owner@example.test',revision:witnesses.revision},h.owner);
+  await h.json('/matters/'+other.id+'/deadlines',{...link,title:'Cross-matter link',timezone:'UTC',trialOffsetDays:0,source:'Another order'},h.owner,404);
+  const task=await h.json(base+'/tasks',{title:'Prepare witness lists',deadlineId:witnesses.id},h.owner);
+  const otherTask=await h.json(base+'/tasks',{title:'Prepare exhibits',deadlineId:exhibits.id},h.owner);
+  const finished=await h.json(base+'/tasks',{title:'Collect witness names',deadlineId:witnesses.id},h.owner);
+  await h.json('/tasks/'+finished.id+'/complete',{revision:finished.revision,evidence:'Names collected'},h.owner);
+  const range='/agenda?from=2027-03-01&to=2027-05-01&matter='+m.id;
+  const agenda=async()=> (await h.json(range,undefined,h.owner)).items;
+  const dates=items=>items.map(d=>[d.id,d.date]);
+  const original=[[witnesses.id,'2027-03-06'],[exhibits.id,'2027-03-13'],[trial.id,'2027-03-20']];
+  assert.deepEqual(dates(await agenda()),original);
+
+  const move='/deadlines/'+trial.id+'/trial-move',date='2027-04-10';
+  const preview=await h.json(move+'/preview',{date},h.owner);
+  assert.deepEqual([preview.trial.oldDate,preview.trial.proposedDate,preview.trial.citation],['2027-03-20',date,'Scheduling order ¶1']);
+  assert.deepEqual(preview.changes.map(d=>[d.id,d.oldDate,d.proposedDate,d.offsetDays,d.citation,d.documentId,d.version,d.tasks]),[
+   [witnesses.id,'2027-03-06','2027-03-27',-14,'Scheduling order ¶2',order.id,1,[{id:task.id,title:task.title,oldDate:'2027-03-06',proposedDate:'2027-03-27'}]],
+   [exhibits.id,'2027-03-13','2027-04-03',-7,'Scheduling order ¶3',order.id,1,[{id:otherTask.id,title:otherTask.title,oldDate:'2027-03-13',proposedDate:'2027-04-03'}]],
+  ]);
+  await h.json('/team',{email:'assistant@example.test',name:'Dana Ortiz',role:'assistant'},h.owner);
+  await h.json('/team/invite',{email:'assistant@example.test'},h.owner);
+  const assistant=await h.login('assistant@example.test');
+  await h.json(base+'/access',{email:'assistant@example.test'},h.owner);
+  const approval={date,review:preview.review,deadlineIds:[witnesses.id]};
+  await h.json(move+'/preview',{date},assistant,403);
+  await h.json(move+'/approve',approval,assistant,403);
+  await h.json(move+'/approve',{...approval,date:'2027-04-11'},h.owner,409);
+  await h.json(move+'/approve',{...approval,deadlineIds:[trial.id]},h.owner,400);
+  assert.deepEqual(dates(await agenda()),original,'Preview and refused approvals change no Agenda dates');
+  await h.json('/tasks/'+task.id+'/assign',{revision:task.revision,email:'owner@example.test',reason:'Counsel will prepare the witness lists'},h.owner);
+  await h.json(move+'/approve',approval,h.owner,409);
+  const reviewed=await h.json(move+'/preview',{date},h.owner);
+  const applied=await h.json(move+'/approve',{...approval,review:reviewed.review},h.owner);
+  assert.equal(applied.replacements.length,1);
+  const [replacement]=applied.replacements;
+  assert.equal(replacement.previousId,witnesses.id);
+  await h.json(move+'/approve',approval,h.owner,409);
+
+  await h.restart();
+  const entries=await agenda();
+  assert.deepEqual(dates(entries),[[exhibits.id,'2027-03-13'],[replacement.id,'2027-03-27'],[applied.trialId,date]]);
+  const moved=entries.find(d=>d.id===replacement.id);
+  assert.deepEqual([moved.owner,moved.source,moved.confirmation],['owner@example.test','Scheduling order ¶2','confirmed by owner@example.test']);
+  const audit=await h.json('/audit?action=deadline.trial_move_confirmed&matterId='+m.id,undefined,h.owner);
+  assert.deepEqual(audit.records.map(r=>r.objectId).sort(),[replacement.id,applied.trialId].sort());
+  assert.equal((await h.json('/audit?action=deadline.source_superseded&matterId='+m.id,undefined,h.owner)).total,0);
+  const tasks=await h.json(base+'/tasks',undefined,h.owner);
+  const due=id=>{const t=tasks.find(t=>t.id===id);return [t.legalDate.deadlineId,t.dueDate];};
+  assert.deepEqual(due(task.id),[replacement.id,'2027-03-27']);
+  assert.deepEqual(due(otherTask.id),[exhibits.id,'2027-03-13']);
+  assert.deepEqual(due(finished.id),[witnesses.id,'2027-03-06']);
+  await h.json(base+'/tasks',{title:'Stale attachment',deadlineId:witnesses.id},h.owner,409);
+  const next=await h.json('/deadlines/'+applied.trialId+'/trial-move/preview',{date},h.owner);
+  assert.deepEqual(next.changes.map(d=>[d.id,d.oldDate,d.proposedDate]),[[exhibits.id,'2027-03-13','2027-04-03'],[replacement.id,'2027-03-27','2027-03-27']]);
+ }finally{await h.close();}
+});
