@@ -95,6 +95,18 @@ function duplicateIndex(documents:Data[],versions:Data[]) {
  return result;
 }
 
+// Used by workflows that file provider originals in the same transaction as their source.
+export function filingOriginalStatements(db:D1Database,actor:Actor,matterId:string,file:{id:string;name:string;size:number;sha256:string;contentBase64:string},at:string,source:Data) {
+ const mime='application/pdf';
+ return [
+  stmt(db,`INSERT INTO s_documents(id,matter_id,title,visibility,created_by,created_at,current_version,revision,updated_by,updated_channel,updated_at)
+   VALUES(?,?,?,'matter',?,?,1,?,?,?,?)`,file.id,matterId,file.name,actor.email,at,id(),actor.email,actor.channel,at),
+  stmt(db,`INSERT INTO s_document_versions(document_id,version,name,mime,declared_mime,size,sha256,content_base64,created_by,created_channel,created_at)
+   VALUES(?,1,?,?,?,?,?,?,?,?,?)`,file.id,file.name,mime,mime,file.size,file.sha256,file.contentBase64,actor.email,actor.channel,at),
+  audit(db,actor,'document.upload',file.id,JSON.stringify({...source,matterId,sha256:file.sha256,size:file.size}),{matterId})
+ ];
+}
+
 export async function saveDocument(db: D1Database, actor: Actor, matterId: string, body: Data, resolving?: string) {
  await matter(db, actor, matterId);
  const name = text(body.name, 'Filename', 240);

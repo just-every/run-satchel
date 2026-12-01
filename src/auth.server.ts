@@ -18,6 +18,8 @@ export interface Bindings {
  ENTRA_CLIENT_SECRET?: string
  DB: D1Database
  ORIGINALS: R2Bucket
+ INKWELL_ORIGIN?: string
+ INKWELL_API_KEY?: string
  /** Built browser files; hosted deploys run the Worker first (staticAssetResponse). */
  ASSETS?: Fetcher
  RER_DEMO?: string

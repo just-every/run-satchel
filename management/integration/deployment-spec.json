@@ -784,6 +784,12 @@
       "name": "0134_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0135_engagements.sql",
+      "sha256": "0a9b75e08c39b164b0a4ab00d11ed9b2c452140d9ebf1f85e18e5cac1e6e2b7e",
+      "sql": "CREATE TABLE s_engagements (\n id TEXT PRIMARY KEY,\n lead_id TEXT NOT NULL REFERENCES s_leads(id),\n version INTEGER NOT NULL CHECK(version>0),\n template_version INTEGER NOT NULL CHECK(template_version>0),\n conflict_id TEXT NOT NULL REFERENCES s_conflicts(id),\n prepared_by TEXT NOT NULL,\n created_at TEXT NOT NULL,\n title TEXT NOT NULL,\n terms TEXT NOT NULL,\n signers TEXT NOT NULL,\n original_sha256 TEXT NOT NULL,\n original_base64 TEXT,\n provider_origin TEXT NOT NULL,\n provider_id TEXT,\n status TEXT NOT NULL CHECK(status IN ('draft','sending','uncertain','pending','declined','expired','voided','complete','filed')),\n signed_at TEXT NOT NULL DEFAULT '[null,null]',\n sent_at TEXT,\n checked_at TEXT,\n provider_reply TEXT,\n completed_at TEXT,\n matter_id TEXT UNIQUE REFERENCES s_matters(id),\n signed_document_id TEXT REFERENCES s_documents(id),\n certificate_document_id TEXT REFERENCES s_documents(id),\n revision TEXT NOT NULL,\n UNIQUE(lead_id,version),\n UNIQUE(provider_origin,provider_id)\n);\nCREATE INDEX s_engagement_conflict ON s_engagements(conflict_id);\nCREATE TABLE s_engagement_artifacts (\n engagement_id TEXT NOT NULL REFERENCES s_engagements(id),\n kind TEXT NOT NULL CHECK(kind IN ('signed','certificate')),\n size INTEGER NOT NULL,\n sha256 TEXT NOT NULL,\n content_base64 TEXT NOT NULL,\n PRIMARY KEY(engagement_id,kind)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

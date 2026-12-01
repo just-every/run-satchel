@@ -1,3 +1,4 @@
+import {checkEngagement,engagementPreview,engagementState,prepareEngagement,requestEngagement} from './engagements';
 import {beginUploads,uploadState,uploadPart,completeUpload,cancelUpload,reviewUpload as reviewDocumentUpload} from './document-uploads';
 import {invoiceWriteoffHistory,reverseInvoiceWriteoff} from './invoice-writeoff-reversal';
 import {documentTextCitation} from './document-text-index';
@@ -365,6 +366,12 @@ api.post('/api/satchel/intake/forms',as(async(a,c)=>saveIntakeForm(db(c),a,await
 api.get('/api/satchel/intake/public/:id',async c=>c.json(await publicIntake(runtimeBindings(c.env),param(c))));
 api.post('/api/satchel/intake/public/:id',async c=>c.json(await submitIntake(runtimeBindings(c.env),param(c),c.req.raw)));
 api.get('/api/satchel/intake/files/:id',as((a,c)=>intakeFile(runtimeBindings(c.env),a,param(c))));
+api.get('/api/satchel/leads/:id/engagement',as((a,c)=>engagementState(db(c),a,param(c))));
+api.post('/api/satchel/leads/:id/engagement',as(async(a,c)=>prepareEngagement(runtimeBindings(c.env),a,param(c),await body(c))));
+api.get('/api/satchel/leads/:id/engagement/:agreementId/preview',as((a,c)=>engagementPreview(db(c),a,param(c),param(c,'agreementId'))));
+api.post('/api/satchel/leads/:id/engagement/send',as(async(a,c)=>requestEngagement(runtimeBindings(c.env),a,param(c),await body(c))));
+api.post('/api/satchel/leads/:id/engagement/check',as(async(a,c)=>checkEngagement(runtimeBindings(c.env),a,param(c),await body(c))));
+api.post('/api/satchel/leads/:id/engagement/open',as(async(a,c)=>openMatter(db(c),a,{...await body(c),engagementLeadId:param(c)})));
 api.get('/api/satchel/leads/:id/intake',as((a,c)=>leadIntake(db(c),a,param(c))));
 api.get('/api/satchel/leads',as((a,c)=>leadPipeline(db(c),a)));
 api.post('/api/satchel/leads',as(async(a,c)=>createLead(db(c),a,await body(c))));

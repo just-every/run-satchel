@@ -35,7 +35,7 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | INTAKE-004 | Maintain a legal contact graph | done |
 | INTAKE-005 | Review conflicts across the whole firm | done |
 | INTAKE-010 | Route walled conflict matches to wall custodians | done |
-| INTAKE-006 | Execute engagement agreements | missing |
+| INTAKE-006 | Execute engagement agreements | partial |
 | INTAKE-007 | Convert a lead without losing history | partial |
 | INTAKE-008 | Follow up prospects under consent | partial |
 | INTAKE-009 | Synchronize Google and Microsoft 365 contacts | missing |

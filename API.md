@@ -146,6 +146,12 @@ Success returns only `{receipt,receivedAt}`; token replay returns that receipt w
 
 `GET /api/satchel/leads/:id/intake` returns permitted source submissions, recorded consent, answers and original-file metadata. `/intake/files/:id` streams an authenticated attachment after hash and current source/survivor ACL checks. Originals are explicitly **not malware-scanned**. Lead reassignment and merging do not create a second access boundary. Native archives include originals and immutable provenance; ephemeral tokens, network digests and temporary upload reservations are excluded. Unfinished uploads prevent an incomplete archive; expired uncommitted R2 keys are collected through the scheduled/public/backup cleanup paths.
 
+## Two-signer engagements (INTAKE-006)
+
+At `/api/satchel/leads/:id/engagement`, counsel reads numbered versions and eligible saved conflict searches. POST takes `{revision?,conflictId,title,clientEmail,payerName,payerEmail,attorneyRateCents,paralegalRateCents,scope}` and prepares an exact hourly PDF. Download it at `/:agreementId/preview` before approving. `POST /send` takes `{revision,confirmed:true,restrictionsAcknowledged}` and records the Inkwell send attempt. A send without a confirmed receipt waits for reconciliation.
+
+`POST /check` takes `{agreementId,providerId?}`. Supply the Inkwell envelope ID when reconciling an uncertain send. Satchel matches the original fingerprint and two signers to the approved letter, and retains both verified PDFs on completion. `POST /open` takes `{agreementId,conflictId,title,reviewNote,confirmed:true,restrictionsAcknowledged,practiceCode?}`. It rechecks conflicts, converts the lead and files the exact signed packet atomically. Each original remains available through the normal matter document door.
+
 ## Scoped versioned integrations (CONNECT-001)
 
 Principal-created, explicitly scoped integration keys use `/api/satchel/v1`, separate from legacy agent keys. See [the complete versioned API, pagination, preparation idempotency, signing and delivery guide](docs/integrations.md). Team & safety exposes matter/capability selection, opt-in webhooks, once-only credentials, durable outcome journals, replay and revocation.

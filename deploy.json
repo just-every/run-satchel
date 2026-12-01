@@ -67,6 +67,16 @@
       "environment": "MAIL_API_KEY",
       "optional": true,
       "verifyStandIn": "test-only-provider-key"
+    },
+    {
+      "binding": "INKWELL_ORIGIN",
+      "environment": "INKWELL_ORIGIN",
+      "optional": true
+    },
+    {
+      "binding": "INKWELL_API_KEY",
+      "environment": "INKWELL_API_KEY",
+      "optional": true
     }
   ],
   "platforms": [

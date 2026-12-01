@@ -84,6 +84,13 @@ export async function leadDetail(db:D1Database,actor:Actor,leadId:string) {
   mergedFrom:merged.map(m=>({id:m.id,name:m.name,email:m.email,phone:m.phone,summary:m.summary,referralSource:m.referral_source,practiceCode:m.practice_code??null,createdBy:m.created_by,createdAt:m.created_at})),
   duplicates:l.status==='open'?others.map(o=>({id:o.id,name:o.name,reason:duplicateOf(l,o)})).filter(o=>o.reason):[]};
 }
+export function engagementConversion(db:D1Database,actor:Actor,lead:Data,matterId:string,at:string) {
+ return [
+  stmt(db,"UPDATE s_leads SET status='converted',matter_id=?,revision=?,last_activity_at=? WHERE id=?",matterId,id(),at,lead.id),
+  ...stopStatements(db,lead,'converted','Lead converted: continue through the matter',lead.assigned_email,actor.email,at),
+  ...event(db,actor,lead.id,'converted',{matter_id:{from:null,to:matterId}},at)
+ ];
+}
 // One reviewed change at a time against the lead's revision. Assistants work their own
 // leads but cannot reassign them; losing a lead needs a reason; conversion links a matter
 // opened through the conflict-reviewed door (INTAKE-007 adds full carry-over).
@@ -100,10 +107,11 @@ export async function updateLead(db:D1Database,actor:Actor,leadId:string,body:Da
  if(body.nextAction!==undefined)set('next_action',body.nextAction===''?'':text(body.nextAction,'Next action',300));
  if(body.nextActionDate!==undefined)set('next_action_date',body.nextActionDate===''||body.nextActionDate===null?null:date(body.nextActionDate));
  if(body.lostReason!==undefined){set('status','lost');set('lost_reason',text(body.lostReason,'Reason the lead was lost',1000));}
- if(body.matterId!==undefined){const m=await matter(db,actor,text(body.matterId,'Matter',100));insist(!(await stmt(db,"SELECT 1 FROM s_leads WHERE matter_id=? AND status='converted'",m.id).first()),'That matter already converted another lead',409);set('status','converted');set('matter_id',m.id);}
+ if(body.matterId!==undefined){insist(!await stmt(db,'SELECT 1 FROM s_engagements WHERE lead_id=?',leadId).first(),'Open an engaged matter from the signed engagement letter',409);const m=await matter(db,actor,text(body.matterId,'Matter',100));insist(!(await stmt(db,"SELECT 1 FROM s_leads WHERE matter_id=? AND status='converted'",m.id).first()),'That matter already converted another lead',409);set('status','converted');set('matter_id',m.id);}
  insist(Object.keys(changes).length>0,'Change at least one lead field');
  const at=now(),kind=next.status==='lost'?'lost':next.status==='converted'?'converted':'updated';
  await atomic(db,actor,[guard(db,`EXISTS(SELECT 1 FROM s_leads l WHERE l.id=? AND l.revision=? AND ${visibleLeadSql})`,leadId,l.revision,...visibleParams(actor)),
+  ...(body.matterId!==undefined?[guard(db,'NOT EXISTS(SELECT 1 FROM s_engagements WHERE lead_id=?)',leadId)]:[]),
   stmt(db,'UPDATE s_leads SET stage_id=?,practice_code=?,assigned_email=?,qualification=?,consultation_outcome=?,next_action=?,next_action_date=?,status=?,lost_reason=?,matter_id=?,revision=?,last_activity_at=? WHERE id=?',next.stage_id,next.practice_code,next.assigned_email,next.qualification,next.consultation_outcome,next.next_action,next.next_action_date,next.status,next.lost_reason,next.matter_id,id(),at,leadId),
   ...(kind==='updated'?[]:stopStatements(db,l,kind==='lost'?'declined':'converted',kind==='lost'?'Lead closed as lost: no further automated contact':'Lead converted: continue through the matter',next.assigned_email,actor.email,at)),
   ...event(db,actor,leadId,kind,changes,at)]);

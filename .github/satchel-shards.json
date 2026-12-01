@@ -44,6 +44,7 @@
     "audit-journey.test.mjs",
     "calendar-journey.test.mjs",
     "client-requests-journey.test.mjs",
+    "engagement-journey.test.mjs",
     "intake-journey.test.mjs",
     "lifecycle.test.mjs",
     "numbering.test.mjs",

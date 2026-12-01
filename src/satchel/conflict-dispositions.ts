@@ -122,7 +122,7 @@ export async function gateEngagement(db:D1Database,actor:Actor,search:Data){
   insist(w.custodian_email&&d&&d.decision!=='decline'&&d.revision===w.revision,'A current custodian disposition is required before opening this engagement',409);
   insist(d.decision!=='waiver_recorded'||d.waiver_id&&!await stmt(db,'SELECT 1 FROM s_conflict_disposals WHERE waiver_id=?',d.waiver_id).first(),'A waivable restricted match requires its waiver',409);
   restrictions.push(...JSON.parse(d.restrictions));excludedStaff.push(...JSON.parse(d.excluded_staff));if(d.screen_custodian)screens.push(d.screen_custodian);
-  const fence=id();guards.push(stmt(db,'INSERT INTO s_guard VALUES(?,CASE WHEN (SELECT id FROM s_conflict_route_decisions WHERE referral_id=? ORDER BY sequence DESC LIMIT 1)=? THEN 1 ELSE 0 END)',fence,referral!.id,d.id),stmt(db,'DELETE FROM s_guard WHERE id=?',fence));
+  const fence=id();guards.push(stmt(db,'INSERT INTO s_guard VALUES(?,CASE WHEN (SELECT id FROM s_conflict_route_decisions WHERE referral_id=? ORDER BY sequence DESC LIMIT 1)=? AND NOT EXISTS(SELECT 1 FROM s_conflict_disposals WHERE waiver_id=?) THEN 1 ELSE 0 END)',fence,referral!.id,d.id,d.waiver_id),stmt(db,'DELETE FROM s_guard WHERE id=?',fence));
  }
  insist(new Set(screens).size<=1,'Counsel must reconcile conflicting screen custodians',409);
  return {reviewId:r?.id??null,restrictions:[...new Set(restrictions)],excludedStaff:[...new Set(excludedStaff)],screenCustodian:screens[0]??null,guards};
