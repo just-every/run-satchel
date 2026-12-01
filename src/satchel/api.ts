@@ -79,6 +79,7 @@ import {matterTypes,saveMatterType} from './matter-types';
 import {startTimer,timerAction} from './timers';
 import {timesheet,addDraft,reviewDraft,postTime} from './timesheets';
 import {reportState} from './reports';
+import {agentReport} from './agent-report';
 import {exportReport} from './report-export';
 import {ledesSettings,saveCode,saveTimekeeper} from './utbms-codes';
 import {matterLedes,saveGuideline} from './ledes-guidelines';
@@ -403,6 +404,7 @@ api.post('/api/satchel/reports/staff-costs/:id/approve',as(async(a,c)=>approveSa
 api.get('/api/satchel/reports/economics',as((a,c)=>economics(db(c),a,c.req.query())));
 api.get('/api/satchel/reports/economics/export',as((a,c)=>exportEconomics(db(c),a,c.req.query())));
 api.get('/api/satchel/reports',as((a,c)=>reportState(db(c),a,c.req.query())));
+api.get('/api/satchel/reports/recovered-work',as((a,c)=>agentReport(db(c),a,c.req.query())));
 api.get('/api/satchel/reports/export',as((a,c)=>exportReport(db(c),a,c.req.query())));
 api.get('/api/satchel/ledes',as(async(a,c)=>{insist(['owner','lawyer'].includes(a.role),'Your role cannot perform this action',403);return ledesSettings(db(c));}));
 api.post('/api/satchel/ledes/codes',as(async(a,c)=>saveCode(db(c),a,await body(c))));

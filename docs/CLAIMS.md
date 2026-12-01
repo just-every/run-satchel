@@ -144,7 +144,7 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | AGENT-006 | Reconcile matter work to collected cash | missing |
 | AGENT-007 | Keep client promises through delivery | missing |
 | AGENT-008 | Coordinate milestones with billing and collection | missing |
-| AGENT-009 | Measure recovered work and agent decisions | missing |
+| AGENT-009 | Measure recovered work and agent decisions | partial |
 | AGENT-010 | Constrain agent data and execution | partial |
 | BASE-AGENT-001 | One MCP door per seed | partial |
 | BASE-AGENT-002 | The seed's jobs are tools, through the UI's own actions | partial |

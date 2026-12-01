@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8af2c472d2a9e5ca09e1d88b7740f291bcc7848651fd15f97635f892de04c4b3",
+      "sha256": "ead5fe7e28c97898aba744c8e6742fbd5c9932f353e42f605984e154b0066f2a",
       "executable": false
     },
     "agent-surface.json": {
@@ -156,7 +156,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "a4d980fcb0f2e5733c362dc49887840738753ac3581820e4792a2fef22d2abfe",
+      "sha256": "7a283c89d702fb88a8d050762de08044a3d1d992b5bd54e154cd2566cd10d919",
       "executable": false
     },
     "base-copies.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fd03cc85b0953a2b26fc867b6ec3875f2628b858b68aa737ab6bc4ea789694b9",
+      "sha256": "2817e752ebf8a6f56048a10f2f5f910a4630b612251c1d4696b20fdf11e170e2",
       "executable": false
     },
     "DEMO.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "fb360cd33692ac1c5e4ba8bffcf8d754acf539544884707743c4c7ee3838235e",
+      "sha256": "b6e4778e1aae271305fdb67393d26268245da63d9c18175034d2816c8d993ad0",
       "executable": false
     },
     "docs/client-portal.md": {
@@ -3659,8 +3659,12 @@
       "sha256": "155987bf80b10b25e87a52f0735900600c3850fca95381df826af7deaae169b9",
       "executable": false
     },
+    "src/satchel/agent-report.ts": {
+      "sha256": "c35e8cea563b75c7c2035da55f7e36abeff36e570e1eb211457e853fbd72c183",
+      "executable": false
+    },
     "src/satchel/api.ts": {
-      "sha256": "00e4d90dcd3be44de2432a62f228f5192440aa1deafb7ff27273d69035440165",
+      "sha256": "b7d2327f3acae9b9f3d9ae066de74f74beb57d26551ab4339f687e8a1df9f3fd",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -4236,7 +4240,7 @@
       "executable": false
     },
     "src/satchel/proposals.ts": {
-      "sha256": "465dec0e310540a2680b5bc8c6b0dc8a894e6c66cfdaaadf28feef00daf3fea1",
+      "sha256": "5697e7ddd04913f08d43eb3fdc8627cb95de84bbe0fcbdb7db0ccd269d08f628",
       "executable": false
     },
     "src/satchel/providers.ts": {
@@ -4268,7 +4272,7 @@
       "executable": false
     },
     "src/satchel/report-data.ts": {
-      "sha256": "74dbd528f131fab4b0c43689fcd91d51a0c638eb185a6b1f05a7d85d964d29de",
+      "sha256": "8fcde3a4b4fc2eaac5e925c60c2ea6f874ae7002712ed6f702d1f820ec28b574",
       "executable": false
     },
     "src/satchel/report-export.ts": {
@@ -4308,7 +4312,7 @@
       "executable": false
     },
     "src/satchel/role-areas.ts": {
-      "sha256": "6ec3bcbf842a387651753d3e0a9e454e0922e5c16b968f3d67b85fedac2160c2",
+      "sha256": "e174cdd9aaf8e34b15cd2c8a2358b92add57bbc41a8bc544a2622517efbde998",
       "executable": false
     },
     "src/satchel/role-doors.ts": {
@@ -4708,7 +4712,7 @@
       "executable": false
     },
     "src/ui/billing.tsx": {
-      "sha256": "41c76f4c51d9bbc7f31f0494fd070eb3b60b6a1584da36cde1e09b8cfa269c18",
+      "sha256": "e0208e2ec7d45561c8e9095ab303625cd65a60180d6c3ca1ed2d1dc4db726085",
       "executable": false
     },
     "src/ui/booking-public.tsx": {
@@ -5020,7 +5024,7 @@
       "executable": false
     },
     "src/ui/reports.tsx": {
-      "sha256": "a1a7d3efbfde7fa5a38269a8eddcb4642d6c4e96c07627febfdcb6c86382ce57",
+      "sha256": "938b0a5779b866c4a30f5e75abe76b8c0257709936d0ec36ae78aaba96a72b73",
       "executable": false
     },
     "src/ui/retention.tsx": {
@@ -5132,7 +5136,7 @@
       "executable": false
     },
     "src/ui/workspace.tsx": {
-      "sha256": "273a95d8175daa7f0407818c0d15b4661b7be0972bcd871875baa53d6305a900",
+      "sha256": "6e901c322a65c2de9a89174ab5d49c3901fafa3ef128427ea8cc8f401fee7a8b",
       "executable": false
     },
     "src/ui/writeoff-corrections.tsx": {
@@ -5584,7 +5588,7 @@
       "executable": false
     },
     "tests/satchel/reports-journey.test.mjs": {
-      "sha256": "2d52d6be8261333339e2484c5aff6285e233abdf74b2964a2cc4422701ed941d",
+      "sha256": "97f57213c3c50071977192ffe479aaae7b6a5bd8444afbc34744df86efdca5b5",
       "executable": false
     },
     "tests/satchel/reports.test.mjs": {

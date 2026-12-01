@@ -5,6 +5,7 @@ import { proposeDeadline } from './deadlines';
 import { requireArea } from './role-areas';
 import {preparationWrites} from './agent-authority';
 import {addDraft} from './timesheets';
+import {matterGuard} from './documents';
 export async function propose(db:D1Database,actor:Actor,kind:string,body:Data,integration?:{id:string;requestKey:string;fingerprint:string}) {
  need(actor,'owner','lawyer'); insist(['matter','bill','deadline'].includes(kind)||(kind==='time'&&actor.agentExecution),'Unknown preparation command',404);
  if(kind==='bill'||kind==='time')requireArea(actor,'billing','write');
@@ -21,7 +22,11 @@ export async function decideProposal(db:D1Database,actor:Actor,proposalId:string
  insist(p,'Proposal not found',404);insist(p.status==='pending','This proposal was already decided',409);if(p.kind==='bill'||p.kind==='time')requireArea(actor,'billing','write');
  const payload=JSON.parse(p.payload);
  if(p.kind==='time')await matter(db,actor,payload.matterId);
- if(body.decision==='decline') { const reason=text(body.reason,'Reason');await atomic(db,actor,[stmt(db,"INSERT INTO s_guard VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM s_proposals WHERE id=? AND status='pending') THEN 1 ELSE 0 END)",proposalId,proposalId),stmt(db,"UPDATE s_proposals SET status='declined',decided_by=?,decided_at=? WHERE id=?",actor.email,now(),proposalId),audit(db,actor,'proposal.declined',proposalId,reason),stmt(db,'DELETE FROM s_guard WHERE id=?',proposalId)]);return {status:'declined'}; }
+ if(body.decision==='decline') {
+  const reason=text(body.reason,'Reason'),scope=p.kind==='time'?matterGuard(db,actor,payload.matterId):[];
+  await atomic(db,actor,[...scope,stmt(db,"INSERT INTO s_guard VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM s_proposals WHERE id=? AND status='pending') THEN 1 ELSE 0 END)",proposalId,proposalId),stmt(db,"UPDATE s_proposals SET status='declined',decided_by=?,decided_at=? WHERE id=?",actor.email,now(),proposalId),audit(db,actor,'proposal.declined',proposalId,reason),stmt(db,'DELETE FROM s_guard WHERE id=?',proposalId)]);
+  return {status:'declined'};
+ }
  insist(body.decision==='approve','Choose approve or decline');
  const approving={...actor,approval:{id:proposalId,resultId:id()}};
  if(p.kind==='matter') {

@@ -60,6 +60,12 @@ the work and has yet to record it. The result ID identifies the sponsor's
 timesheet draft. The sponsor can edit or reject it before posting.
 Agent credentials cannot reach human approval, export, import, backup or erasure.
 
+Principals can read `GET /api/satchel/reports/recovered-work` with the
+standard report matter filters and a `baseline` of `no-acceptance` (default)
+or `no-recommendations`. It compares actual posted billable minutes per
+permitted matter and links accepted time recommendations to posted billable
+work. Declined recommendations are retained with their decision and reason.
+
 Human routes are under `/api/satchel`: `state`, `conflicts`, `matters`,
 `matters/:id/access`, `matters/:id/entries`, `matters/:id/bills`,
 `bills/:id/approve`, `bills/:id/export`, `bills/:id/correct`, `bills/:id/void`,

@@ -1,6 +1,7 @@
 import {useEffect,useState,type FormEvent} from 'react';
-import {api,Field,type Run} from './common';
-import {ReportTable,reportTotal,type ReportDashboard} from './report-table';
+import {api,Empty,Field,type Run} from './common';
+import {ReportTable,reportNumber,reportTotal,type ReportDashboard} from './report-table';
+import type {agentReport} from '../satchel/agent-report';
 
 type Filters={practice:string;owner:string;from:string;to:string;status:string};
 type ReportView={
@@ -20,7 +21,69 @@ async function exportReport(dashboard:ReportDashboard,filters:Filters,view='all'
  try{link.href=url;link.download=`satchel-report-${dashboard.id}.csv`;link.click();}finally{link.remove();URL.revokeObjectURL(url);}
 }
 
-export function Reports({run,tick,choose,navigate}:{run:Run;tick:number;choose:(id:string)=>void;navigate:()=>void}){
+const baselines={
+ 'no-acceptance':'Matters with no accepted recommendations',
+ 'no-recommendations':'Matters with no recommendations'
+} as const;
+type Baseline=keyof typeof baselines;
+type OpenEntry=(matterId:string,entryId:string)=>void;
+type AgentReportView=Awaited<ReturnType<typeof agentReport>>;
+const decisions:Record<string,string>={approved:'Accepted',declined:'Declined',pending:'Awaiting review'};
+
+function RecoveredWork({filters,tick,openEntry}:{filters:Filters;tick:number;openEntry:OpenEntry}){
+ const [baseline,setBaseline]=useState<Baseline>('no-acceptance');
+ const [report,setReport]=useState<AgentReportView>(),[error,setError]=useState('');
+ useEffect(()=>{
+  let active=true;
+  setReport(undefined);
+  setError('');
+  const params=new URLSearchParams(query(filters));
+  params.set('baseline',baseline);
+  api('/reports/recovered-work?'+params).then((data:AgentReportView)=>{if(active)setReport(data);})
+   .catch(error=>{if(active)setError(error.message);});
+  return()=>{active=false;};
+ },[baseline,filters,tick]);
+ return <section className="panel" aria-labelledby="recovered-work-heading">
+  <h2 id="recovered-work-heading">Recovered work and agent decisions</h2>
+  <Field name="baseline" label="Comparison baseline"><select name="baseline" value={baseline} onChange={event=>setBaseline(event.target.value as Baseline)}>
+   {Object.entries(baselines).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+  </select></Field>
+  <p>Both groups use the report’s matter filters. Assisted matters have at least one accepted time, bill or deadline recommendation. The comparison uses actual posted billable minutes.</p>
+  {report?<><p><strong>{reportNumber(report.recoveredMinutes)} recovered billable minutes</strong></p>
+   <p>Recovered minutes come from accepted time recommendations that became posted billable entries.</p>
+   <div className="table-scroll" tabIndex={0} role="region" aria-label="Agent-assisted matter comparison">
+    <table><caption>Posted billable time by cohort</caption>
+     <thead><tr><th scope="col">Cohort</th><th scope="col">Matters</th><th scope="col">Minutes</th><th scope="col">Minutes per matter</th></tr></thead>
+     <tbody>{([['Agent-assisted matters',report.assisted],[baselines[baseline],report.comparison]] as const).map(([label,{matterCount,postedMinutes,minutesPerMatter}])=>{
+      return <tr key={label}><th scope="row">{label}</th><td>{matterCount}</td><td>{reportNumber(postedMinutes)}</td><td>{minutesPerMatter===null?'—':reportNumber(minutesPerMatter)}</td></tr>;
+     })}</tbody>
+    </table>
+   </div>
+   <h3>Recommendation history</h3>
+   <p>{report.recommendations.length} recommendations</p>
+   {!report.recommendations.length?<Empty>No recommendations for these matters.</Empty>:report.recommendations.map(p=><details className="record" key={p.id}>
+    <summary><strong>{p.title}</strong> · {decisions[p.status]} · {p.recoveredMinutes} recovered min</summary>
+    <p>{p.matterNumber} · {p.matterTitle}</p>
+    <dl>
+     <dt>Prepared by</dt><dd>{p.preparedBy} · {p.preparedAt}</dd>
+     <dt>Preparation</dt><dd>{p.kind}{p.proposedDate&&` · ${p.proposedDate}`}{p.proposedMinutes!==null&&` · ${p.proposedMinutes} suggested min`}</dd>
+     <dt>Model revision</dt><dd>{p.modelRevision??'Unavailable'}</dd>
+     <dt>Delegation record</dt><dd style={{overflowWrap:'anywhere'}}>{p.delegationId}</dd>
+     {p.citation&&<><dt>Source citation</dt><dd>{p.citation}</dd></>}
+     {p.source&&<><dt>Document version</dt><dd><a href={`/api/satchel/documents/${p.source.id}/file?version=${p.source.version}`}>{p.source.name} · version {p.source.version}</a></dd></>}
+     <dt>Human decision</dt><dd>{decisions[p.status]}{p.decidedBy&&` by ${p.decidedBy} · ${p.decidedAt}`}{p.decisionReason&&<p>{p.decisionReason}</p>}</dd>
+     {p.draftStatus&&<><dt>Timesheet status</dt><dd>{p.draftStatus}</dd></>}
+     {p.postedEntry&&<><dt>Confirmed time</dt><dd>
+      {p.postedEntry.description} · {p.postedEntry.date} · {p.postedEntry.minutes} min · {p.postedEntry.billable?'Billable':'Nonbillable'} · Posted by {p.postedEntry.postedBy}
+      <div className="actions"><button type="button" className="quiet" onClick={()=>openEntry(p.matterId,p.postedEntry!.id)}>Open posted entry</button></div>
+     </dd></>}
+    </dl>
+   </details>)}
+  </>:error?<p className="error" role="alert">{error}</p>:<p role="status">Opening recovered work report…</p>}
+ </section>;
+}
+
+export function Reports({run,tick,choose,navigate,openEntry}:{run:Run;tick:number;choose:(id:string)=>void;navigate:()=>void;openEntry?:OpenEntry}){
  const [draft,setDraft]=useState<Filters>(initialFilters),[filters,setFilters]=useState<Filters>(initialFilters);
  const [view,setView]=useState<ReportView>(),[selected,setSelected]=useState('status'),[selection,setSelection]=useState('all'),[loading,setLoading]=useState(true);
  useEffect(()=>{
@@ -53,8 +116,12 @@ export function Reports({run,tick,choose,navigate}:{run:Run;tick:number;choose:(
     <div className="actions"><button type="button" className="quiet" onClick={()=>run(()=>exportReport(item,filters),`${item.title} exported`)}>Export {item.title}</button></div>
     {item.overdueCount!==undefined&&<div className="actions"><button type="button" aria-label={`Show overdue ${item.title}`} onClick={()=>{setSelected(item.id);setSelection('overdue');}}>{item.overdueCount} overdue</button><button type="button" className="quiet" onClick={()=>run(()=>exportReport(item,filters,'overdue'),`Overdue ${item.title} exported`)}>Export overdue {item.title}</button></div>}
     {item.id==='conversion'&&<div className="actions"><button type="button" aria-label="Show converted leads" onClick={()=>{setSelected(item.id);setSelection('converted');}}>{item.total??0} converted</button><button type="button" className="quiet" onClick={()=>run(()=>exportReport(item,filters,'converted'),'Converted leads exported')}>Export converted leads</button></div>}
-   </section>)}</div>
+   </section>)}{openEntry&&<section className="panel" aria-labelledby="recovered-work-card-heading">
+    <h2 id="recovered-work-card-heading">Recovered work</h2>
+    <button type="button" className={`record${selected==='recovered-work'?' current':''}`} aria-pressed={selected==='recovered-work'} onClick={()=>setSelected('recovered-work')}>Show recovered work and agent decisions</button>
+   </section>}</div>
    {dashboard&&<ReportTable dashboard={dashboard} owners={view.options.owners} practices={view.options.practices} openMatter={id=>{choose(id);navigate();}}/>}
   </>}
+  {selected==='recovered-work'&&openEntry&&<RecoveredWork filters={filters} tick={tick} openEntry={openEntry}/>}
  </>;
 }
