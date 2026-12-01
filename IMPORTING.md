@@ -290,6 +290,11 @@ the exact USD cents and a reference to the Clio report page or row. Older
 packages use their retained opening rows as controls. Once you supply the
 separate controls, include the complete CSV in each final delta.
 
+Open **Uploaded Clio trust controls** in the package preview to check the mapped
+IDs, source references and amounts before committing. An optional `currency`
+column must use USD when filled in. The archive retains the full CSV, and
+the preview names any additional columns that serve as evidence only.
+
 Open **Move in → Whole firm move**, apply the package and select **Reconcile
 whole firm move**. The report shows the Clio balance, Satchel ledger balance and
 signed difference for each row. An amount difference or an unmatched row

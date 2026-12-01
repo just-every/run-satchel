@@ -17,6 +17,7 @@ export function MigrationPackage({run,tick}:{run:Run;tick:number}){
    <div className="table-scroll"><table><caption>Source record counts</caption><thead><tr><th>Dataset</th><th>This package</th><th>Source total</th><th>Imported</th></tr></thead><tbody>{Object.entries(preview.counts).map(([kind,c])=><tr key={kind}><th scope="row">{kind}</th><td>{(c as Row).package}</td><td>{(c as Row).source}</td><td>{(c as Row).imported}</td></tr>)}</tbody></table></div>
    {preview.errors.map((e:string)=><p role="alert" key={e}>{e}</p>)}{preview.coverageGaps.map((g:string)=><p key={g}>{g}</p>)}
    <details><summary>Originals and source relationships</summary>{preview.sourceFiles?.map((f:Row)=><p key={f.name}>{f.name} · {f.size} bytes<br/>SHA-256 {f.sha256}</p>)}{preview.mappings&&<dl>{Object.entries(preview.mappings).map(([kind,mapping])=><div key={kind}><dt>{kind} · {(mapping as Row).file}</dt><dd>{Object.entries((mapping as Row).columns).map(([key,value])=>`${key}: ${value}`).join("; ")}{(mapping as Row).values&&<> · Values: {JSON.stringify((mapping as Row).values)}</>}</dd></div>)}</dl>}{preview.datasets.map((d:Row)=><p key={d.name}>{d.name} · {d.size} bytes<br/>SHA-256 {d.sha256}</p>)}{preview.files.map((f:Row)=><p key={f.id}>{f.name} · {f.size} bytes · {f.modifiedAt}<br/>SHA-256 {f.sha256}</p>)}{preview.relationships.map((r:Row,i:number)=><p key={i}>{r.from} → {r.kind} {r.to}</p>)}</details>
+   {preview.trustControls&&<TrustControlsPreview controls={preview.trustControls}/>}
    {mycase&&<p>Repair unmatched document case references in the package’s caseRepairs mapping, then preview again. Unsupported history must still be obtained and reconciled before cutover.</p>}
    {preview.rows.filter((r:Row)=>r.kind==='matters'&&!r.client).map((r:Row)=><label key={r.sourceId}>Repair client for {r.number}<select aria-label={`Repair client for ${r.number}`} defaultValue="" onChange={e=>update(p=>{p.clientRepairs[r.clientId]=e.target.value;})}><option value="">Choose the source client</option>{preview.contacts.map((c:Row)=><option value={c.id} key={c.id}>{c.name} · {c.id}</option>)}</select></label>)}
    {preview.fileRequirements.filter((f:Row)=>!f.present).map((required:Row)=><label key={required.id}>Supply missing original {required.id}<input type="file" onChange={e=>{const f=e.target.files?.[0];if(f)run(async()=>{const bytes=new Uint8Array(await f.arrayBuffer()),hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');let binary='';for(const b of bytes)binary+=String.fromCharCode(b);update(p=>p.files.push({id:required.id,name:f.name,contentBase64:btoa(binary),sha256:hash,modifiedAt:new Date(f.lastModified).toISOString()}));});}}/></label>)}
@@ -49,6 +50,19 @@ export function ImportedMatterHistory({matterId,run,tick}:{matterId:string;run:R
  return <section className="panel" style={{overflowWrap:'anywhere'}}><h2>Imported source history</h2><p>Source identities and dates are retained from the reviewed export. Originals remain unchanged.</p>{history.invoices.map((i:Row)=><article className="record" key={i.id}><strong>Historic invoice {i.number} · {dollars(i.total_cents)}</strong><p><a href={'/api/satchel/bills/'+i.id+'/invoice.pdf'}>Open original invoice PDF</a></p><p>Re-send the original through its invoice delivery controls in Time &amp; bills.</p></article>)}{history.sources.map((s:Row)=>{const v=JSON.parse(s.source_json);return <details key={s.kind+s.source_id}><summary>{s.kind} · {s.source_id} · {s.disposition}</summary><dl>{Object.entries(v).map(([key,value])=><div key={key}><dt>{key.replaceAll('_',' ')}</dt><dd>{String(value)}</dd></div>)}</dl></details>;})}</section>;
 }
 
+function TrustControlsPreview({controls}:{controls:{rows:Row[];unmappedColumns:string[]}}){
+ return <details><summary>Uploaded Clio trust controls ({controls.rows.length})</summary>
+  {controls.unmappedColumns.length>0&&<p>Columns retained in the source CSV for reference only: {controls.unmappedColumns.join(', ')}</p>}
+  <div className="table-scroll"><table aria-label="Uploaded Clio trust controls">
+   <thead><tr><th>CSV line</th><th>Client ID</th><th>Matter ID</th><th>Bank account ID</th><th>Source reference</th><th>Clio balance</th></tr></thead>
+   <tbody>{controls.rows.map(r=><tr key={r.sourceLine}>
+    <th scope="row">{r.sourceLine}</th><td>{r.clientId}</td><td>{r.matterId}</td><td>{r.bankAccountId}</td>
+    <td>{r.sourceReference}</td><td>{dollars(r.sourceCents)}</td>
+   </tr>)}</tbody>
+  </table></div>
+ </details>;
+}
+
 function TrustReconciliation({rows}:{rows:Row[]}){
  const differs=rows.some(r=>r.sourceCents===null||r.nativeCents===null||r.differenceCents!==0);
  return <>{differs&&<p>Review the source references and ledger balances below, then upload the corrected controls in a new final delta.</p>}
@@ -57,11 +71,12 @@ function TrustReconciliation({rows}:{rows:Row[]}){
   <thead><tr><th>Client ID</th><th>Matter</th><th>Bank account</th><th>Source reference</th><th>Clio balance</th><th>Satchel balance</th><th>Satchel minus Clio</th></tr></thead>
   <tbody>{rows.map(r=><tr key={JSON.stringify([r.clientId,r.matterId,r.bankAccountId,r.sourceReference])}>
    <th scope="row">{r.clientId||'Unmapped client'}</th>
-   <td>{r.matterNumber??r.matterId}</td><td>{r.bankName??r.bankAccountId}</td>
-   <td>{r.sourceReference??'Missing Clio control'}</td>
+   <td>{r.matterNumber??r.matterId}{r.matterNumber&&r.matterNumber!==r.matterId&&<><br/>{r.matterId}</>}</td>
+   <td>{r.bankName??r.bankAccountId}{r.bankName&&<><br/>{r.bankAccountId}</>}</td>
+   <td>{r.sourceReference??'Missing Clio control'}{r.sourceLine&&<><br/>CSV line {r.sourceLine}</>}</td>
    <td>{r.sourceCents===null?'—':dollars(r.sourceCents)}</td>
    <td>{r.nativeCents===null?'Missing ledger':dollars(r.nativeCents)}</td>
-   <td>{r.differenceCents>0?'+':''}{dollars(r.differenceCents)}</td>
+   <td>{r.sourceCents===null||r.nativeCents===null?'—':(r.differenceCents>0?'+':'')+dollars(r.differenceCents)}</td>
   </tr>)}</tbody>
  </table></div></>;
 }

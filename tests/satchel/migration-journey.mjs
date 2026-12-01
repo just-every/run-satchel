@@ -37,7 +37,11 @@ export async function proveWholeFirmMoveInUi(h,page,shot){
  for(const kind of Object.keys(delta.datasets))delta.datasets[kind]=delta.datasets[kind].split('\r\n')[0]+'\r\n';
  delta.trustControls=clioTrustControls(p.trustAccountId,1250);
  delta.datasets.notes=csvRows(['id','matter_id','title','body','occurred_at','visibility','staff_id'],[['note-2','matter-2','Final delta note','Last source change','2020-04-03T12:00:00.000Z','team','staff-1']]);
- await panel.getByLabel('Package contents',{exact:true}).fill(JSON.stringify(delta));await preview();await panel.getByRole('button',{name:'Commit reviewed package',exact:true}).click();await panel.getByText('applying · 0 of 1 records',{exact:true}).waitFor();await apply(1);
+ await panel.getByLabel('Package contents',{exact:true}).fill(JSON.stringify(delta));await preview();
+ await panel.getByText('Uploaded Clio trust controls (2)',{exact:true}).click();
+ const uploaded=panel.getByRole('table',{name:'Uploaded Clio trust controls'});
+ await uploaded.getByRole('row',{name:/client-1.*matter-1.*Final Clio trust report page 1/}).getByRole('cell',{name:'$1,512.51',exact:true}).waitFor();
+ await panel.getByRole('button',{name:'Commit reviewed package',exact:true}).click();await panel.getByText('applying · 0 of 1 records',{exact:true}).waitFor();await apply(1);
  await panel.getByRole('button',{name:'Reconcile whole firm move',exact:true}).click();
  const reconciliation=panel.getByRole('region',{name:'Move reconciliation'});await reconciliation.getByRole('cell',{name:'$4,500.04',exact:true}).first().waitFor();
  const trust=reconciliation.getByRole('table',{name:'Clio trust by client, matter and bank account'});

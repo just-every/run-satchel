@@ -25,18 +25,21 @@ const columns:Record<Kind,string[]>={
  fees:['id','matter_id','date','description','amount_cents','invoice_id','terms'],financial:['id','matter_id','client_id','ledger','kind','date','amount_cents','invoice_id','document_id','source_reference'],portal:['id','matter_id','title','body','occurred_at','visibility','thread_id','author','recipient'],sms:['id','matter_id','title','body','occurred_at','visibility','thread_id','author','recipient'],
 };
 export const money=(v:unknown,label:string)=>{const s=String(v);insist(/^\d{1,12}$/.test(s)&&Number.isSafeInteger(Number(s)),`${label} must be exact nonnegative USD cents`);return Number(s);};
+const trustControlColumns=['client_id','matter_id','trust_account_id','balance_cents','source_reference'];
 export function parseTrustControls(csv:string){
  insist(typeof csv==='string','Clio trust controls must be CSV text');
  const {headers,rows}=parseCsv(csv);
- insist(['client_id','matter_id','trust_account_id','balance_cents','source_reference'].every(c=>headers.includes(c)),'Trust controls need client_id, matter_id, trust_account_id, balance_cents and source_reference');
+ insist(trustControlColumns.every(c=>headers.includes(c)),'Trust controls need client_id, matter_id, trust_account_id, balance_cents and source_reference');
  const ledgers=new Set<string>();
- return rows.map(({line,value:v})=>{
+ const controls=rows.map(({line,value:v})=>{
+  insist(!v.currency?.trim()||v.currency.trim()==='USD',`Trust controls row ${line}: only USD is supported`);
   const clientId=text(v.client_id,'Trust control client ID',300),matterId=text(v.matter_id,'Trust control matter ID',300),bankAccountId=text(v.trust_account_id,'Trust control bank mapping',100);
   const key=canonicalJson([matterId,bankAccountId]);
   insist(!ledgers.has(key),`Trust controls row ${line}: duplicate matter and bank account`);
   ledgers.add(key);
   return {clientId,matterId,bankAccountId,sourceCents:money(v.balance_cents,`Trust controls row ${line} balance`),sourceReference:text(v.source_reference,`Trust controls row ${line} source reference`),sourceLine:line};
  });
+ return {rows:controls,unmappedColumns:headers.filter(c=>c!=='currency'&&!trustControlColumns.includes(c))};
 }
 export function timestamp(v:unknown,label:string){const s=text(v,label,40);insist(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===(s.includes('.')?s:s.slice(0,-1)+'.000Z'),`${label} must be a UTC timestamp`);return s;}
 export function parsePackage(input:unknown){
@@ -51,6 +54,7 @@ export function parsePackage(input:unknown){
  insist(Array.isArray(p.files)&&p.files.length<=500,'Supply at most 500 small originals per package');
  insist(JSON.stringify(p).length<=12_000_000,'Split packages larger than 12 MB into reviewed deltas');
  insist(p.trustControls===undefined||p.schema==='satchel-clio-v1','Trust controls are supported for Clio packages');
+ insist(p.trustControls===undefined||p.currency===undefined||p.currency==='USD','Clio trust controls require USD');
  const trustControls=p.trustControls===undefined?undefined:parseTrustControls(p.trustControls);
  const errors:string[]=[...(p.mycaseReview?.errors??[])],warnings:string[]=[...(p.mycaseReview?.warnings??[]),...(p.sourceWarnings??[])],records:MoveRow[]=[];
  const fail=(message:string)=>errors.push(message);

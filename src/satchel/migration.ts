@@ -16,6 +16,7 @@ const unusedContactSql=`(SELECT ${[
  ['s_contact_merges','losing_id=c.id OR survivor_id=c.id'],['s_contact_classifications','party_id=c.id'],
  ['s_staff_relationships','party_id=c.id'],['s_lead_contacts','party_id=c.id'],['s_contact_preferences','party_id=c.id'],['s_trust_matter_transfers','client_id=c.id'],
 ].map(([table,predicate])=>`NOT EXISTS(SELECT 1 FROM ${table} WHERE ${predicate})`).join(' AND ')} FROM (SELECT ? id) c)`;
+const otherSourceSchemaSql="EXISTS(SELECT 1 FROM s_move_jobs WHERE account=? AND json_extract(package_json,'$.schema')<>?)";
 
 async function principal(db:D1Database,actor:Actor){
  human(actor);need(actor,'owner');await requireWholeFirmWallAccess(db,actor);
@@ -24,6 +25,7 @@ async function principal(db:D1Database,actor:Actor){
 async function review(db:D1Database,input:unknown){
  const plan=parsePackage(input),p=plan.package;
  const prior=await rows(db,'SELECT * FROM s_move_sources WHERE account=?',p.account),byIdentity=new Map(prior.map(s=>[s.identity,s]));
+ if(await stmt(db,`SELECT ${otherSourceSchemaSql} collision`,p.account,p.schema).first<number>('collision'))plan.errors.push('This source account reference is already used by another migration schema');
  const originalHashes=p.mycase?[...new Set([...plan.files.values()].map(f=>f.sha256).concat((p.mycaseReview?.archiveContents??[]).map((f:Data)=>String(f.sha256)),p.binaryArchive?[p.binaryArchive.file.sha256]:[]))]:[];
  if(p.mycase){
   const erased=await rows(db,'SELECT DISTINCT o.sha256 FROM s_move_originals o JOIN s_move_jobs j ON j.id=o.job_id WHERE j.account=? AND o.content_base64 IS NULL',p.account),hashes=new Set(erased.map(f=>f.sha256));
@@ -91,7 +93,7 @@ export async function migrationAction(db:D1Database,actor:Actor,op:string,b:Data
   if(op==='preview'){
    const preview=publicReview(plan);
    if(p.trustControls!==undefined)preview.datasets.push({kind:'trust' as const,name:'trust-controls.csv',sha256:sha256(p.trustControls),size:new TextEncoder().encode(p.trustControls).length});
-   return preview;
+   return {...preview,trustControls:plan.trustControls};
   }
   insist(plan.errors.length===0,'Resolve package errors before applying: '+plan.errors.join('; '),409);
   insist(b.fingerprint===plan.fingerprint,'The package changed; preview it again',409);
@@ -100,7 +102,8 @@ export async function migrationAction(db:D1Database,actor:Actor,op:string,b:Data
   if(p.mycase?.supplements?.length)insist(b.supplementalAuthority?.confirmed===true,'The principal must confirm authority for the exact supplemental source files',409);
   const supplementalAuthority=p.mycase?.supplements?.length?{actor:actor.email,reference:text(b.supplementalAuthority?.reference,'Supplemental export authority declaration',2000),at:now(),files:p.mycase.supplements.map(s=>({name:s.file.name,sha256:s.file.sha256,sourceReference:s.sourceReference}))}:undefined;
   const jobId=id(),payload=JSON.stringify({...p,files:undefined,...(p.binaryArchive?{binaryArchive:{...p.binaryArchive,file:{...p.binaryArchive.file,contentBase64:undefined}}}:{})}),header=JSON.stringify({schema:p.schema,account:p.account,currency:p.currency,phase:p.phase,extractedAt:p.extractedAt,counts:p.counts,balances:p.balances,coverage:p.coverage,supplementalAuthority,provider:p.mycase?'mycase':p.schema==='satchel-smokeball-v1'?'smokeball':'clio',sourceAccount:p.mycase?.sourceAccount??p.sourceAccount,sourceWarnings:p.sourceWarnings,coverageGaps:p.mycase?plan.warnings:[],hasTrustControls:plan.trustControls!==undefined});
-  const writes=[stmt(db,"INSERT INTO s_move_jobs(id,account,fingerprint,package_json,phase,previous_fingerprint,total,state,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",jobId,p.account,plan.fingerprint,header,p.phase,p.previousFingerprint??null,plan.records.length,plan.records.length?'applying':'completed',actor.email,now())];
+  const writes=[guard(db,`NOT ${otherSourceSchemaSql}`,p.account,p.schema),
+   stmt(db,"INSERT INTO s_move_jobs(id,account,fingerprint,package_json,phase,previous_fingerprint,total,state,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",jobId,p.account,plan.fingerprint,header,p.phase,p.previousFingerprint??null,plan.records.length,plan.records.length?'applying':'completed',actor.email,now())];
   if(p.mycase)writes.push(guard(db,"NOT EXISTS(SELECT 1 FROM s_move_originals o JOIN s_move_jobs j ON j.id=o.job_id WHERE j.account=? AND o.content_base64 IS NULL AND o.sha256 IN(SELECT value FROM json_each(?)))",p.account,JSON.stringify(plan.originalHashes)));
   // Bounded rows keep a package containing several small originals below D1's
   // per-row ceiling; every part is published with the reviewed job atomically.
@@ -134,7 +137,7 @@ export async function migrationAction(db:D1Database,actor:Actor,op:string,b:Data
   insist(job.state==='completed'||job.state==='undone','Complete the package before undoing safe rows',409);
   insist(!await stmt(db,'SELECT 1 FROM s_move_cutovers WHERE account=?',job.account).first(),'A signed cutover cannot be undone',409);
   const sources=await rows(db,"SELECT * FROM s_move_sources WHERE job_id=? AND disposition='imported'",job.id);
-  const writes:D1PreparedStatement[]=[];
+  const writes=[guard(db,'NOT EXISTS(SELECT 1 FROM s_move_cutovers WHERE account=?)',job.account)];
   for(const s of sources){
    if(s.kind==='contacts'){
     const expected=JSON.parse(s.native_json),unused=await stmt(db,'SELECT '+unusedContactSql+' ok',s.target_id).first<Data>();
@@ -157,7 +160,11 @@ export async function migrationAction(db:D1Database,actor:Actor,op:string,b:Data
   insist(b.fingerprint===fingerprint,'Reconciliation changed; review and sign the current report',409);
   insist(b.confirmed===true,'Explicitly confirm the signed source reconciliation');
   const declaration=text(b.declaration,'Signed cutover declaration',2000);
-  const existing=await stmt(db,'SELECT * FROM s_move_cutovers WHERE job_id=?',job.id).first<Data>();if(existing)return existing;
+  const existing=await stmt(db,'SELECT report_digest FROM s_move_cutovers WHERE job_id=?',job.id).first<Data>();
+  if(existing){
+   insist(existing.report_digest===fingerprint,'Cutover was already signed on a different report',409);
+   return migrationAction(db,actor,'status',{id:job.id});
+  }
   await atomic(db,actor,[guard(db,"EXISTS(SELECT 1 FROM s_move_jobs WHERE id=? AND state='completed') AND NOT EXISTS(SELECT 1 FROM s_move_jobs WHERE account=? AND state='applying')",job.id,job.account),...(clio?[guard(db,`(${trustRevisionSql})=? AND NOT (${newerMoveSql})`,revision,job.account,job.id)]:[]),stmt(db,'INSERT INTO s_move_cutovers VALUES(?,?,?,?,?,?,?,?)',id(),job.account,job.id,JSON.stringify(report),fingerprint,actor.email,now(),declaration),audit(db,actor,'move.cutover_signed',job.id,JSON.stringify({fingerprint,declaration}))]);
   return migrationAction(db,actor,'status',{id:job.id});
  }
@@ -165,6 +172,7 @@ export async function migrationAction(db:D1Database,actor:Actor,op:string,b:Data
 }
 async function reconcile(db:D1Database,job:Data){
  const p=JSON.parse(job.package_json) as MovePackage,sources=await rows(db,"SELECT * FROM s_move_sources WHERE account=? ORDER BY kind,source_id",job.account),gaps:string[]=[...(p.sourceWarnings??[])];
+ if(await stmt(db,`SELECT ${otherSourceSchemaSql} collision`,job.account,p.schema).first<number>('collision'))gaps.push('The source account reference is shared with another migration schema');
  const counts:Data={},balances={billedCents:0,unbilledCents:0,arCents:0,trustCents:0};
  for(const kind of kindsFor(p)){counts[kind]={source:p.counts[kind],native:sources.filter(s=>s.kind===kind&&['imported','preserved'].includes(s.disposition)).length};if(counts[kind].source!==counts[kind].native)gaps.push(`${kind}: source count does not reconcile`);if(p.coverage[kind]!=='complete')gaps.push(`${kind}: retrieve missing source history through an authorized export`);}
  for(const s of sources){
@@ -213,7 +221,7 @@ const newerMoveSql=`EXISTS(SELECT 1 FROM s_move_jobs newer JOIN s_move_jobs sele
 const trustRevisionSql=`json_array((SELECT MAX(rowid) FROM s_trust_ledgers),
  (SELECT MAX(rowid) FROM s_trust_entries),(SELECT party_revision FROM s_meta WHERE id=1))`;
 const ledgerKey=(matterId:string,bankAccountId:string)=>canonicalJson([matterId,bankAccountId]);
-type TrustControl=Omit<ReturnType<typeof parseTrustControls>[number],'sourceLine'>&{sourceLine?:number;sourceId?:string};
+type TrustControl=Omit<ReturnType<typeof parseTrustControls>['rows'][number],'sourceLine'>&{sourceLine?:number;sourceId?:string};
 type NativeTrustLedger={ledgerId:string;matterId:string;matterNumber:string;bankAccountId:string;bankName:string;clientId:string;nativeCents:number};
 type TrustReconciliationRow={
  clientId:string;matterId:string;matterNumber:string|null;bankAccountId:string;bankName:string|null;
@@ -232,7 +240,7 @@ async function reconcileClioTrust(db:D1Database,job:Data,sources:Data[],gaps:str
   return pending;
  };
  const csv=header.hasTrustControls?(await payload(job.id)).trustControls:undefined;
- const controls:TrustControl[]=csv===undefined?[]:parseTrustControls(csv);
+ const controls:TrustControl[]=csv===undefined?[]:parseTrustControls(csv).rows;
  if(csv===undefined){
   if(job.phase==='delta'&&await stmt(db,"SELECT 1 FROM s_move_jobs WHERE account=? AND json_extract(package_json,'$.hasTrustControls')=1 LIMIT 1",job.account).first())gaps.push('Include the complete Clio trust controls in this package.');
   // Older packages carry the control values in their immutable opening export.

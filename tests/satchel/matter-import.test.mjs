@@ -1,5 +1,5 @@
 import {proveMyCaseMove,proveMyCaseHistoryMove} from './mycase-migration-flow.mjs';
-import {proveSmokeballMove} from './smokeball-migration-flow.mjs';
+import {proveSmokeballMove,smokeballFixture} from './smokeball-migration-flow.mjs';
 import {proveWholeFirmMove,proveMoveRefusals} from './migration-flow.mjs';
 import {applyMove,clioTrustControls,commitMove,setupMove} from './migration-fixture.mjs';
 import {designate} from './trust-fixture.mjs';
@@ -115,6 +115,15 @@ test('MOVE-008 blocks Clio cutover on offsetting trust differences and signs the
     const delta = {...snapshot,phase:'delta',previousFingerprint:opening.job.fingerprint,extractedAt:'2020-04-04T12:00:00.000Z',files:[],
       datasets:Object.fromEntries(Object.entries(snapshot.datasets).map(([kind,csv])=>[kind,csv.split('\r\n')[0]+'\r\n'])),
       trustControls:clioTrustControls(snapshot.trustAccountId,1250)};
+    const preview=(p,status=200)=>h.json('/migration/preview',{package:p},h.owner,status);
+    const [headers,...controlRows]=delta.trustControls.trimEnd().split('\r\n');
+    const withExtraColumns=(currency)=>[headers+',"currency","statement_date"',...controlRows.map(row=>row+',"'+currency+'","2020-04-04"')].join('\r\n');
+    assert.match(JSON.stringify(await preview({...delta,trustControls:withExtraColumns('CAD')},400)),/only USD is supported/);
+    assert.match(JSON.stringify(await preview({...delta,currency:'CAD'},400)),/require USD/);
+    delta.trustControls=withExtraColumns('USD');
+    const plan=await preview(delta);
+    assert.deepEqual(plan.trustControls.unmappedColumns,['statement_date']);
+    assert.deepEqual(plan.trustControls.rows.map(r=>[r.sourceLine,r.sourceCents]),[[2,151251],[3,298753]]);
     const mismatched = await commitMove(h,delta);
     assert.equal(mismatched.job.state,'completed');
     const before = await h.json('/migration/reconcile',{id:mismatched.job.id},h.owner);
@@ -157,9 +166,26 @@ test('MOVE-008 blocks Clio cutover on offsetting trust differences and signs the
       [before.report.trustRows[1].ledgerId,300003,0,'Corrected Clio trust report page 2'],
     ]);
     await sign(corrected,before.fingerprint,409);
+    const superseded=await h.json('/migration/reconcile',{id:mismatched.job.id},h.owner);
+    assert.ok(superseded.report.gaps.includes('Review and sign the latest completed Clio package.'));
+    await sign(mismatched,superseded.fingerprint,409);
     const signed=await sign(corrected,after.fingerprint);
     assert.equal(signed.cutover.signed_by,snapshot.staff['staff-1']);
     assert.equal(signed.cutover.report_digest,after.fingerprint);
     assert.deepEqual(JSON.parse(signed.cutover.report_json).trustRows,after.report.trustRows);
+    assert.equal((await sign(corrected,after.fingerprint)).cutover.id,signed.cutover.id);
+    const archive=(await (await h.request('/api/satchel/backup',undefined,h.owner)).text()).trim().split('\n').map(JSON.parse);
+    const chunks=archive.filter(r=>r.kind==='part').flatMap(p=>p.items).filter(i=>i.kind==='row'&&i.table==='s_move_package_chunks'&&i.row.job_id===mismatched.job.id);
+    assert.equal(JSON.parse(chunks.sort((a,b)=>a.row.ordinal-b.row.ordinal).map(i=>i.row.body).join('')).trustControls,delta.trustControls);
+
+    const otherSource=await smokeballFixture(h);
+    delete otherSource.mappings.time;
+    delete otherSource.mappings.expenses;
+    await commitMove(h,otherSource);
+    const collision={...snapshot,account:'smokeball:'+otherSource.sourceAccount};
+    const collisionPlan=await preview(collision);
+    assert.ok(collisionPlan.errors.some(error=>error.includes('another migration schema')));
+    await h.json('/migration/commit',{package:collision,fingerprint:collisionPlan.fingerprint},h.owner,409);
+    assert.deepEqual((await h.json('/migration/reconcile',{id:corrected.job.id},h.owner)).report,after.report);
   } finally { await h.close(); }
 });
