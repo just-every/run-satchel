@@ -46,7 +46,7 @@ export function ExpenseDetails({expense}:{expense:Row}){
 export function ExpenseMarkup({entry,canApprove,run}:{entry:Row;canApprove:boolean;run:Run}){
  const approval=entry.expenseMarkup;
  return <>
-  {approval&&<p>Approved markup: {dollars(approval.markupCents)} ({approval.rateBps/100}%)<br/>
+  {approval&&<p>{approval.rateBps===0?'Markup cleared':`Approved markup: ${dollars(approval.markupCents)} (${approval.rateBps/100}%)`}<br/>
    Before tax: {dollars(entry.amountCents+approval.markupCents)}<br/>
    <small>Approved by {approval.approvedBy} · {approval.reference}</small></p>}
   {canApprove&&entry.billable&&entry.expense.category!=='overhead'&&!entry.reservedBy&&
@@ -64,5 +64,6 @@ export function ExpenseMarkup({entry,canApprove,run}:{entry:Row;canApprove:boole
 
 export function ExpenseLineBreakdown({line}:{line:Row}){
  if(!line.expenseMarkup?.rateBps)return null;
- return <small>Original expense cost: {dollars(line.expenseMarkup.originalCostCents)} · Expense markup: {dollars(line.billedMarkupCents)}</small>;
+ const original=line.expenseMarkup.originalCostCents,billedCost=line.amountCents-line.billedMarkupCents;
+ return <small>Original expense cost: {dollars(original)}{billedCost<original&&<> · Billed expense cost: {dollars(billedCost)}</>} · Expense markup: {dollars(line.billedMarkupCents)}</small>;
 }

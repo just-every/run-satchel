@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7052aadf3e86504433d0ba146bedf06f11a102f5b8914e9f94747c71852ff382",
+      "sha256": "f61c1eeb479b747d1fc5eab903ee8ece043a9088a84c8027cb4e18b89c93bd27",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "112271de88481d1e77b1232de7d04e48650953ab71e6bd670745c503ebf94f78",
+      "sha256": "a4e3010e053123fc873a3202f4a34ad7dd1f14b09e8674c00c4440f3b550432f",
       "executable": false
     },
     "DEMO.md": {
@@ -272,7 +272,7 @@
       "executable": false
     },
     "docs/time-and-bills.md": {
-      "sha256": "e5c9f612a96475e7dbd5c68ade859bc455a7a32458c0fae784aeb9e9302f3137",
+      "sha256": "e5a594cded569e78556e61e533c0c5e6f0d8f7680f97f0bbd15d59279d0ebc10",
       "executable": false
     },
     "edition.json": {
@@ -3720,7 +3720,7 @@
       "executable": false
     },
     "src/satchel/billing.ts": {
-      "sha256": "87f05d3aedec0a35646a58537949d6665c5693f5075e3881b2f3c4869586a8f6",
+      "sha256": "4da8be3a39244a991b3673d42f24336676eea0ffbe291b92561733eb0a54be95",
       "executable": false
     },
     "src/satchel/bulk-work.ts": {
@@ -4012,7 +4012,7 @@
       "executable": false
     },
     "src/satchel/invoice-pdf.ts": {
-      "sha256": "0501dc388da4b1712d3ecb0ace8deb4c215d8c976abc43dc8e8deeb5d32f258f",
+      "sha256": "f712d3f9f40d04c3e90479b86460ab08a310f223931128435529ec0c52ab2645",
       "executable": false
     },
     "src/satchel/invoice-qr.ts": {
@@ -4832,7 +4832,7 @@
       "executable": false
     },
     "src/ui/expenses.tsx": {
-      "sha256": "cfffb6e274a248f71f7574ad516e5a020785647399746f4c191f8ff5012fe21c",
+      "sha256": "275021ca6a2b8d49fd46830e03fb6d7f6bc51a6c465422a1800879c84f00b990",
       "executable": false
     },
     "src/ui/fee-agreement.tsx": {
@@ -5324,11 +5324,11 @@
       "executable": false
     },
     "tests/satchel/expenses-journey.test.mjs": {
-      "sha256": "6c495a69252a9d38546058e3d7ebc3cf1b8a8679bb56924e3fec6dd3f50f7488",
+      "sha256": "af7c3059082e0201164a867824ebcae53d6ebaec073ca2b7b220ef4014c34308",
       "executable": false
     },
     "tests/satchel/expenses.test.mjs": {
-      "sha256": "a5945f31c811f50094340576f7bfa2004bebb7bf9f913083faf4715ea845cbdc",
+      "sha256": "4a3d3a60f7bec75fc6c73be8096bbcb24c6f49108b095fc82726264cfe0114be",
       "executable": false
     },
     "tests/satchel/fee-plans-journey.test.mjs": {

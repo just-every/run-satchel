@@ -90,6 +90,12 @@ for(const width of [390])test(`TIME-006 reconcile a receipt-backed expense, appr
   await released.getByLabel('Markup review reference').fill('Counsel reviewed the revised engagement expense schedule');
   await released.getByRole('button',{name:'Approve markup',exact:true}).click();
   await released.getByText('Approved markup: $2.50 (2%)',{exact:false}).waitFor();
+  await released.getByText('Revise expense markup',{exact:true}).click();
+  await released.getByLabel('Markup percentage').fill('0');
+  await released.getByLabel('Markup review reference').fill('Counsel withdrew the markup before rebilling');
+  await released.getByRole('button',{name:'Approve markup',exact:true}).click();
+  await released.getByText('Markup cleared',{exact:false}).waitFor();
+  await unbilled.getByRole('row',{name:/Estate filing advanced and reconciled.*\$125\.00/}).waitFor();
   const [retained]=await Promise.all([page.waitForEvent('download'),pdfLink.click()]);
   assert.deepEqual(await downloadBytes(retained),pdf);
   const retainedCsv=await h.request('/api/satchel/bills/'+issuedBill.id+'/export',undefined,h.owner);

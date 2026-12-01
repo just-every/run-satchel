@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {harness,open} from './harness.mjs';
+import {invoiceTemplate} from './invoice-delivery-fixture.mjs';
+import {scheme} from './invoice-numbering-fixture.mjs';
 import {exemptTaxReview} from './tax-fixture.mjs';
 
 test('TIME-006 native expense receipts, source-charge reconciliation, overhead exclusion and reviewed provenance survive restart and restore',async()=>{
@@ -51,16 +53,25 @@ test('TIME-006 native expense receipts, source-charge reconciliation, overhead e
   assert.equal(audit.records.length,2);
   const record=audit.records.find(event=>event.objectId===updated.id);
   assert.deepEqual([record.matterId,record.revision,record.evidence.record.markup_cents],[m.id,charge.revision,416]);
+  const searchDoor='/entries/'+search.id+'/markup',searchReview={revision:search.revision,reference:'Reviewed registry search terms'};
+  const searchMarkup=await h.json(searchDoor,{...searchReview,rateBps:10000},lawyer);
+  const cleared=await h.json(searchDoor,{...searchReview,priorApprovalId:searchMarkup.id,rateBps:0},lawyer);
+  assert.deepEqual([cleared.originalCostCents,cleared.markupCents],[3000,0]);
   let bill=await h.json(base+'/bills',{title:'Reviewed court and registry costs',date:'2026-10-20',entryIds:[charge.id,search.id]},h.owner);
   assert.deepEqual(bill.snapshot.lines.map(l=>[l.expense.category,l.expense.accountingCode]),[['advanced_cost','Advanced client costs'],['client_disbursement','Advanced client costs']]);
-  assert.deepEqual(bill.snapshot.lines.map(l=>[l.amountCents,l.expenseMarkup?.id,l.billedMarkupCents]),[[12916,updated.id,416],[3000,undefined,undefined]]);
+  assert.deepEqual(bill.snapshot.lines.map(l=>[l.amountCents,l.expenseMarkup?.id,l.billedMarkupCents]),[[12916,updated.id,416],[3000,cleared.id,0]]);
   await h.json(markupDoor,{...approval,priorApprovalId:updated.id,rateBps:0},lawyer,409);
   bill=await h.json('/bills/'+bill.id+'/approve',{revision:bill.revision,reviewNote:'Compared original receipts and accounting references',taxReviewId:await exemptTaxReview(h,'/bills/'+bill.id+'/approve')},h.owner);
   const exported=await(await h.request('/api/satchel/bills/'+bill.id+'/export',undefined,h.owner)).text();assert.ok(exported.includes('Court receipt 8841'));assert.ok(exported.includes('InfoTrack imported report'));
   assert.equal((await h.json(base+'/billing',undefined,h.owner)).entries.filter(e=>e.expense?.sourceId==='search-19').length,1);
   const otherBase='/matters/'+other.id;
+  await h.json('/invoice-numbering',scheme(),h.owner);
+  const template=await h.json('/invoice-templates',invoiceTemplate(null,{layout:'summary',includeTrustBalance:false}),h.owner);
+  await h.json(otherBase+'/invoice-template',{templateId:template.id,previousId:null,reason:'Reviewed summary template for the client'},h.owner);
+  await h.json('/ledes/codes',{kind:'expense',code:'E999',label:'Other expense'},h.owner);
   await h.json(otherBase+'/ledes-guideline',{clientLedesId:'PINE',lawFirmId:'FIRM-TEST',requireTask:false,requireActivity:false,requireExpense:false,narrativeMin:0,bannedPhrases:[],maxRates:{},incrementMinutes:0,note:'Reviewed synthetic billing guideline'},h.owner);
-  const courier=await h.json(otherBase+'/entries',{...pair,description:'Courier delivery',amountCents:101,expense:{...pair.expense,sourceId:'courier-001'}},h.owner);
+  const courier=await h.json(otherBase+'/entries',{...pair,description:'Courier delivery',amountCents:101,utbmsExpense:'E999',expense:{...pair.expense,sourceId:'courier-001'}},h.owner);
+  await h.json('/entries/'+courier.id+'/markup',{revision:courier.revision,rateBps:5000,reference:'Different matter'},lawyer,404);
   const courierApproval=await h.json('/entries/'+courier.id+'/markup',{revision:courier.revision,rateBps:5000,reference:'Reviewed courier terms'},h.owner);
   const run=await h.json('/prebill-runs',{title:'Courier prebill',date:'2026-10-21',items:[{matterId:other.id,payer:other.client,periodStart:'2026-10-01',periodEnd:'2026-10-31',arrangement:'hourly',entryIds:[courier.id]}]},h.owner);
   const prebill=run.bills[0],coded=prebill.snapshot.ledes.lines[0];
@@ -69,9 +80,35 @@ test('TIME-006 native expense receipts, source-charge reconciliation, overhead e
   const line=revised.snapshot.lines[0],reviewedCode=revised.snapshot.ledes.lines[0];
   assert.deepEqual([line.expenseMarkup.id,line.expenseMarkup.originalCostCents,line.expenseMarkup.markupCents,line.billedMarkupCents],[courierApproval.id,101,51,25]);
   assert.deepEqual([reviewedCode.unitCostCents,reviewedCode.adjustmentCents,reviewedCode.totalCents],[101,25,126]);
+  const writtenDown=await h.json('/bills/'+prebill.id+'/review',{revision:revised.revision,action:'revise',note:'Waive the markup and 11 cents of the cost',lines:[{sourceId:courier.id,amountCents:90}]},h.owner);
+  const adjustedCode=writtenDown.snapshot.ledes.lines[0];
+  assert.deepEqual([adjustedCode.unitCostCents,adjustedCode.adjustmentCents,adjustedCode.totalCents],[101,-11,90]);
+  const approveDoor='/bills/'+prebill.id+'/approve';
+  const approved=await h.json(approveDoor,{revision:writtenDown.revision,reviewNote:'Reviewed the reduced charge',taxReviewId:await exemptTaxReview(h,approveDoor)},h.owner);
+  await h.json('/invoices/issue',{bills:[{id:approved.id,revision:approved.revision}]},h.owner);
+  const pdfResponse=await h.request('/api/satchel/bills/'+approved.id+'/invoice.pdf',undefined,h.owner);
+  assert.equal(pdfResponse.status,200);
+  const pdf=await pdfResponse.arrayBuffer(),{getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const rendering=getDocument({data:new Uint8Array(pdf.slice(0)),useSystemFonts:false});
+  try{
+   const page=await (await rendering.promise).getPage(1);
+   const invoice=(await page.getTextContent()).items.map(item=>item.str).join(' ');
+   for(const label of ['Original cost of marked-up expenses USD 1.01','Billed cost of marked-up expenses USD 0.90','Expense markup USD 0.00','Total USD 0.90'])assert.ok(invoice.includes(label),label);
+  }finally{await rendering.destroy();}
+  const reducedCsv=await (await h.request('/api/satchel/bills/'+approved.id+'/export',undefined,h.owner)).text();
+  assert.ok(reducedCsv.includes('"Billed markup USD cents","Billed expense cost USD cents"'));
+  assert.ok(reducedCsv.includes(`"${courier.id}","101","5000","51","0","90"`));
   const before=await h.json(base+'/billing',undefined,h.owner);await h.restart();assert.deepEqual(await h.json(base+'/billing',undefined,h.owner),before);
-  restored=await harness();await restored.json('/restore',{archive:await(await h.request('/api/satchel/backup',undefined,h.owner)).text(),confirm:'RESTORE'},restored.owner);
+  restored=await harness();
+  await restored.json(markupDoor,approval,restored.owner,404);
+  await restored.json(base+'/billing',undefined,restored.owner,404);
+  await restored.json('/restore',{archive:await(await h.request('/api/satchel/backup',undefined,h.owner)).text(),confirm:'RESTORE'},restored.owner);
   assert.deepEqual(await restored.json(base+'/billing',undefined,restored.owner),before);
+  assert.deepEqual((await restored.json('/audit?matterId='+m.id+'&action=billing.expense_markup.approved',undefined,restored.owner)).records.find(event=>event.objectId===updated.id),record);
+  const restoredPdf=await restored.request('/api/satchel/bills/'+approved.id+'/invoice.pdf',undefined,restored.owner);
+  assert.equal(restoredPdf.status,200);
+  assert.deepEqual(await restoredPdf.arrayBuffer(),pdf);
+  assert.equal(await (await restored.request('/api/satchel/bills/'+approved.id+'/export',undefined,restored.owner)).text(),reducedCsv);
   assert.equal((await restored.json(base+'/entries',payload,restored.owner)).id,charge.id);
   assert.equal(await(await restored.request('/api/satchel/documents/'+receipt.id+'/file?version=1',undefined,restored.owner)).text(),bytes);
   assert.equal(await(await restored.request('/api/satchel/bills/'+bill.id+'/export',undefined,restored.owner)).text(),exported);

@@ -67,8 +67,8 @@ function artifact(bill: Data) {
    ...s.lines.filter((l:Data)=>l.expense).map((l:Data)=>[l.sourceId,l.expense.category,l.expense.vendor,l.expense.vendorReference,l.expense.accountingCode,l.expense.sourceSystem,l.expense.sourceId]),
   ]:[]),
   ...(s.lines.some((l:Data)=>l.expenseMarkup?.rateBps)?[
-   ['Marked-up expense source id','Original cost USD cents','Approved markup basis points','Approved markup USD cents','Billed markup USD cents'],
-   ...s.lines.filter((l:Data)=>l.expenseMarkup?.rateBps).map((l:Data)=>[l.sourceId,l.expenseMarkup.originalCostCents,l.expenseMarkup.rateBps,l.expenseMarkup.markupCents,l.billedMarkupCents]),
+   ['Marked-up expense source id','Original cost USD cents','Approved markup basis points','Approved markup USD cents','Billed markup USD cents','Billed expense cost USD cents'],
+   ...s.lines.filter((l:Data)=>l.expenseMarkup?.rateBps).map((l:Data)=>[l.sourceId,l.expenseMarkup.originalCostCents,l.expenseMarkup.rateBps,l.expenseMarkup.markupCents,l.billedMarkupCents,l.amountCents-l.billedMarkupCents]),
   ]:[]),
   ...(s.taxReview ? [
    ['SUBTOTAL USD cents',s.subtotalCents],

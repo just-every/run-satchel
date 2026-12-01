@@ -13,7 +13,7 @@ Amounts and rates use whole USD cents: a $250 hourly rate is `25000`; a $42.50 d
 
 Under **Expense provenance**, counsel can open **Approve expense markup** on an unbilled, billable expense. Enter a percentage from 0 to 100 with up to two decimal places and the reference counsel reviewed. Satchel rounds the markup to the nearest cent, with half cents rounded up. To clear an approval before billing, revise it to 0%.
 
-The reviewed bill and issued invoice show the original expense cost and billed markup separately. The selected expense tax treatment applies to their combined billed amount. If an issued invoice is voided and its released expense is edited, review the markup again before rebilling.
+The reviewed bill and issued invoice show the original expense cost and billed markup separately. A prebill write-down reduces the markup first. If it also reduces the original cost, the bill shows the reduced billed cost. The selected expense tax treatment applies to the final billed amount. If an issued invoice is voided and its released expense is edited, approve the markup again to include it on a new bill.
 
 ## Review and export a bill
 
