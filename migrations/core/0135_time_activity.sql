@@ -28,3 +28,5 @@ CREATE TABLE s_time_activity (
 );
 CREATE INDEX s_time_activity_week ON s_time_activity(owner_email,date,status);
 CREATE INDEX s_time_activity_merged ON s_time_activity(merged_into);
+CREATE INDEX s_document_versions_activity ON s_document_versions(created_by,created_at)
+ WHERE created_channel='person' AND content_base64 IS NOT NULL;

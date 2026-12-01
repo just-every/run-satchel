@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8af2c472d2a9e5ca09e1d88b7740f291bcc7848651fd15f97635f892de04c4b3",
+      "sha256": "28613b73e0d6c324a8347b2d4ae9da9e5f513b1620e2006d5b6c1c091f0dc9ac",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fd03cc85b0953a2b26fc867b6ec3875f2628b858b68aa737ab6bc4ea789694b9",
+      "sha256": "e1218737add1cbccc81ef5d2542ee2d7ead6fa87d92b9fd3cbba14e5bc51601d",
       "executable": false
     },
     "DEMO.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "fb360cd33692ac1c5e4ba8bffcf8d754acf539544884707743c4c7ee3838235e",
+      "sha256": "ed484a537dc49f2c9112d9d46ed435bbdb6523b8f76177632526e5fdcd9e49fc",
       "executable": false
     },
     "docs/client-portal.md": {
@@ -272,7 +272,7 @@
       "executable": false
     },
     "docs/time-and-bills.md": {
-      "sha256": "e42e3e2f085393c96f9819d956f290b6489d681d42a4e9028bbcad608838cb8f",
+      "sha256": "525668f6fbc2e6224ae4b9081a0ee0108840303d817a5a8e80c08892c3175732",
       "executable": false
     },
     "edition.json": {
@@ -817,6 +817,10 @@
     },
     "migrations/core/0134_business_retired.sql": {
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
+    "migrations/core/0135_time_activity.sql": {
+      "sha256": "692434c9ae3865f85c3d12202329a292310cd97543bab3020326eb842fb60020",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3660,11 +3664,11 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "00e4d90dcd3be44de2432a62f228f5192440aa1deafb7ff27273d69035440165",
+      "sha256": "3dfbcd60dd33143cf8107856bcbcda86d9b3007b5a7faf84fd70afec74d34231",
       "executable": false
     },
     "src/satchel/appointments.ts": {
-      "sha256": "3318cddb55179b98d2694d9deaa6989318ceb63a51c06d5e47b4ea0c78ec9c82",
+      "sha256": "c86eee40d226b2aef80ac1938b5da649e3bf344afe523ceb12b54c1dbdae1724",
       "executable": false
     },
     "src/satchel/archive-policy.d.mts": {
@@ -4308,7 +4312,7 @@
       "executable": false
     },
     "src/satchel/role-areas.ts": {
-      "sha256": "6ec3bcbf842a387651753d3e0a9e454e0922e5c16b968f3d67b85fedac2160c2",
+      "sha256": "6b2e49ebd9a77ab6aa8e8bc2cfcc27cf96f16a2f2a8bbc06a5e6312da62395b1",
       "executable": false
     },
     "src/satchel/role-doors.ts": {
@@ -4411,6 +4415,10 @@
       "sha256": "34a3cb2242c136543686112e14533efb3907ed406fd0c454ccadc09617797c79",
       "executable": false
     },
+    "src/satchel/time-activity.ts": {
+      "sha256": "66347faf810058c39c93b3f2889d2a5a72448c2afdd309f788db40ef1e2b43ff",
+      "executable": false
+    },
     "src/satchel/timeline.ts": {
       "sha256": "8f81da90a2e327dd552198323075bd3f73009c035303707f5e7dd46d446f8e24",
       "executable": false
@@ -4420,7 +4428,7 @@
       "executable": false
     },
     "src/satchel/timesheets.ts": {
-      "sha256": "36493cfb9885d6100de9f9b9c6c9947c3adc5f47031fffcda7afd4276b893e94",
+      "sha256": "2eb9116b6ce0bf9dfda51e823d5f61571b4e3de5d2ccad596909f46c4d693396",
       "executable": false
     },
     "src/satchel/trust-check-operating.ts": {
@@ -4624,7 +4632,7 @@
       "executable": false
     },
     "src/site/landing/sections/TimeBilling.tsx": {
-      "sha256": "4d388832996fff0af27dca02eeb4d062bacb4620c618e96c4c450e8f141a53fa",
+      "sha256": "25d521d675d7a138fccbf578bf72c7dc3bc90f48524b00a7200a96c670cdae3f",
       "executable": false
     },
     "src/site/landing/sections/Trust.tsx": {
@@ -5076,7 +5084,7 @@
       "executable": false
     },
     "src/ui/timesheet.tsx": {
-      "sha256": "74488a03d04f72542a5975bde3f32b683c1db9d9dcd1487d35066d2a6b33ee85",
+      "sha256": "044cd4068472bf3c8e81a7964ba83d63e42694ca8cf4f8128e0439cda33f1ffd",
       "executable": false
     },
     "src/ui/trust-check-operating.tsx": {
@@ -5692,11 +5700,11 @@
       "executable": false
     },
     "tests/satchel/timesheets-journey.test.mjs": {
-      "sha256": "080b743c0eb3debd5a1516b15c61fef06e4e5adfd33e49c382bb7ebfe4812f53",
+      "sha256": "2da159b90f1b4410729a7702447913070c826171cfef34bff3a22186c04cd4ff",
       "executable": false
     },
     "tests/satchel/timesheets.test.mjs": {
-      "sha256": "46c7dd3830545e54aace47ee11c409cf94d58afe81f72e8dcf854ff392678e1c",
+      "sha256": "e213887fbe41569114422a78ff9aefd3caccb52d80961a97aca53761d42839e4",
       "executable": false
     },
     "tests/satchel/trust-checks-journey.test.mjs": {

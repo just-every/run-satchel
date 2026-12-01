@@ -11,6 +11,14 @@ Open **Time & bills** and check **Current matter**. Everyone assigned to the mat
 
 Amounts and rates use whole USD cents: a $250 hourly rate is `25000`; a $42.50 disbursement is `4250`. A 90-minute entry at `25000` produces $375.00. Time charges round to the nearest cent, with half cents rounded up.
 
+## Draft time from matter activity
+
+In **Weekly timesheet**, choose a week, turn on **Activity suggestions**, then choose **Check for activity**. The queue is private to your account. It includes emails you filed as originals, document versions you saved and completed appointments you organized or attended.
+
+Open the source, check the estimated start and duration, and edit the work description and billability. Merge overlapping suggestions for the same matter and day, or adjust their times. Use **Discard suggestion** to exclude an item. Checking again keeps previous decisions.
+
+Use **Accept to timesheet** to add the reviewed suggestion as a draft. **Post day** or **Submit week** records it for billing. You can turn off suggestions at any time and continue reviewing drafts you already accepted.
+
 ## Review and export a bill
 
 1. Check every entry in **Unbilled work**. Enter **Bill title** and **Bill date**.

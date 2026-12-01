@@ -3,6 +3,75 @@ import {useEffect,useState} from 'react';
 import {api,dollars,Empty,Field,Form,today,type Row,type Run} from './common';
 const hours=(m:number)=>`${Math.floor(m/60)} h ${m%60} min`;
 const time=(iso:string,timeZone:string)=>new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone,timeZoneName:'short'});
+const sourceLabels:Record<string,string>={email:'Filed email',document:'Document',appointment:'Appointment'};
+const inputTime=(iso:string,timeZone:string)=>new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone}).format(new Date(iso));
+
+function ActivityAppointment({source,matterId}:{source:Row;matterId:string}){
+ const [open,setOpen]=useState(false),[appointment,setAppointment]=useState<Row>(),[error,setError]=useState('');
+ useEffect(()=>{
+  if(!open)return;
+  let active=true;
+  api('/matters/'+matterId+'/calendar').then(data=>{
+   if(!active)return;
+   const series=data.appointments.find((a:Row)=>a.id===source.recordId);
+   const occurrence=series?.occurrences.find((o:Row)=>o.index===source.part);
+   if(occurrence)setAppointment({series,occurrence});
+   else setError('Appointment occurrence is unavailable.');
+  }).catch(e=>{if(active)setError(String(e.message));});
+  return()=>{active=false;};
+ },[open,matterId,source.recordId,source.part]);
+ return <details onToggle={e=>setOpen(e.currentTarget.open)}>
+  <summary>Open appointment · {source.name}</summary>
+  {error?<p role="alert">{error}</p>:appointment?<p>{appointment.occurrence.date} · {appointment.occurrence.time} {appointment.series.timezone} · {appointment.series.durationMinutes} min · {appointment.occurrence.status}{appointment.series.location?' · '+appointment.series.location:''}</p>:<p>Opening appointment…</p>}
+ </details>;
+}
+
+function ActivitySources({sources,matterId}:{sources:Row[];matterId:string}){
+ return <ul>{sources.map(source=><li key={source.id}>
+  {!source.name?'Source unavailable or changed':source.href?<a href={source.href}>{sourceLabels[source.kind]} · {source.name}</a>:<ActivityAppointment source={source} matterId={matterId}/>}
+ </li>)}</ul>;
+}
+
+function ActivityQueue({sheet,run,setSheet}:{sheet:Row;run:Run;setSheet:(sheet:Row)=>void}){
+ const {enabled,pending}=sheet.activity as {enabled:boolean;pending:Row[]};
+ const act=(path:string,body:Row,message:string)=>run(async()=>setSheet(await api('/time/activity/'+path,{week:sheet.week.start,...body})),message);
+ return <section aria-label="Activity suggestions">
+  <h3>Activity suggestions</h3>
+  {enabled?<><p>Review your filed emails, document saves and completed appointments for the selected week. Filing and saving times give estimates. Add reviewed time to the timesheet before posting it.</p>
+   <div className="inline"><button type="button" onClick={()=>act('collect',{},'Activity checked')}>Check for activity</button>
+    <button type="button" className="quiet" onClick={()=>act('preference',{enabled:false},'Activity suggestions turned off')}>Turn off activity suggestions</button></div>
+   {!pending.length&&<p>No activity to review for this week.</p>}
+   {pending.map(s=>{
+    const start=Date.parse(s.start),end=start+s.minutes*60_000;
+    const overlaps=pending.filter(other=>other.id!==s.id&&Date.parse(other.start)<end&&Date.parse(other.start)+other.minutes*60_000>start);
+    const mergeable=overlaps.filter(other=>other.matterId===s.matterId&&other.date===s.date&&other.sources.every((r:Row)=>r.name));
+    const available=s.sources.every((r:Row)=>r.name);
+    const review=(body:Row,message:string)=>act(s.id,{revision:s.revision,...body},message);
+    return <article className="record" key={s.id} aria-label={`Suggestion ${s.matterNumber} ${s.description}`}>
+     <strong>{s.matterNumber} · {s.description}</strong>
+     <p>{s.date} · {time(s.start,sheet.timezone)}–{time(new Date(end).toISOString(),sheet.timezone)} · {s.minutes} min</p>
+     <ActivitySources sources={s.sources} matterId={s.matterId}/>
+     {available&&<><Form key={s.revision} label="Save suggestion" submit={b=>review({action:'edit',start:b.start,minutes:Number(b.minutes),description:b.description,billable:b.billable==='on'},'Suggestion saved')}>
+      <Field label="Work description" name="description" value={s.description}/>
+      <div className="inline"><Field label="Start time" name="start" type="time" value={inputTime(s.start,sheet.timezone)}/><Field label="Suggested minutes" name="minutes" type="number" value={s.minutes}/></div>
+      <label className="check"><input type="checkbox" name="billable" defaultChecked={s.billable}/>Billable work</label>
+     </Form>
+     {overlaps.length>0&&<p>{overlaps.length} other {overlaps.length===1?'suggestion overlaps':'suggestions overlap'} this time.</p>}
+     {mergeable.length>0&&<Form label="Merge overlapping time" submit={b=>{
+      const other=mergeable.find(item=>item.id===b.otherId);
+      return review({action:'merge',otherId:other?.id,otherRevision:other?.revision},'Overlapping time merged');
+     }}><Field label="Merge with" name="otherId"><select name="otherId" required defaultValue="">
+      <option value="">Choose a suggestion</option>{mergeable.map(other=><option key={other.id} value={other.id}>{other.sources.map((r:Row)=>r.name).join(', ')} · {other.minutes} min</option>)}
+     </select></Field></Form>}
+     <button type="button" onClick={()=>review({action:'accept'},'Suggestion added to timesheet')}>Accept to timesheet</button> </>}
+     <button type="button" className="quiet" onClick={()=>review({action:'discard'},'Suggestion discarded')}>Discard suggestion</button>
+    </article>;
+   })}
+  </>:<><p>Build a private review queue from your filed emails, document saves and completed appointments.</p>
+   <button type="button" onClick={()=>act('preference',{enabled:true},'Activity suggestions turned on')}>Turn on activity suggestions</button></>}
+ </section>;
+}
+
 export function Timesheet({matterId,actor,run,tick}:{matterId:string;actor:Row;run:Run;tick:number}){
  const [sheet,setSheet]=useState<Row>(),[week,setWeek]=useState(''),[switched,setSwitched]=useState<Row|null>(null),[loaded,setLoaded]=useState('');
  useEffect(()=>{let active=true;api('/time'+(week?'?week='+week:'')).then(s=>{if(active){setSheet(s);setLoaded(week+':'+tick);}}).catch(e=>{if(active)void run(async()=>{throw e;});});return()=>{active=false;};},[week,tick]);
@@ -17,8 +86,10 @@ export function Timesheet({matterId,actor,run,tick}:{matterId:string;actor:Row;r
  <section className="panel"><h2>Weekly timesheet</h2><fieldset className="content" disabled={!ready} aria-busy={!ready}>{!sheet?<p>Opening your timesheet…</p>:<>
   <label>Week of<input type="date" value={week||sheet.week.start} onChange={e=>setWeek(e.target.value)}/></label>
   <p>Week {sheet.week.start} to {sheet.week.end} · {hours(sheet.week.totals.minutes)} · {dollars(sheet.week.totals.billableCents)} billable · times in {sheet.timezone}</p>
+  <ActivityQueue sheet={sheet} run={run} setSheet={setSheet}/>
   {sheet.days.map((day:Row)=><div key={day.date} role="group" aria-label={'Day '+day.date}><h3>{day.date} · {hours(day.totals.minutes)} · {dollars(day.totals.billableCents)} billable</h3>
    {day.drafts.map((d:Row)=><article className="record" key={d.id} aria-label={`Draft ${d.matterNumber} ${d.description}`}><strong>{d.matterNumber} · {d.description}</strong><p>{d.minutes} min{d.billedMinutes!==d.minutes?` (billed ${d.billedMinutes})`:''} · {d.billable?'billable':'nonbillable'} · {d.source} · {d.status}{d.utbmsTask?` · ${d.utbmsTask}`:''}{d.utbmsActivity?` · ${d.utbmsActivity}`:''} · {dollars(d.amountCents)}</p>
+    {d.sources&&<ActivitySources sources={d.sources} matterId={d.matterId}/>}
     {d.status==='draft'&&<><Form key={d.revision} label="Save draft" submit={b=>run(async()=>setSheet(await api('/time/drafts/'+d.id,{revision:d.revision,minutes:Number(b.minutes),utbmsTask:b.utbmsTask,utbmsActivity:b.utbmsActivity,billable:b.billable==='on'})),'Draft saved')}><div className="inline"><Field label="Time spent (min)" name="minutes" type="number" value={d.minutes}/><Field label="UTBMS task" name="utbmsTask" value={d.utbmsTask??''} required={false}/><Field label="UTBMS activity" name="utbmsActivity" value={d.utbmsActivity??''} required={false}/></div><label className="check"><input type="checkbox" name="billable" defaultChecked={d.billable}/>Billable work</label></Form><button type="button" className="quiet" onClick={()=>run(async()=>setSheet(await api('/time/drafts/'+d.id,{revision:d.revision,reject:true})),'Draft rejected')}>Reject draft</button></>}
     {d.status==='rejected'&&<button type="button" className="quiet" onClick={()=>run(async()=>setSheet(await api('/time/drafts/'+d.id,{revision:d.revision,restore:true})),'Draft restored')}>Restore draft</button>}</article>)}
    {day.drafts.some((d:Row)=>d.status==='draft')&&<button type="button" onClick={()=>run(async()=>setSheet(await api('/time/post',{from:day.date,to:day.date})),'Day posted')}>Post day {day.date}</button>}</div>)}

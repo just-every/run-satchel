@@ -11,7 +11,7 @@ const minuteMs=60_000;
 const asIso=(minute:number)=>new Date(minute*minuteMs).toISOString();
 const paddedDate=(day:string,days:number)=>new Date(Date.parse(day)+days*86_400_000).toISOString().slice(0,10);
 const emailFile=(v:Data)=>/\.eml$/i.test(v.name)||v.declared_mime.toLowerCase()==='message/rfc822';
-const noOverlap='This overlaps time already on your timesheet. Adjust or discard the overlapping suggestion.';
+const noOverlap='This overlaps time already on your timesheet or running timer. Adjust or discard the overlapping suggestion.';
 const ownsSource='(s.id=? OR s.merged_into=?)';
 const latestAppointmentChange=`(SELECT c.id FROM s_appointment_changes c
  WHERE c.appointment_id=s.source_id AND c.occurrence=s.source_part ORDER BY c.changed_at DESC,c.id DESC LIMIT 1)`;
@@ -120,8 +120,10 @@ function conflict(actor:Actor,start:number,end:number,excludeDraft:string|null,i
   WHERE s.owner_email=? AND d.status<>'rejected' AND d.id IS NOT ? AND s.start_minute<? AND s.start_minute+d.minutes>?)
   AND (?=0 OR NOT EXISTS(SELECT 1 FROM s_time_drafts d JOIN s_timer_intervals i ON i.id=d.interval_id
    WHERE d.owner_email=? AND d.status<>'rejected' AND unixepoch(i.started_at,'subsec')/60.0<?
-   AND max(unixepoch(i.ended_at,'subsec')/60.0,unixepoch(i.started_at,'subsec')/60.0+d.minutes)>?))`;
- return {sql,params:[actor.email,excludeDraft,end,start,Number(includeTimers),actor.email,end,start]};
+   AND max(unixepoch(i.ended_at,'subsec')/60.0,unixepoch(i.started_at,'subsec')/60.0+d.minutes)>?)
+   AND NOT EXISTS(SELECT 1 FROM s_timer_intervals WHERE owner_email=? AND ended_at IS NULL
+    AND unixepoch(started_at,'subsec')/60.0<?))`;
+ return {sql,params:[actor.email,excludeDraft,end,start,Number(includeTimers),actor.email,end,start,actor.email,end]};
 }
 async function nonoverlap(db:D1Database,actor:Actor,start:number,end:number,excludeDraft:string|null,includeTimers:boolean){
  const q=conflict(actor,start,end,excludeDraft,includeTimers);
@@ -133,6 +135,7 @@ async function nonoverlap(db:D1Database,actor:Actor,start:number,end:number,excl
 // draft and posting a timer recorded while a suggestion was awaiting review.
 export async function activityDraftGuards(db:D1Database,actor:Actor,draft:Data,minutes:number){
  if(draft.activity_id){
+  insist((draft.activity_start+minutes)*minuteMs<=Date.now(),'Review time that has already elapsed');
   return [await checkSources(db,actor,draft.activity_id),
    await nonoverlap(db,actor,draft.activity_start,draft.activity_start+minutes,draft.id,true)];
  }

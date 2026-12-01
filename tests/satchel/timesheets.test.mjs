@@ -233,6 +233,18 @@ test('TIME-002 activity queue is opt-in and private, guards overlapping time, an
   assert.deepEqual((await billing(b)).entries,[]);
   assert.deepEqual((await collect()).activity.pending,[]);
 
+  // If an accepted appointment is cancelled before posting, its draft can
+  // be rejected, and the changed occurrence stays out of later collections.
+  const later=await appointment(a,'Follow-up review',anchor-70*minute,15);
+  sheet=await collect();
+  sheet=await edit(pending(later.id),{action:'accept'});
+  const followUp=sheet.days.find(d=>d.date===day).drafts.find(d=>d.sources?.some(s=>s.recordId===later.id));
+  await h.json(`/appointments/${later.id}/occurrences/0/cancel`,{reason:'Follow-up cancelled after review'},h.owner);
+  await post(h.owner,409);
+  await h.json('/time/drafts/'+followUp.id,{revision:followUp.revision,reject:true},h.owner);
+  assert.equal((await post()).posted,0);
+  assert.deepEqual((await collect()).activity.pending,[]);
+
   assert.deepEqual((await h.json('/time/activity/preference',{enabled:false,week:day},h.owner)).activity,{enabled:false,pending:[]});
   await h.json('/time/activity/collect',{week:day},h.owner,409);
   await h.json('/time/activity/preference',{enabled:true,week:day},h.owner);
