@@ -300,7 +300,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "70f9be7b5c3a90eece280e1613826b3d73f3d05dde4d8f5150125e13ea389c1c",
+      "sha256": "0a9857eb2fcdfc6ea9d178bfee9ec3c30dce59c35a943e53e496d025a2235503",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -817,6 +817,10 @@
     },
     "migrations/core/0134_business_retired.sql": {
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
+    "migrations/core/0135_trial_date_offsets.sql": {
+      "sha256": "6d0a7294d905390e6f906b593ffc582aa9c5b2adefbc087a48f4e0e8c60d0459",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3660,7 +3664,7 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "00e4d90dcd3be44de2432a62f228f5192440aa1deafb7ff27273d69035440165",
+      "sha256": "85205861a7406a45817b534bc8ef0e1f2773550b01812ead0041e6de624ebccd",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -3812,7 +3816,7 @@
       "executable": false
     },
     "src/satchel/deadlines.ts": {
-      "sha256": "7aa828839d951e4433df39c7c88fa0e59b97979487d159f697482a338af95b62",
+      "sha256": "f6c9f9e20d954d5a4507084c94e494a41fec0f26e83859c9382937265fc41476",
       "executable": false
     },
     "src/satchel/document-chronologies.ts": {
@@ -4112,7 +4116,7 @@
       "executable": false
     },
     "src/satchel/matter-update-drafts.ts": {
-      "sha256": "bc076e9724dcd86529f9b2ad5d0fc96c1741a23aef062e2695ae1432ae6bb953",
+      "sha256": "716359cb456fe93f822266057a210e965488ccb025bee7f58f653cd2baab3a3d",
       "executable": false
     },
     "src/satchel/matter-update-followups.ts": {
@@ -4308,7 +4312,7 @@
       "executable": false
     },
     "src/satchel/role-areas.ts": {
-      "sha256": "6ec3bcbf842a387651753d3e0a9e454e0922e5c16b968f3d67b85fedac2160c2",
+      "sha256": "cc8007ff809c2aeadbef052bf154aeffdb07ec5ea4b801997e662342037392e2",
       "executable": false
     },
     "src/satchel/role-doors.ts": {
@@ -4400,7 +4404,7 @@
       "executable": false
     },
     "src/satchel/tasks.ts": {
-      "sha256": "629b5beb10ed07311377a209f273112bf1da3ae391599af4b4ae17d29dbbf130",
+      "sha256": "ff8c1095d6ee0b6c885d274f4f03ffdc38b1a447552bb14a2e9979b4f18095ef",
       "executable": false
     },
     "src/satchel/tax-reviews.ts": {
@@ -4792,7 +4796,7 @@
       "executable": false
     },
     "src/ui/deadlines.tsx": {
-      "sha256": "61956d0b2b0a48490a72cbde3febf1d25e6d8bd73c4f35065e806ef6df8b0702",
+      "sha256": "5cc0c147e62ba10c80914363d11a9c0545b1330d9d6061114d532d570b0cb9c5",
       "executable": false
     },
     "src/ui/document-chronologies.tsx": {
@@ -5168,7 +5172,7 @@
       "executable": false
     },
     "tests/satchel/agenda.test.mjs": {
-      "sha256": "629b68e7c14af30fdfdc8b0caaf9099d95fba86428c5486739f6cd6d61907aea",
+      "sha256": "f2d62c9b438c738da75871d4069162771a3c600b9f0c051ed0df40beeb252839",
       "executable": false
     },
     "tests/satchel/agent-execution-browser.mjs": {

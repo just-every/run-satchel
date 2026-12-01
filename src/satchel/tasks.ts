@@ -48,6 +48,7 @@ export async function createTask(db: D1Database, actor: Actor, matterId: string,
  insist(priorities.includes(priority), 'Choose low, normal, high or urgent'); insist(recurrences.includes(recurrence), 'Choose none, daily, weekly or monthly');
  const deadline = body.deadlineId ? await visibleDeadline(db, actor, text(body.deadlineId, 'Legal date', 100)) : null;
  insist(!deadline || deadline.matter_id === m.id, 'Legal date not found', 404);
+ insist(!deadline || deadline.status !== 'superseded', 'Choose a legal date that has not been superseded', 409);
  insist(!deadline || !body.dueDate, 'A task linked to a legal date takes its date from that deadline');
  const due = body.dueDate ? calendarDate(body.dueDate) : null;
  insist(recurrence === 'none' || due, 'A recurring task needs its own due date');
@@ -59,6 +60,7 @@ export async function createTask(db: D1Database, actor: Actor, matterId: string,
  for (const p of prerequisites) insist(await stmt(db, 'SELECT 1 FROM s_tasks WHERE id=? AND matter_id=?', p, m.id).first(), 'Prerequisite not found', 404);
  const t = { id: id(), title: text(body.title, 'Task title', 300) };
  await atomic(db, actor, [...matterGuard(db, actor, m.id), ...(owner ? fence(db, sees, owner, m.id) : []),
+  ...(deadline ? fence(db, "EXISTS(SELECT 1 FROM s_deadlines WHERE id=? AND status<>'superseded')", deadline.id) : []),
   stmt(db, 'INSERT INTO s_tasks(id,matter_id,parent_id,title,priority,due_date,deadline_id,owner_email,recurrence,series_id,status,revision,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', t.id, m.id, parent?.id ?? null, t.title, priority, due, deadline?.id ?? null, owner, recurrence, t.id, 'open', id(), actor.email, now()),
   ...prerequisites.map(p => stmt(db, 'INSERT INTO s_task_dependencies VALUES(?,?)', t.id, p)),
   event(db, actor, t.id, 'created', { owner, priority, due, deadlineId: deadline?.id ?? null, prerequisites, parentId: parent?.id ?? null, recurrence }),

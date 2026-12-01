@@ -110,7 +110,7 @@ import {createWorkflow,editWorkflow,listWorkflows,rollout,rolloutPreview} from '
 import {approveWorkflow,matterWorkflows,previewWorkflow,receiveDocumentRequest,restartRun,stopRun} from './workflow-runs';
 import {addEntry,listBilling,prepareBill,approveBill,exportBill,voidBill,correctBill} from './billing';
 import {listDocuments,saveDocument,documentFile} from './documents';
-import {listDeadlines,proposeDeadline,confirmDeadline,completeDeadline} from './deadlines';
+import {listDeadlines,proposeDeadline,confirmDeadline,completeDeadline,previewTrialMove,approveTrialMove} from './deadlines';
 import {propose,decideProposal} from './proposals';
 import {agentControls,approveAgentAgreement,createDelegation,revokeDelegation,withdrawAgreement} from './agent-authority';
 import {agentContext,agentMatterContext,previewAgentContext} from './agent-context';
@@ -475,6 +475,8 @@ api.get('/api/satchel/matters/:id/deadlines',as((a,c)=>listDeadlines(db(c),a,par
 api.post('/api/satchel/matters/:id/deadlines',as(async(a,c)=>proposeDeadline(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/deadlines/:id/confirm',as(async(a,c)=>confirmDeadline(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/deadlines/:id/complete',as(async(a,c)=>completeDeadline(db(c),a,param(c),await body(c))));
+api.post('/api/satchel/deadlines/:id/trial-move/preview',as(async(a,c)=>previewTrialMove(db(c),a,param(c),await body(c))));
+api.post('/api/satchel/deadlines/:id/trial-move/approve',as(async(a,c)=>approveTrialMove(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/deadlines/:id/reminders',as((a,c)=>reminderState(db(c),a,param(c))));
 api.post('/api/satchel/deadlines/:id/reminders',as(async(a,c)=>scheduleReminder(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/reminders/:id/acknowledge',as((a,c)=>acknowledgeReminder(db(c),a,param(c))));
