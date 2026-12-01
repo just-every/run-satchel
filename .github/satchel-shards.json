@@ -17,6 +17,7 @@
     "workload-journey.test.mjs"
   ],
   [
+    "matter-evidence.test.mjs",
     "providers.test.mjs"
   ],
   [

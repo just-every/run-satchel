@@ -1,6 +1,7 @@
 import {beginUploads,uploadState,uploadPart,completeUpload,cancelUpload,reviewUpload as reviewDocumentUpload} from './document-uploads';
 import {invoiceWriteoffHistory,reverseInvoiceWriteoff} from './invoice-writeoff-reversal';
 import {documentTextCitation} from './document-text-index';
+import {acceptEvidence,acceptedEvidenceSource,matterEvidencePlan,saveEvidenceItem} from './matter-evidence';
 import {bindBusinessAgent} from './team';
 import {collectionsState,startCollection,collectionAction,runCollection} from './collections';
 import {migrationAction,migrationState,matterMigration} from './migration';
@@ -414,6 +415,11 @@ api.post('/api/satchel/ledes/timekeepers',as(async(a,c)=>saveTimekeeper(db(c),a,
 api.get('/api/satchel/matters/:id/ledes',as((a,c)=>matterLedes(db(c),a,param(c))));
 api.post('/api/satchel/matters/:id/ledes-guideline',as(async(a,c)=>saveGuideline(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/matters/:id/matter-updates',as((a,c)=>matterUpdateState(db(c),a,param(c))));
+api.get('/api/satchel/matters/:id/evidence-plan',as((a,c)=>matterEvidencePlan(db(c),a,param(c))));
+api.post('/api/satchel/matters/:id/evidence-plan',as(async(a,c)=>saveEvidenceItem(db(c),a,param(c),await body(c))));
+api.post('/api/satchel/matters/:id/evidence-plan/:itemId/edit',as(async(a,c)=>saveEvidenceItem(db(c),a,param(c),await body(c),param(c,'itemId'))));
+api.post('/api/satchel/matters/:id/evidence-plan/:itemId/accept',as(async(a,c)=>acceptEvidence(db(c),a,param(c),param(c,'itemId'),await body(c))));
+api.get('/api/satchel/matters/:id/evidence-plan/:itemId/source',as((a,c)=>acceptedEvidenceSource(db(c),a,param(c),param(c,'itemId'),c.req.query('format')==='json')));
 api.post('/api/satchel/matters/:id/matter-updates/generate',as(async(a,c)=>generateMatterUpdate(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/matter-updates/:id/edit',as(async(a,c)=>editMatterUpdate(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/matter-updates/:id/approve',as(async(a,c)=>approveMatterUpdate(db(c),a,param(c),await body(c))));

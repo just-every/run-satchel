@@ -6,9 +6,13 @@ import {recoverIntakeUploads} from './intake-files';
 import {stmt} from './model';
 import {createHash} from 'node:crypto';
 import {createPortability,readArchive,type LaterJournal} from '@runeditrun/rer/modules/portability';
+import {workerMigrations} from '@runeditrun/rer/modules/portability/worker-history';
 import policy from './archive-policy.mjs';
 import {atomic,audit,human,insist,need,text,type Actor,type Data} from './model';
-const serviceFor=(db:D1Database,originals:R2Bucket)=>createPortability({db,buckets:{originals,matterOriginals:originals},policy});
+const serviceFor=(db:D1Database,originals:R2Bucket)=>createPortability({
+ db,buckets:{originals,matterOriginals:originals},policy,
+ migrations:async()=>workerMigrations(db,policy,(await import('virtual:rer-legacy-migration-evidence')).default),
+});
 export async function backup(db:D1Database,actor:Actor,originals:R2Bucket) {
  human(actor);need(actor,'owner');await requireWholeFirmWallAccess(db,actor);
  await recoverDocumentUploads({DB:db,ORIGINALS:originals});

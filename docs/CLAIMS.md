@@ -136,7 +136,7 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | MOVE-006 | Migrate Filevine completely | missing |
 | MOVE-007 | Migrate Eve work and source references | missing |
 | MOVE-008 | Prove finance and authority at cutover | partial |
-| AGENT-001 | Build evidence-closed matter plans | missing |
+| AGENT-001 | Build evidence-closed matter plans | partial |
 | AGENT-002 | Chase authorized evidence to acceptance | partial |
 | AGENT-003 | Explain deadline changes before propagation | partial |
 | AGENT-004 | Draft substantive work with verified sources | missing |

@@ -21,6 +21,7 @@ export const areaRules:[RegExp,string[]][]=[
  rule('/portal/matters/'+seg+'/replenishments',open),
  rule('/portal/matters/'+seg+'/trust-statements',open),
  rule('/(matters/'+seg+'/matter-updates(?:/generate)?|matter-updates/'+seg+'/(edit|approve)|matter-update-promises/'+seg+'/fulfil|matter-update-replies/'+seg+'/complete)',['contacts','documents','billing']),
+ rule('/matters/'+seg+'/evidence-plan(?:/'+seg+'/(?:edit|accept|source))?',['documents']),
  rule('/(portal/matters/'+seg+'/updates|portal/matter-updates/'+seg+'/replies)',open),
  rule('/production-shares/'+seg+'/recall',['documents']),
  rule('/production-shares/'+seg+'(/file)?',open),
