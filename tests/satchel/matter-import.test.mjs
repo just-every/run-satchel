@@ -1,6 +1,8 @@
 import {proveMyCaseMove,proveMyCaseHistoryMove} from './mycase-migration-flow.mjs';
 import {proveSmokeballMove} from './smokeball-migration-flow.mjs';
 import {proveWholeFirmMove,proveMoveRefusals} from './migration-flow.mjs';
+import {applyMove,clioTrustControls,commitMove,setupMove} from './migration-fixture.mjs';
+import {designate} from './trust-fixture.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -100,5 +102,57 @@ test('matter import requires principal authority and exact fresh human clearance
     assert.ok(collisionPlan.diagnostics.some(item => item.code === 'NUMBER_TAKEN'));
     await h.json('/matter-import/commit', { ...body, csv: collision, fingerprint: collisionPlan.fingerprint, sourceId: 'another-source' }, h.owner, 409);
     await proveMoveRefusals(h,lawyer);
+  } finally { await h.close(); }
+});
+
+test('MOVE-008 blocks Clio cutover on offsetting trust differences and signs the corrected controls', async () => {
+  const h = await harness();
+  try {
+    const snapshot = await setupMove(h);
+    snapshot.clientRepairs['missing-client']='client-1';
+    await designate(h);
+    const opening = await applyMove(h,snapshot,await commitMove(h,snapshot));
+    const delta = {...snapshot,phase:'delta',previousFingerprint:opening.job.fingerprint,extractedAt:'2020-04-04T12:00:00.000Z',files:[],
+      datasets:Object.fromEntries(Object.entries(snapshot.datasets).map(([kind,csv])=>[kind,csv.split('\r\n')[0]+'\r\n'])),
+      trustControls:clioTrustControls(snapshot.trustAccountId,1250)};
+    const mismatched = await commitMove(h,delta);
+    assert.equal(mismatched.job.state,'completed');
+    const before = await h.json('/migration/reconcile',{id:mismatched.job.id},h.owner);
+    assert.equal(before.report.sourceBalances.trustCents,450004);
+    assert.deepEqual(before.report.nativeBalances,before.report.sourceBalances);
+    assert.deepEqual(before.report.trustRows.map(r=>[r.clientId,r.matterId,r.bankAccountId,r.sourceCents,r.nativeCents,r.differenceCents,r.sourceReference]),[
+      ['client-1','matter-1',snapshot.trustAccountId,151251,150001,-1250,'Final Clio trust report page 1'],
+      ['client-2','matter-2',snapshot.trustAccountId,298753,300003,1250,'Final Clio trust report page 2'],
+    ]);
+    assert.equal(before.report.gaps.length,2);
+    const sign=(job,fingerprint,status=200)=>h.json('/migration/cutover',{id:job.job.id,fingerprint,confirmed:true,declaration:'Reviewed the cumulative Clio trust report.'},h.owner,status);
+    const blocked=await sign(mismatched,before.fingerprint,409);
+    assert.match(JSON.stringify(blocked),/Reconcile every count, balance, file and coverage gap/);
+    assert.equal((await h.json('/migration/status',{id:mismatched.job.id},h.owner)).cutover,null);
+
+    const otherBank=await h.json('/trust/accounts',{name:'Synthetic Satchel second bank',kind:'trust',bankReference:'Source bank ending 5678'},h.owner);
+    const misallocated=await commitMove(h,{...delta,previousFingerprint:mismatched.job.fingerprint,
+      trustControls:clioTrustControls(snapshot.trustAccountId).replace(snapshot.trustAccountId,otherBank.id)});
+    const bankCheck=await h.json('/migration/reconcile',{id:misallocated.job.id},h.owner);
+    assert.equal(bankCheck.report.gaps.length,2);
+    assert.ok(bankCheck.report.trustRows.some(r=>r.bankAccountId===otherBank.id&&r.nativeCents===null&&r.sourceReference==='Final Clio trust report page 1'));
+    assert.ok(bankCheck.report.trustRows.some(r=>r.matterId==='matter-1'&&r.bankAccountId===snapshot.trustAccountId&&r.sourceCents===null));
+    await sign(misallocated,bankCheck.fingerprint,409);
+
+    const corrected=await commitMove(h,{...delta,previousFingerprint:misallocated.job.fingerprint,extractedAt:'2020-04-05T12:00:00.000Z',
+      trustControls:clioTrustControls(snapshot.trustAccountId,0,'Corrected Clio trust report')});
+    const after=await h.json('/migration/reconcile',{id:corrected.job.id},h.owner);
+    assert.notEqual(after.fingerprint,before.fingerprint);
+    assert.notEqual(after.report.trustControlDigest,before.report.trustControlDigest);
+    assert.deepEqual(after.report.gaps,[]);
+    assert.deepEqual(after.report.trustRows.map(r=>[r.ledgerId,r.nativeCents,r.differenceCents,r.sourceReference]),[
+      [before.report.trustRows[0].ledgerId,150001,0,'Corrected Clio trust report page 1'],
+      [before.report.trustRows[1].ledgerId,300003,0,'Corrected Clio trust report page 2'],
+    ]);
+    await sign(corrected,before.fingerprint,409);
+    const signed=await sign(corrected,after.fingerprint);
+    assert.equal(signed.cutover.signed_by,snapshot.staff['staff-1']);
+    assert.equal(signed.cutover.report_digest,after.fingerprint);
+    assert.deepEqual(JSON.parse(signed.cutover.report_json).trustRows,after.report.trustRows);
   } finally { await h.close(); }
 });

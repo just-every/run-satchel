@@ -49,3 +49,9 @@ export async function applyMove(h,p,job,options={}){
  return state;
 }
 export const commitMove=async(h,p,approval={})=>{const preview=await h.json('/migration/preview',{package:p},h.owner);return h.json('/migration/commit',{package:p,fingerprint:preview.fingerprint,...approval},h.owner);};
+
+export const clioTrustControls=(bankAccountId,offset=0,report='Final Clio trust report')=>csvRows(
+ ['client_id','matter_id','trust_account_id','balance_cents','source_reference'],
+ [['client-1','matter-1',bankAccountId,150001+offset,report+' page 1'],
+  ['client-2','matter-2',bankAccountId,300003-offset,report+' page 2']]
+);
