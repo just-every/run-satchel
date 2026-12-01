@@ -4,6 +4,7 @@ import {proveWholeFirmMove,proveMoveRefusals} from './migration-flow.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { harness, open } from './harness.mjs';
 
 const importLawyer=['import-lawyer','example.test'].join('@');
@@ -101,4 +102,141 @@ test('matter import requires principal authority and exact fresh human clearance
     await h.json('/matter-import/commit', { ...body, csv: collision, fingerprint: collisionPlan.fingerprint, sourceId: 'another-source' }, h.owner, 409);
     await proveMoveRefusals(h,lawyer);
   } finally { await h.close(); }
+});
+
+test('MOVE-005 PracticePanther Matters CSV applies valid rows through human review and keeps replay and provenance firm-scoped', async () => {
+  const h = await harness(), other = await harness({ bindings: { OWNER_EMAIL: ['second-principal', 'example.test'].join('@') } });
+  let restored;
+  try {
+    const source = 'practicepanther', filename = 'practicepanther-matters.csv';
+    const csv = '\uFEFF' + (await readFile(new URL('../../fixtures/' + filename, import.meta.url), 'utf8')).replaceAll('\n', '\r\n');
+    const input = { source, filename, csv };
+    // Clio's source ID can match a PracticePanther number and represents a distinct record.
+    const clioCsv = 'id,display_number,description,client,adverse_party\nPP-0041,CL-007,Clio matter,Northwood Press,Riverside LLC\n';
+    const clio = await preview(h, clioCsv);
+    await commit(h, clio, clio.rows[0], { csv: clioCsv });
+
+    const plan = await h.json('/matter-import/preview', input, h.owner);
+    assert.equal(plan.summary.total, 18);
+    assert.equal(plan.summary.pending, 12);
+    assert.deepEqual(plan.diagnostics.filter(d => d.line).map(d => [d.code, d.line]).sort(), [
+      ['DUPLICATE_NUMBER', 19], ['DUPLICATE_ROW', 14], ['INVALID_DATE', 17],
+      ['INVALID_FIELD', 15], ['UNSUPPORTED_STATUS', 16],
+    ]);
+    assert.deepEqual(plan.summary.ignoredColumns, ['Closed Date', 'Matter Tags']);
+    assert.ok(plan.diagnostics.some(d => d.code === 'UNMAPPED_COLUMNS' && d.message.includes('Closed Date')));
+    const before = await h.json('/state', undefined, h.owner);
+    assert.equal(before.matters.length, 1, 'Preview made no product writes');
+    assert.equal((await h.json('/matter-import', undefined, h.owner)).imports.length, 1);
+
+    const adverse = 'Bell Orchard Holdings', reviewNote = 'Principal reviewed source matter and recorded conflict clearance.';
+    const commitInput = { ...input, fingerprint: plan.fingerprint, confirmed: true, adverse, reviewNote };
+    const first = plan.rows[0];
+    assert.equal(first.title, 'Lease review, phase "A"');
+    assert.equal(first.client, 'Mélo & Sons, LLC');
+    const search = await h.json('/conflicts', { client: first.client, adverse }, h.owner);
+    const firstCommit = { ...commitInput, sourceId: first.sourceId, conflictId: search.id };
+    await h.json('/matter-import/commit', { ...firstCommit, adverse: 'Wrong party' }, h.owner, 409);
+    await h.json('/matter-import/commit', { ...firstCommit, confirmed: false }, h.owner, 400);
+    await h.json('/matter-import/commit', { ...firstCommit, sourceId: 'PP-0053' }, h.owner, 409);
+    await h.json('/matter-import/commit', { ...firstCommit, sourceId: 'PP-0056' }, h.owner, 409);
+    await h.json('/matter-import/commit', firstCommit, other.owner, 401);
+    await other.json('/matter-import/commit', firstCommit, other.owner, 409);
+    await other.json('/matter-import/preview', input, h.owner, 401);
+
+    const imported = [];
+    for (const row of plan.rows.filter(row => row.status === 'pending')) {
+      const conflict = row === first ? search : await h.json('/conflicts', { client: row.client, adverse }, h.owner);
+      const result = await h.json('/matter-import/commit', { ...commitInput, sourceId: row.sourceId, conflictId: conflict.id }, h.owner);
+      assert.equal(result.matter.matter_number, row.number);
+      assert.equal(result.matter.title, row.title);
+      assert.equal(result.matter.client, row.client);
+      assert.equal(result.matter.adverse, adverse);
+      assert.equal(result.matter.lifecycle_status, row.sourceStatus);
+      if (row.openedDate) assert.equal(result.matter.opened_at, row.openedDate + 'T12:00:00.000Z');
+      imported.push(result.matter);
+    }
+    assert.equal(imported[0].opened_at, '2024-02-29T12:00:00.000Z');
+    assert.equal(imported[2].lifecycle_status, 'closed');
+    assert.equal(plan.rows[2].closedDate, '2025-01-14');
+
+    const replay = await h.json('/matter-import/preview', input, h.owner);
+    assert.equal(replay.summary.imported, 12);
+    assert.equal(replay.summary.pending, 0);
+    for (const [index, row] of replay.rows.filter(row => row.status === 'imported').entries()) {
+      const result = await h.json('/matter-import/resume', { ...input, fingerprint: replay.fingerprint, sourceId: row.sourceId }, h.owner);
+      assert.equal(result.replayed, true);
+      assert.equal(result.matter.id, imported[index].id);
+    }
+    assert.equal((await h.json('/state', undefined, h.owner)).matters.length, 13);
+    const changed = await h.json('/matter-import/preview', { ...input, csv: csv.replace('North Fen Studio', 'Different client') }, h.owner);
+    assert.ok(changed.diagnostics.some(d => d.code === 'SOURCE_CHANGED' && d.line === 4));
+    const status = { fingerprint: plan.fingerprint };
+    const journal = await h.json('/matter-import/status', status, h.owner);
+    assert.equal(journal.rows.length, 12);
+    assert.equal(journal.rows[0].source_system, source);
+    assert.equal(JSON.parse(journal.rows[0].source_json)['Matter Tags'], 'Property, Commercial');
+    assert.equal(JSON.parse(journal.rows[2].source_json)['Closed Date'], '01/14/2025');
+    assert.equal(Buffer.from(journal.original.original_base64, 'base64').toString('utf8'), csv);
+    assert.equal(journal.original.sha256, createHash('sha256').update(csv).digest('hex'));
+
+    await other.json('/matter-import/status', status, other.owner, 404);
+    assert.equal((await other.json('/matter-import', undefined, other.owner)).imports.length, 0);
+    assert.equal((await other.json('/state', undefined, other.owner)).matters.length, 0);
+    const sameNumber = await other.json('/matter-import/preview', {
+      source, csv: 'Matter Number,Matter Name,Contact,Status\nPP-0041,Independent matter,Other Firm Client,Open\n',
+    }, other.owner);
+    assert.equal(sameNumber.rows[0].status, 'pending');
+
+    const address = { line1: '200 Park Avenue', city: 'New York', state: 'NY', zip: '10166' };
+    await h.json('/firm', { settings: {
+      name: 'Test Legal Firm', email: 'office@example.test', phone: '212-555-0100', address, timezone: 'America/New_York',
+      billing: { defaultRateCents: 25000, incrementMinutes: 6, paymentTermsDays: 30 },
+      fiscal: { yearStartMonth: 1, basis: 'cash' }, offices: [{ name: 'Main', phone: '212-555-0100', timezone: 'America/New_York', address }],
+      practiceAreas: [{ code: 'LIT', name: 'Litigation' }],
+    } }, h.owner);
+    const grid = {
+      source, filename: 'matters-grid.csv',
+      csv: 'Matter,Contact,Number,Status,Matter ID,Opened Date,Closed Date,Matter Summary\n1- Name - with separator,Blue Finch Press,1,Closed,grid-matter-1,7/30/2020,10/21/2024,Retained summary\n',
+    };
+    const gridPlan = await h.json('/matter-import/preview', grid, h.owner);
+    const gridRow = gridPlan.rows[0];
+    assert.equal(gridRow.sourceId, 'grid-matter-1');
+    assert.equal(gridRow.number, '1');
+    assert.equal(gridRow.title, 'Name - with separator');
+    assert.deepEqual(gridPlan.summary.ignoredColumns, ['Closed Date', 'Matter Summary']);
+    const gridSearch = await h.json('/conflicts', { client: gridRow.client, adverse }, h.owner);
+    const gridCommit = {
+      ...grid, fingerprint: gridPlan.fingerprint, sourceId: gridRow.sourceId,
+      adverse, confirmed: true, reviewNote, conflictId: gridSearch.id,
+    };
+    const gridMatter = (await h.json('/matter-import/commit', gridCommit, h.owner)).matter;
+    assert.equal(gridMatter.opened_at, '2020-07-30T16:00:00.000Z');
+    const report = await h.json('/reports?from=2020-07-30&to=2020-07-30', undefined, h.owner);
+    assert.deepEqual(report.dashboards.find(d => d.id === 'status').rows.map(row => [row.matterId, row.date]), [[gridMatter.id, '2020-07-30']]);
+    const renumbered = grid.csv.replace('1- Name', '2- Name').replace(',1,Closed', ',2,Closed');
+    const renumberedPlan = await h.json('/matter-import/preview', { ...grid, csv: renumbered }, h.owner);
+    assert.ok(renumberedPlan.diagnostics.some(d => d.code === 'SOURCE_CHANGED' && d.line === 2));
+    const duplicateId = await h.json('/matter-import/preview', { ...grid, csv: grid.csv + renumbered.split('\n')[1] + '\n' }, h.owner);
+    assert.equal(duplicateId.summary.pending, 0);
+    assert.ok(duplicateId.diagnostics.some(d => d.code === 'DUPLICATE_ID' && d.line === 3));
+
+    restored = await harness();
+    await restored.json('/restore', { archive: await archive(h), confirm: 'RESTORE' }, restored.owner);
+    assert.deepEqual(await restored.json('/matter-import/status', status, restored.owner), journal);
+    assert.equal((await restored.json('/matter-import/resume', gridCommit, restored.owner)).matter.id, gridMatter.id);
+
+    await h.json('/team', { email: importLawyer, name: 'Import custodian', role: 'lawyer' }, h.owner);
+    await h.json('/team/invite', { email: importLawyer }, h.owner);
+    const custodian = await h.login(importLawyer);
+    const wall = await h.json('/matters/' + gridMatter.id + '/wall', { custodianEmail: importLawyer, members: [], reason: 'Restrict imported matter' }, h.owner);
+    await h.json('/matter-import', undefined, h.owner, 403);
+    await h.json('/matter-import/preview', grid, h.owner, 403);
+    await h.json('/matter-import/status', { fingerprint: gridPlan.fingerprint }, h.owner, 403);
+    await h.json('/matter-import/resume', gridCommit, h.owner, 403);
+    const request = await h.json('/ethical-walls/' + wall.id + '/requests', { reason: 'Temporary access to this matter' }, h.owner);
+    await h.json('/wall-requests/' + request.id + '/decide', { approve: true, note: 'Temporary read approved', minutes: 30 }, custodian);
+    assert.equal((await h.json('/matters/' + gridMatter.id, undefined, h.owner)).matter.id, gridMatter.id);
+    await h.json('/matter-import/status', { fingerprint: gridPlan.fingerprint }, h.owner, 403);
+  } finally { await restored?.close(); await other.close(); await h.close(); }
 });

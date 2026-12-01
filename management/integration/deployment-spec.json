@@ -784,6 +784,12 @@
       "name": "0134_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0135_matter_import_source.sql",
+      "sha256": "537b1b683d048283432d2e703fdef0f5ef4ee6dfdc583a0f054304b274576e91",
+      "sql": "-- Keep source identities independent while allowing older archives to restore\n-- their Clio journal into its original table.\nCREATE TABLE s_practicepanther_matter_import_rows (\n source_id TEXT PRIMARY KEY NOT NULL,\n source_digest TEXT NOT NULL,\n source_number TEXT NOT NULL UNIQUE,\n matter_id TEXT NOT NULL UNIQUE REFERENCES s_matters(id),\n fingerprint TEXT NOT NULL REFERENCES s_matter_import_files(fingerprint),\n source_line INTEGER NOT NULL,\n source_json TEXT NOT NULL,\n conflict_id TEXT NOT NULL UNIQUE REFERENCES s_conflicts(id),\n review_note TEXT NOT NULL,\n reviewed_by TEXT NOT NULL,\n imported_at TEXT NOT NULL\n);\nCREATE INDEX s_practicepanther_matter_import_file ON s_practicepanther_matter_import_rows(fingerprint);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

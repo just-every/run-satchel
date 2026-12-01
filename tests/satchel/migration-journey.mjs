@@ -6,6 +6,40 @@ import {designate} from './trust-fixture.mjs';
 import {invoiceTemplate,setupInvoicePayers} from './invoice-delivery-fixture.mjs';
 const form=(scope,name)=>scope.locator('form',{has:(typeof scope.page==='function'?scope.page():scope).getByRole('button',{name,exact:true})});
 const tab=async(page,name)=>{await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{level:1,name,exact:true}).waitFor();};
+
+export async function provePracticePantherMoveInUi(h, page, shot) {
+  await tab(page, 'Move in');
+  const source = page.getByRole('combobox', { name: 'Matter CSV source', exact: true });
+  await source.selectOption('practicepanther');
+  const panel = page.locator('section.panel').filter({ has: page.getByRole('heading', { name: 'PracticePanther matters', exact: true }) });
+  const fixture = await readFile(new URL('../../fixtures/practicepanther-matters.csv', import.meta.url));
+  await panel.getByLabel('Matters CSV', { exact: true }).setInputFiles({ name: 'practicepanther-matters.csv', mimeType: 'text/csv', buffer: fixture });
+  await panel.getByRole('button', { name: 'Preview matters', exact: true }).click();
+  await panel.getByText('0 already imported · 12 pending · 18 source rows', { exact: true }).waitFor();
+  await panel.getByText('Columns retained in provenance only: Closed Date, Matter Tags', { exact: true }).waitFor();
+  await panel.getByText(/Source close date 2025-01-14 \(retained in provenance\)/).waitFor();
+  await panel.getByRole('alert').filter({ hasText: 'Close' }).first().waitFor();
+  assert.equal(await panel.getByRole('button', { name: 'Search conflicts for PP-0056', exact: true }).count(), 0);
+  await shot('practicepanther-preview');
+  await panel.getByLabel('Adverse party for PP-0041', { exact: true }).fill('Bell Orchard Holdings');
+  await panel.getByRole('button', { name: 'Search conflicts for PP-0041', exact: true }).click();
+  const review = form(panel, 'Import reviewed matter PP-0041');
+  await review.getByLabel('Conflict conclusion and any clearance', { exact: true }).fill('Principal reviewed the source and completed the conflict review.');
+  await review.getByRole('checkbox').check();
+  await review.getByRole('button', { name: 'Import reviewed matter PP-0041', exact: true }).click();
+  await panel.getByText('1 already imported · 11 pending · 18 source rows', { exact: true }).waitFor();
+  await source.selectOption('clio');
+  const item = page.locator('article.record').filter({ has: page.getByText('practicepanther-matters.csv', { exact: true }) });
+  await item.getByRole('button', { name: 'Resume from original CSV', exact: true }).click();
+  await page.getByRole('status').getByText('Original CSV loaded.', { exact: false }).waitFor();
+  assert.equal(await source.inputValue(), 'practicepanther');
+  await panel.getByRole('button', { name: 'Verify existing import', exact: true }).click();
+  await page.getByRole('status').getByText('Existing matter retained', { exact: false }).waitFor();
+  const imported = (await h.json('/state', undefined, h.owner)).matters.filter(matter => matter.matter_number === 'PP-0041');
+  assert.equal(imported.length, 1);
+  assert.equal(imported[0].client, 'Mélo & Sons, LLC');
+}
+
 export async function proveWholeFirmMoveInUi(h,page,shot){
  const p=await setupMove(h),original=structuredClone(p.files.find(f=>f.id==='original-2'));p.files=p.files.filter(f=>f.id!=='original-2');await designate(h);
  await tab(page,'Move in');

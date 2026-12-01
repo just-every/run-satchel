@@ -172,6 +172,13 @@ content is refused even when uploaded in a different file.
 | `POST /api/satchel/matter-import/resume` | Same row contract as commit; exact replay needs no new conflict review |
 | `POST /api/satchel/matter-import/status` | `{fingerprint}` → `{original, rows}` including original CSV bytes as base64 and source/review provenance |
 
+For a PracticePanther Matters grid CSV, set `source: "practicepanther"` in the
+preview, commit and resume requests. Use the preview row's `sourceId` for
+commit and resume. Send the reviewed adverse party as `adverse` on a new
+commit. An error in one PracticePanther row leaves other valid rows eligible
+for review and import. See the [PracticePanther move-in guide](docs/move-in.md#practicepanther-matters)
+for supported columns and fields retained only in provenance.
+
 On interruption, use **Resume from original CSV** in the journal. It restores
 the retained bytes and previews again; completed identities remain imported,
 and every remaining row still needs its own human review. The journal counts

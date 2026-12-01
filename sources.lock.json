@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8af2c472d2a9e5ca09e1d88b7740f291bcc7848651fd15f97635f892de04c4b3",
+      "sha256": "2f177d60bc258c15d14bb5035263c945822053a7b365e59b3995fb041a860046",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fd03cc85b0953a2b26fc867b6ec3875f2628b858b68aa737ab6bc4ea789694b9",
+      "sha256": "c0d3c35ae213f6034f366d074c07ace2627813f90b310ccb463dcdf416a05075",
       "executable": false
     },
     "DEMO.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "fb360cd33692ac1c5e4ba8bffcf8d754acf539544884707743c4c7ee3838235e",
+      "sha256": "dca4b7b257b3a8cb93446d4039edfac08e4df8dc7ce236356ce5879c146aeac0",
       "executable": false
     },
     "docs/client-portal.md": {
@@ -260,7 +260,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "abf804580c400a549ccefdd9660c3f215307083d24711b600635cf8353e192f9",
+      "sha256": "df15b94b316671ec72f3e57ecbc8592687b0c6245a01f04971fa082699924bc8",
       "executable": false
     },
     "docs/session-security.md": {
@@ -299,8 +299,12 @@
       "sha256": "843dd7bcc31541ee57885fbe881b0f3ab4bf2e87eae00423850ee0e60223f30e",
       "executable": false
     },
+    "fixtures/practicepanther-matters.csv": {
+      "sha256": "708e1abc2156a601ff088e98057b9d78f3ff8ac6a2c2a22e43832d7f0ba3d55a",
+      "executable": false
+    },
     "IMPORTING.md": {
-      "sha256": "79ff4227ecfaccc272b5288f98391ce82008d2289208bff810d990f320275db6",
+      "sha256": "50254374b71daa9e78be341830cda911ba033f83a145bd1e32f269351436178f",
       "executable": false
     },
     "LICENSE": {
@@ -308,7 +312,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "70f9be7b5c3a90eece280e1613826b3d73f3d05dde4d8f5150125e13ea389c1c",
+      "sha256": "6d5927df898036cec6d2751a5eb9f0cb55f4b2a4805e61111289be7707bc14cf",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -825,6 +829,10 @@
     },
     "migrations/core/0134_business_retired.sql": {
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
+    "migrations/core/0135_matter_import_source.sql": {
+      "sha256": "537b1b683d048283432d2e703fdef0f5ef4ee6dfdc583a0f054304b274576e91",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3948,7 +3956,7 @@
       "executable": false
     },
     "src/satchel/imports/matters.ts": {
-      "sha256": "07cc9e0cbf59ad49c0bc02bb0b25c68d725d511e3edf56b744b1a08065a83bc7",
+      "sha256": "30ea21547e8b5db571b6db51245c2ec748baf4d38baf8026a4b3016b7e54f775",
       "executable": false
     },
     "src/satchel/imports/mycase-originals.ts": {
@@ -3965,6 +3973,10 @@
     },
     "src/satchel/imports/package.ts": {
       "sha256": "5c38638fe1fac0b92fcd80e3bb678560993f227b2e3c1953ef29cca25d56a835",
+      "executable": false
+    },
+    "src/satchel/imports/practicepanther.ts": {
+      "sha256": "4043a33d1ebb835f782a614dc6405133af262d9f1dfdd998e7e70e455cd3f40d",
       "executable": false
     },
     "src/satchel/imports/smokeball.ts": {
@@ -4584,7 +4596,7 @@
       "executable": false
     },
     "src/site/docs/source.ts": {
-      "sha256": "b8995de9217cece7b4151a2ac4164bfac595d2c0d66771dee4de20ce2e88fc08",
+      "sha256": "5e0e1e8cb4760aaef05647587aafb79eaea3d92bc2c0a26e264534efc8a6ee79",
       "executable": false
     },
     "src/site/landing/Landing.tsx": {
@@ -4920,7 +4932,7 @@
       "executable": false
     },
     "src/ui/matter-import.tsx": {
-      "sha256": "57ace5a4452d347177e06ae9ecd91d3f018d78a16e7bb9b36d464ce9c5b9a176",
+      "sha256": "9b55f6e986ee6b94f66c07a8fec6565a66c872f5d8fa427ff4a86a2a9e06df65",
       "executable": false
     },
     "src/ui/matter-invoice-template.tsx": {
@@ -5464,7 +5476,7 @@
       "executable": false
     },
     "tests/satchel/matter-import.test.mjs": {
-      "sha256": "7b4abcbd4d42b385f881b1181a0b8bc22fff966a584aa889f604d08e4b5b803b",
+      "sha256": "888b87e17168353fc2cbc6233ed8a3bf5378e11b79568f7bce8dc0c9160c0895",
       "executable": false
     },
     "tests/satchel/matter-types-journey.test.mjs": {
@@ -5508,7 +5520,7 @@
       "executable": false
     },
     "tests/satchel/migration-journey.mjs": {
-      "sha256": "ab543ae0b01e68eabbf2f4f8cdb49b33481bb087ace94bdddb1110efcec9c91a",
+      "sha256": "3f8261c530f27c28eb6239ad62f26c18528ffa19490dafe709be42b0ef9ca0af",
       "executable": false
     },
     "tests/satchel/mycase-migration-flow.mjs": {
@@ -5516,7 +5528,7 @@
       "executable": false
     },
     "tests/satchel/numbering-journey.test.mjs": {
-      "sha256": "5fc167a940fea3f5081cf04ec5c8faf2615d4cfc443be142af29ad51012d1d4f",
+      "sha256": "b4db1449491a6e3b5b4cf530a16df3389ed3cb4db4a75110d857049328e048ae",
       "executable": false
     },
     "tests/satchel/numbering.test.mjs": {
