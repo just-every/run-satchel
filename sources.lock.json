@@ -156,7 +156,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "05f289c30748a4734acf83641c7093ed36b6e40dfe3723ba2480afe49f6689be",
+      "sha256": "a4d980fcb0f2e5733c362dc49887840738753ac3581820e4792a2fef22d2abfe",
       "executable": false
     },
     "base-copies.json": {
@@ -3644,7 +3644,7 @@
       "executable": false
     },
     "src/satchel/agent-authority.ts": {
-      "sha256": "6b398733109e69cbf996705c3ef37adaeba9629ea0c90236f559fbf120d1b3b1",
+      "sha256": "ea54a76e18e0cb7165e6965262537ef5451a0c557f3a6eadd4674d1461934b4f",
       "executable": false
     },
     "src/satchel/agent-context.ts": {
@@ -3652,11 +3652,11 @@
       "executable": false
     },
     "src/satchel/agent-jobs.ts": {
-      "sha256": "73804a53745a4713dbac8a674195254e51a16f2ac4d63668d2301c4ddb2b0f9a",
+      "sha256": "e74a5aa7131db5c4bf7d072610b7828ea7e4299ad79c66a73c00ea690be69b5c",
       "executable": false
     },
     "src/satchel/agent-preparations.ts": {
-      "sha256": "4da229f3f198ee7add65004d53ccc73727cc4dba7fd2a40fc65f89c0cff9d502",
+      "sha256": "155987bf80b10b25e87a52f0735900600c3850fca95381df826af7deaae169b9",
       "executable": false
     },
     "src/satchel/api.ts": {
@@ -4136,7 +4136,7 @@
       "executable": false
     },
     "src/satchel/matters.ts": {
-      "sha256": "03ec834dad8370dbbf455c65f75a0fd0b2cb525fcc765457327a1d64311810ad",
+      "sha256": "5f93d8bb976c07d13b8bdc860bc922434894f669246b69e4c391862bf3e1d9c9",
       "executable": false
     },
     "src/satchel/microsoft-authority.ts": {
@@ -4236,7 +4236,7 @@
       "executable": false
     },
     "src/satchel/proposals.ts": {
-      "sha256": "b348bec6cebb8e90183c0ac0a79c1814d649d65b3bb0a52c8303dfe21b2555fd",
+      "sha256": "465dec0e310540a2680b5bc8c6b0dc8a894e6c66cfdaaadf28feef00daf3fea1",
       "executable": false
     },
     "src/satchel/providers.ts": {
@@ -4420,7 +4420,7 @@
       "executable": false
     },
     "src/satchel/timesheets.ts": {
-      "sha256": "36493cfb9885d6100de9f9b9c6c9947c3adc5f47031fffcda7afd4276b893e94",
+      "sha256": "61012b177711f772ada7822884fc4fc3244966932e11da76c9713dda2d0f2a15",
       "executable": false
     },
     "src/satchel/trust-check-operating.ts": {
@@ -4996,7 +4996,7 @@
       "executable": false
     },
     "src/ui/proposals.tsx": {
-      "sha256": "0c0400c806942eb278594100b403ca4fc42f5357827dbf06b7fbe0aefdab1e69",
+      "sha256": "a7f5c05e478f00eba7a242e68face44358d14209181bde7609345f268170b0d3",
       "executable": false
     },
     "src/ui/providers.tsx": {
@@ -5588,7 +5588,7 @@
       "executable": false
     },
     "tests/satchel/reports.test.mjs": {
-      "sha256": "8aed02ed90200f87bd6d8538580d03563c400d5cb89bebb151112ab464c3f7ff",
+      "sha256": "a97f8d61f57a21251c133907a603ad6f62ca31c1311ddec380c9423e4dce95aa",
       "executable": false
     },
     "tests/satchel/roles-journey.test.mjs": {

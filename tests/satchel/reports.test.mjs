@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {harness} from './harness.mjs';
+import {authorizeAgent} from './agent-fixture.mjs';
 import {reportFoundation,csvRows,withoutRecordedOutcomes} from './report-fixture.mjs';
 test('REPORT-001 seven filtered dashboards drill and export identical permitted rows, retain unknown-practice lead denominators, report explicit outcomes and pause stage duration across closure',async()=>{
  const h=await harness();try{
@@ -51,6 +52,29 @@ test('REPORT-001 seven filtered dashboards drill and export identical permitted 
 });
 
 import {open} from './harness.mjs';
+
+test('AGENT-009 delegated time needs human acceptance and posting to become a billing entry',async()=>{
+ const h=await harness();try{
+  const m=await open(h),key=await h.json('/keys',{label:'Time recovery assistant'},h.owner);
+  const {auth}=await authorizeAgent(h,key,m.id,{delegation:{actions:['prepare-time']}});
+  const work={matterId:m.id,title:'Reviewed engagement correspondence',date:'2026-10-05',minutes:47,billable:true,source:'Engagement correspondence activity record'};
+  await h.json('/agent/prepare-time',{...work,minutes:0},'',400,auth);
+  const preparation=await h.json('/agent/prepare-time',work,'',200,auth),decide='/proposals/'+preparation.id+'/decide';
+  const read=async()=>(await h.json('/time?week='+work.date,undefined,h.owner)).days.flatMap(d=>d.drafts);
+  assert.deepEqual(await read(),[]);
+  await h.json(decide,{decision:'approve',confirmed:true},'',401,auth);
+  await h.json(decide,{decision:'approve'},h.owner,400);
+  await h.json(decide,{decision:'approve',confirmed:true},h.owner);
+  await h.json(decide,{decision:'approve',confirmed:true},h.owner,409);
+  const decision=(await h.json('/state',undefined,h.owner)).proposals.find(p=>p.id===preparation.id),[draft]=await read();
+  assert.equal(decision.result_id,draft.id);assert.equal(draft.status,'draft');assert.equal(draft.entryId,null);
+  assert.equal((await h.json('/time/post',{from:work.date,to:work.date},h.owner)).posted,1);
+  const [posted]=await read(),{entries}=await h.json('/matters/'+m.id+'/billing',undefined,h.owner);
+  assert.equal(posted.status,'posted');assert.deepEqual(entries.map(e=>[e.id,e.minutes,e.description]),[[posted.entryId,47,work.title]]);
+  assert.equal((await h.json('/time/post',{from:work.date,to:work.date},h.owner)).posted,0);
+ }finally{await h.close();}
+});
+
 import {scheme,reviewed} from './invoice-numbering-fixture.mjs';
 import {invoiceTemplate} from './invoice-delivery-fixture.mjs';
 import {foundation} from './trust-fixture.mjs';

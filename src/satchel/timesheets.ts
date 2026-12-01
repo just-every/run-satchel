@@ -33,7 +33,7 @@ export async function addDraft(db:D1Database,actor:Actor,body:Data) {
  timekeeper(actor);
  const matterId=text(body.matterId,'Matter',100);await matter(db,actor,matterId);
  insist(typeof body.billable==='boolean','Say whether the work is billable');
- const clock=await firmClock(db),draftId=id(),at=now(),day=date(body.date),minutes=integer(body.minutes,'Minutes',1,1440);
+ const clock=await firmClock(db),draftId=actor.approval?.resultId??id(),at=now(),day=date(body.date),minutes=integer(body.minutes,'Minutes',1,1440);
  const rate=body.rateCents===undefined?clock.rateCents:integer(body.rateCents,'Hourly rate in USD cents',0,100000000);
  const coding={task:task(body.utbmsTask),activity:activity(body.utbmsActivity),expense:null};await checkCodes(db,coding);
  await atomic(db,actor,[accessGuard(db,actor,matterId),stmt(db,"INSERT INTO s_time_drafts(id,owner_email,matter_id,date,minutes,rate_cents,rate_source,description,billable,utbms_task,utbms_activity,source,status,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'timesheet','draft',?,?,?)",draftId,actor.email,matterId,day,minutes,rate,body.rateCents===undefined?'schedule':'entry',text(body.description,'Work description',2000),body.billable?1:0,coding.task,coding.activity,id(),at,at),audit(db,actor,'time.draft_added',draftId,JSON.stringify({matterId,date:day,minutes}),{matterId})]);

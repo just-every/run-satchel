@@ -1,5 +1,5 @@
 import {atomic,audit,digest,id,insist,matter,now,rows,stmt,text,type Actor,type Data} from './model';
-import {agentOwner,authorizedDelegation,guard,instant,liveAgentArgs,liveAgentSql} from './agent-authority';
+import {agentOwner,authorizedDelegation,guard,instant,isBillingPreparation,liveAgentArgs,liveAgentSql} from './agent-authority';
 import {preparationPayload} from './agent-preparations';
 import {matterGuard} from './documents';
 import {agentForKey} from './session';
@@ -7,7 +7,7 @@ import {gateGrants,requireArea} from './role-areas';
 import {propose} from './proposals';
 
 export async function queueAgentJob(db:D1Database,actor:Actor,delegationId:string,b:Data){
- if(b.action==='prepare-bill')requireArea(actor,'billing','write');
+ if(isBillingPreparation(b.action))requireArea(actor,'billing','write');
  const d=await authorizedDelegation(db,actor,delegationId,text(b.action,'Preparation action',80)),requestKey=text(b.requestKey,'Request identity',100),due=instant(b.dueAt,'Scheduled instant'),{payload}=preparationPayload(b.action,b.payload,d);
  insist(due<d.expires_at,'Scheduled work must precede delegation expiry');
  const fingerprint=await digest(JSON.stringify({delegationId,action:b.action,dueAt:due,payload})),existing=await stmt(db,'SELECT * FROM s_agent_jobs WHERE key_id=? AND request_key=?',actor.agentKeyId,requestKey).first<Data>();
@@ -27,7 +27,7 @@ export async function executeAgentJob(db:D1Database,jobId:string,at=Date.now()){
  const j=await stmt(db,'SELECT * FROM s_agent_jobs WHERE id=?',jobId).first<Data>();insist(j,'Agent job not found',404);
  if(j.status!=='queued'||j.due_at>new Date(at).toISOString())return jobView(j);
  let actor:Actor,d:Data;
- try{actor=await agentForKey(db,j.key_id);d=await authorizedDelegation(db,actor,j.delegation_id,j.action,new Date(at).toISOString());gateGrants(actor,'POST','/api/satchel/agent/'+j.action);}
+ try{actor=await agentForKey(db,j.key_id);if(isBillingPreparation(j.action))requireArea(actor,'billing','write');d=await authorizedDelegation(db,actor,j.delegation_id,j.action,new Date(at).toISOString());gateGrants(actor,'POST','/api/satchel/agent/'+j.action);}
  catch{await refuse(db,j,'current_authority_required');return jobView((await stmt(db,'SELECT * FROM s_agent_jobs WHERE id=?',j.id).first<Data>())!);}
  try{const {kind,payload}=preparationPayload(j.action,JSON.parse(j.payload),d);await propose(db,{...actor,agentExecution:{delegation:d,jobId:j.id}},kind,payload);}
  catch(error){if((error as {status?:number}).status===undefined)throw error;await refuse(db,j,'preparation_stopped_for_review');}

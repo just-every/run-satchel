@@ -20,10 +20,11 @@ empty aggregate context and cannot prepare work.
 | `POST /api/satchel/agent/prepare-matter` | `{title,client,adverse,aliases?}` |
 | `POST /api/satchel/agent/prepare-bill` | `{matterId,title,date,entryIds}` |
 | `POST /api/satchel/agent/prepare-deadline` | `{matterId,title,date,timezone,source,documentId?,version?}` |
+| `POST /api/satchel/agent/prepare-time` | `{matterId,title,date,minutes,billable,source,documentId?,version?}` |
 | `POST /api/satchel/agent/jobs` | `{action,requestKey,dueAt,payload}` reserves one scheduled preparation; the same identity and request returns the same job |
 
-`action` is an explicitly delegated `prepare-matter`, `prepare-bill` or
-`prepare-deadline`. `dueAt` is an ISO instant before delegation expiry. A
+`action` is an explicitly delegated `prepare-matter`, `prepare-bill`,
+`prepare-deadline` or `prepare-time`. `dueAt` is an ISO instant before delegation expiry. A
 document-bound preparation uses its selected version; another version is
 refused. Uploaded text and caller-supplied authority fields never expand scope.
 There is no outbound send, transfer or model execution in native preparation,
@@ -54,6 +55,9 @@ A preparation returns `{id,kind,status:'pending',payload}`. It does not open a
 matter, reserve bill sources or activate a deadline. The person opens
 **Preparations**, reviews it and approves or declines. The server records their
 identity, decision time and result ID in the same transaction as acceptance.
+For time, approval requires `confirmed:true` to attest that the sponsor performed
+the work and has yet to record it. The result ID identifies the sponsor's
+timesheet draft. The sponsor can edit or reject it before posting.
 Agent credentials cannot reach human approval, export, import, backup or erasure.
 
 Human routes are under `/api/satchel`: `state`, `conflicts`, `matters`,
