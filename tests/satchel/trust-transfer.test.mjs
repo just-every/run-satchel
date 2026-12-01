@@ -1,8 +1,10 @@
-import {withTaxAllocation} from './tax-fixture.mjs';
+import {exemptTaxReview,withTaxAllocation} from './tax-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {harness,open} from './harness.mjs';
 import {foundation,earnedBill} from './trust-fixture.mjs';
+import {scheme} from './invoice-numbering-fixture.mjs';
+import {invoiceTemplate} from './invoice-delivery-fixture.mjs';
 test('TRUST-004 BILL-016 native payment/void guards / TRUST-005 inherited reconciliation: exact partial earned-fee reservations, distinct dual officers, interrupted bank reconciliation paired invoice payments and exact reviewed reversal post once',async()=>{
  const h=await harness();try{
   const f=await foundation(h),o=await h.json('/trust/openings',{accountId:f.account.id,ledgerId:f.ledger.id,cents:150000,statementDate:'2026-10-01',documentId:f.source.id,note:'Opening client funds'},h.owner);await h.json('/trust/openings/'+o.id+'/approve',{revision:o.revision,reviewNote:'Reviewed exact statement'},h.owner);
@@ -66,17 +68,44 @@ test('BILL-012 billing staff split a check across three payer invoices in either
   await earnedBill(h,other,9900,'Different payer invoice','2026-10-01');
   browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--use-mock-keychain','--password-store=basic']});
   for(const [width,mode,payer] of [[1440,'oldest','Maple Studio'],[390,'exact','Elm Studio']]){
-   const first=await open(h,'Research matter',payer,'Research respondent '+width),second=await open(h,'Hearing matter',payer,'Hearing respondent '+width);
+   const thirdParty=mode==='exact';
+   const first=await open(h,'Research matter',thirdParty?'Research client':payer,'Research respondent '+width);
+   const second=await open(h,'Hearing matter',thirdParty?'Hearing client':payer,'Hearing respondent '+width);
    await grant(first);await grant(second);
+   const template=thirdParty?await h.json('/invoice-templates',invoiceTemplate(null,{includeTrustBalance:false}),h.owner):null;
+   if(template){
+    await h.json('/invoice-numbering',scheme(),h.owner);
+    for(const m of [first,second])await h.json('/matters/'+m.id+'/invoice-template',{templateId:template.id,previousId:null,reason:'Use the reviewed billing template'},h.owner);
+   }
+   const makeBill=async(m,cents,title,date)=>{
+    if(!template)return earnedBill(h,m,cents,title,date);
+    const entry=await h.json('/matters/'+m.id+'/entries',{kind:'time',date,description:title,minutes:60,rateCents:cents},h.owner);
+    const run=await h.json('/prebill-runs',{title,date,items:[{matterId:m.id,payer,title,periodStart:date,periodEnd:date,arrangement:'hourly',entryIds:[entry.id]}]},h.owner);
+    const draft=run.bills[0],approval='/bills/'+draft.id+'/approve';
+    const approved=await h.json(approval,{revision:draft.revision,reviewNote:'Review this exact invoice and payer',taxReviewId:await exemptTaxReview(h,approval)},h.owner);
+    const options='/matters/'+m.id+'/offline-payment-options';
+    assert.ok(!(await h.json(options,undefined,h.owner)).bills.some(b=>b.id===approved.id));
+    await h.json('/offline-payments',{purpose:'operating',payer,requestKey:'before-issue-'+approved.id,method:'check',reference:'Unissued check',receivedDate:date,depositDate:date,operatingAccountId:operating.id,cents:1,allocations:[{billId:approved.id,cents:1}]},h.owner,409);
+    await h.json('/invoices/issue',{bills:[{id:approved.id,revision:approved.revision}]},h.owner);
+    return approved;
+   };
    // Create the newest invoice first so oldest-first must use work dates.
-   const third=await earnedBill(h,second,30000,'Hearing advice','2026-10-03');
-   const older=await earnedBill(h,first,10000,'Initial advice','2026-10-01');
-   const middle=await earnedBill(h,second,20000,'Follow-up advice','2026-10-02');
-   if(mode==='exact'){
-    await earnedBill(h,first,5000,'Deliberately skipped invoice','2026-10-01');
-    const restricted=await open(h,'Restricted engagement',payer,'Separate respondent');
-    await earnedBill(h,restricted,4000,'Restricted invoice','2026-10-01');
+   const third=await makeBill(second,30000,'Hearing advice','2026-10-03');
+   const older=await makeBill(first,10000,'Initial advice','2026-10-01');
+   const middle=await makeBill(second,20000,'Follow-up advice','2026-10-02');
+   if(template){
+    await makeBill(first,5000,'Deliberately skipped invoice','2026-10-01');
+    const restricted=await open(h,'Restricted engagement','Restricted client','Separate respondent');
+    await h.json('/matters/'+restricted.id+'/invoice-template',{templateId:template.id,previousId:null,reason:'Use the reviewed billing template'},h.owner);
+    await makeBill(restricted,4000,'Restricted invoice','2026-10-01');
     await h.json('/matters/'+restricted.id+'/offline-payment-options',undefined,cookie,404);
+    await h.json('/matters/'+first.id+'/offline-payment-options?payer='+encodeURIComponent(other.client),undefined,cookie,404);
+    const clientOptions=await h.json('/matters/'+first.id+'/offline-payment-options',undefined,cookie);
+    assert.deepEqual(clientOptions.payers,[first.client,payer]);
+    assert.deepEqual(clientOptions.bills,[]);
+    const payment={purpose:'operating',payer,requestKey:'restricted-oldest',method:'check',reference:'Restricted payer allocation',receivedDate:'2026-10-01',depositDate:'2026-10-01',operatingAccountId:operating.id,cents:2500};
+    await h.json('/offline-payments',{...payment,oldestFirst:true},cookie,404);
+    await h.json('/offline-payments',{...payment,payer:first.client,allocations:[{billId:older.id,cents:2500}]},cookie,409);
    }
    const context=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true});
    await context.addCookies(cookie.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:h.origin,secure:true};}));
@@ -87,6 +116,7 @@ test('BILL-012 billing staff split a check across three payer invoices in either
    await matter.selectOption(first.id);
    const panel=page.getByRole('region',{name:'Operating receipts',exact:true});
    await panel.getByText('Record operating receipt',{exact:true}).first().click();
+   if(thirdParty)await panel.getByLabel('Payer',{exact:true}).selectOption(payer);
    const record=panel.getByRole('button',{name:'Record operating receipt',exact:true});
    const form=panel.locator('form',{has:page.getByRole('button',{name:'Record operating receipt',exact:true})});
    await form.getByLabel('Received amount (USD cents)',{exact:true}).fill('45000');
@@ -108,13 +138,26 @@ test('BILL-012 billing staff split a check across three payer invoices in either
    await form.getByLabel('Operating deposit account',{exact:true}).selectOption(operating.id);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
    const url=h.origin+'/api/satchel/offline-payments';
+   let original;
+   // The real worker commits the receipt before the browser loses the response.
+   await page.route(url,async route=>{
+    const response=await route.fetch();
+    original={status:response.status(),receipt:await response.json(),payload:route.request().postDataJSON()};
+    await route.abort('connectionreset');
+   },{times:1});
+   await record.click();
+   await page.getByRole('alert').waitFor();
+   assert.equal(original?.status,200);
    const responsePromise=page.waitForResponse(r=>r.url()===url&&r.request().method()==='POST');
    await record.click();
    const response=await responsePromise;
    assert.equal(response.status(),200);
    const receipt=await response.json(),payload=response.request().postDataJSON();
+   assert.deepEqual(payload,original.payload);
+   assert.deepEqual(receipt,original.receipt);
    const expected={[older.id]:10000,[middle.id]:20000,[third.id]:15000};
    assert.equal(payload.method,'check');
+   assert.equal(payload.payer,payer);
    if(mode==='oldest'){
     assert.equal(payload.oldestFirst,true);assert.equal(payload.allocations,undefined);
    }else{
@@ -127,20 +170,25 @@ test('BILL-012 billing staff split a check across three payer invoices in either
    const result=panel.getByRole('article',{name:'Recorded operating receipt'});
    await result.getByText(reference,{exact:true}).waitFor();
    await result.getByText(/Hearing advice .* \$150\.00 applied/).waitFor();
-   // Replay the browser's exact submission after the balances have changed.
-   const retry=await page.request.post(url,{data:payload,headers:{origin:h.origin}});
-   assert.equal(retry.status(),200);
-   assert.deepEqual(await retry.json(),receipt);
    const card=title=>page.locator('.bill-packages > article.record').filter({has:page.locator('strong').filter({hasText:new RegExp('^'+title+' ·')})});
    await card('Initial advice').getByText(/Payments: \$100\.00 · paid · remaining due \$0\.00/).waitFor();
-   await matter.selectOption(second.id);
-   await card('Follow-up advice').getByText(/Payments: \$200\.00 · paid · remaining due \$0\.00/).waitFor();
-   await card('Hearing advice').getByText(/Payments: \$150\.00 · partially paid · remaining due \$150\.00/).waitFor();
-   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
    for(const [m,expectedCounts] of [[first,{[older.id]:1}],[second,{[middle.id]:1,[third.id]:1}]]){
     const {bills}=await h.json('/matters/'+m.id+'/billing',undefined,cookie);
     for(const bill of bills)assert.equal(bill.trustPayment.application_count,expectedCounts[bill.id]??0);
    }
+   if(mode==='exact'){
+    await result.getByText('Receipt details, return, or move to credit',{exact:true}).click();
+    await result.getByLabel('Receipt correction',{exact:true}).selectOption('credit:'+older.id);
+    await result.getByLabel('Receipt correction reason',{exact:true}).fill('Keep the initial advice payment as credit for rebilling');
+    await result.getByRole('button',{name:'Record receipt correction'}).click();
+    await result.getByText('Unapplied credit $100.00',{exact:true}).waitFor();
+    const corrected=await h.json('/offline-payments/'+receipt.id,undefined,cookie);
+    assert.deepEqual(corrected.allocations.filter(a=>a.release_action_id).map(a=>a.bill_id),[older.id]);
+   }
+   await matter.selectOption(second.id);
+   await card('Follow-up advice').getByText(/Payments: \$200\.00 · paid · remaining due \$0\.00/).waitFor();
+   await card('Hearing advice').getByText(/Payments: \$150\.00 · partially paid · remaining due \$150\.00/).waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
    await context.close();
   }
  }finally{await browser?.close();await h.close();}
@@ -248,8 +296,14 @@ test('Offline operating receipts allocate once, preserve credit, refuse unauthor
 
   await proveOfflineBalances(h,f.m,'Third advice',0,15000,'returned');
   await h.restart();assert.equal((await h.json('/offline-payments/'+over.id,undefined,billing)).actions.length,4);
+  const restrictedAccount=await h.json('/trust/accounts',{kind:'operating',name:'Screened operating account',bankReference:'3401'},h.owner);
+  await h.json('/trust/openings',{accountId:restrictedAccount.id,cents:0,statementDate:'2026-10-01',documentId:f.source.id,note:'Statement held on the screened matter'},h.owner);
+  await h.json('/matters/'+f.other.id+'/access',{email:'billing@example.test'},h.owner);
   await h.json('/team',{email:'custodian@example.test',name:'Custodian',role:'lawyer'},h.owner);await h.json('/team/invite',{email:'custodian@example.test'},h.owner);await h.json('/matters/'+f.m.id+'/access',{email:'custodian@example.test'},h.owner);
   await h.json('/matters/'+f.m.id+'/wall',{custodianEmail:'custodian@example.test',members:['owner@example.test'],reason:'Exclude billing from confidential payer work',revision:null},h.owner);
+  const visibleOptions=await h.json('/matters/'+f.other.id+'/offline-payment-options',undefined,billing);
+  assert.deepEqual(visibleOptions.accounts.map(a=>a.id),[f.operating.id]);
+  await h.json('/offline-payments',{...second,requestKey:'screened-deposit-account',payer:f.other.client,operatingAccountId:restrictedAccount.id,allocations:[{billId:foreign.id,cents:10000}]},billing,409);
   await h.json('/offline-payments/'+over.id,undefined,billing,404);await h.json('/offline-payments/'+over.id+'/actions',{...apply,requestKey:'synthetic-satchel-excluded'},billing,404);
   await h.json('/offline-payments',{...payment,requestKey:'synthetic-satchel-wall'},billing,404);
   await h.json('/team',{email:'billing@example.test',name:'Former billing',role:'assistant'},h.owner);await h.json('/offline-payments/'+over.id,undefined,billing,403);

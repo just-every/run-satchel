@@ -73,23 +73,29 @@ function AllocationApproval({matterId,source,rule,run}:{matterId:string;source:R
  </div>;
 }
 
-function ReceiptDetails({receiptId,billId,tick,run}:{receiptId:string;billId?:string;tick:number;run:Run}){
+type ReceiptInvoice={billId:string;label:string};
+function ReceiptDetails({receiptId,invoices,tick,run}:{receiptId:string;invoices:ReceiptInvoice[];tick:number;run:Run}){
  const [open,setOpen]=useState(false),[receipt,setReceipt]=useState<Row>(),[requestKey,setRequestKey]=useState(()=>crypto.randomUUID());
- useEffect(()=>{let active=true;if(open)api('/offline-payments/'+encodeURIComponent(receiptId)).then(r=>{if(active)setReceipt(r);}).catch(e=>{if(active)void run(async()=>{throw e;});});return()=>{active=false;};},[receiptId,tick,open]);
- const canCredit=receipt?.allocations.some((a:Row)=>a.bill_id===billId&&!a.release_action_id),canReturn=receipt&&['check','ach'].includes(receipt.method);
- return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>{billId?'Receipt details, return, or move to credit':'Receipt details or return'}</summary>
+ useEffect(()=>{let active=true;if(open)api('/offline-payments/'+encodeURIComponent(receiptId)).then(r=>{if(active)setReceipt(r);}).catch(e=>{if(active){setReceipt(undefined);void run(async()=>{throw e;});}});return()=>{active=false;};},[receiptId,tick,open]);
+ const creditable=invoices.filter(invoice=>receipt?.allocations.some((a:Row)=>a.bill_id===invoice.billId&&!a.release_action_id));
+ const canReturn=receipt&&['check','ach'].includes(receipt.method);
+ return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>Receipt details, return, or move to credit</summary>
   {!receipt?<p>Loading receipt…</p>:<>
    <p>{receipt.payer} · {receipt.method} · {receipt.reference} · {dollars(receipt.cents)} · {receipt.status}</p>
    <p>Received {receipt.received_date} · deposited {receipt.deposit_date} · operating account {receipt.operating_account_id}</p>
    <p>Unapplied credit {dollars(receipt.creditCents)}</p>
    <details><summary>Latest receipt record</summary><pre>{JSON.stringify(receipt,null,2)}</pre></details>
-   {receipt.status!=='bounced'&&(canCredit||canReturn)&&<Form label="Record receipt correction" submit={b=>run(async()=>{
-    const saved=await api('/offline-payments/'+encodeURIComponent(receiptId)+'/actions',{requestKey,kind:b.kind,reason:b.reason,billId});
+   {receipt.status!=='bounced'&&(creditable.length>0||canReturn)&&<Form key={requestKey} label="Record receipt correction" submit={b=>run(async()=>{
+    const [kind,billId]=b.action.split(':');
+    const saved=await api('/offline-payments/'+encodeURIComponent(receiptId)+'/actions',{requestKey,kind,reason:b.reason,billId});
     setReceipt(saved);setRequestKey(crypto.randomUUID());
    },'Receipt correction recorded; collected revenue refreshed')}>
-    <Field label="Receipt correction" name="kind"><select name="kind" aria-label="Receipt correction">{canCredit&&<option value="credit">Move this invoice’s receipt allocation to client credit</option>}{canReturn&&<option value="bounce">Record returned or bounced receipt</option>}</select></Field>
+    <Field label="Receipt correction" name="action"><select name="action" aria-label="Receipt correction">
+     {creditable.map(invoice=><option key={invoice.billId} value={'credit:'+invoice.billId}>Move to client credit · {invoice.label}</option>)}
+     {canReturn&&<option value="bounce">Record returned or bounced receipt</option>}
+    </select></Field>
     <Field label="Receipt correction reason" name="reason"/>
-    <p>{canCredit&&'Moving to credit releases this invoice’s allocation. '}{canReturn&&'A return releases all invoice allocations from this receipt. '}Related revenue reversals remain in the history.</p>
+    <p>{creditable.length>0&&'Moving to credit releases the selected invoice’s allocation. '}{canReturn&&'A return releases all invoice allocations from this receipt. '}Related revenue reversals remain in the history.</p>
    </Form>}
   </>}
  </details>;
@@ -101,21 +107,24 @@ const invoiceLabel=(bill:ReceiptOptions['bills'][number])=>
 
 function OperatingReceipt({matterId,run,tick}:{matterId:string;run:Run;tick:number}){
  const [open,setOpen]=useState(false),[options,setOptions]=useState<ReceiptOptions>(),[error,setError]=useState('');
+ const [payer,setPayer]=useState<string>();
  const [requestKey,setRequestKey]=useState(()=>crypto.randomUUID()),[mode,setMode]=useState('exact');
- const [latest,setLatest]=useState<{id:string;reference:string;allocations:{billId:string;label:string;cents:number}[];creditCents:number}>();
+ const [latest,setLatest]=useState<{id:string;reference:string;allocations:(ReceiptInvoice&{cents:number})[];creditCents:number}>();
  useEffect(()=>{
   if(!open)return;
   let active=true;
-  api('/matters/'+matterId+'/offline-payment-options').then(state=>{
+  api('/matters/'+matterId+'/offline-payment-options'+(payer?'?payer='+encodeURIComponent(payer):'')).then(state=>{
    if(active){setOptions(state);setError('');}
   }).catch(e=>{if(active){setOptions(undefined);setError(e.message);}});
   return()=>{active=false;};
- },[matterId,open,tick]);
+ },[matterId,open,payer,tick]);
  return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>Record operating receipt</summary>
   <p>Apply an operating receipt across the payer’s invoices. Any unallocated amount remains client credit.</p>
   {error?<p role="alert">{error}</p>:!options?<p>Loading receipt options…</p>:<>
-  <p>Payer: {options.payer}</p>
-  {!options.bills.length?<p>No accessible invoice has a balance available for payment.</p>:!options.accounts.length?<p>Create an operating bank register in Trust before recording a receipt.</p>:<Form key={requestKey} label="Record operating receipt" submit={b=>run(async()=>{
+  {options.payers.length>1?<Field label="Payer" name="payer"><select aria-label="Payer" value={payer??options.payer} onChange={e=>{
+   setPayer(e.target.value);setRequestKey(crypto.randomUUID());setLatest(undefined);
+  }}>{options.payers.map(name=><option key={name} value={name}>{name}</option>)}</select></Field>:<p>Payer: {options.payer}</p>}
+  {payer&&payer!==options.payer?<p>Loading receipt options…</p>:!options.bills.length?<p>No accessible invoice has a balance available for payment.</p>:!options.accounts.length?<p>No operating deposit account is available.</p>:<Form key={requestKey} label="Record operating receipt" submit={b=>run(async()=>{
    const cents=Number(b.cents);
    if(!Number.isSafeInteger(cents)||cents<=0)throw new Error('Enter a positive receipt amount in whole USD cents.');
    const receipt={purpose:'operating',requestKey,payer:options.payer,method:b.method,reference:b.reference,receivedDate:b.receivedDate,depositDate:b.depositDate,operatingAccountId:b.operatingAccountId,cents};
@@ -155,7 +164,7 @@ function OperatingReceipt({matterId,run,tick}:{matterId:string;run:Run;tick:numb
    <strong>{latest.reference}</strong>
    <ul>{latest.allocations.map(a=><li key={a.billId}>{a.label} · {dollars(a.cents)} applied</li>)}</ul>
    {latest.creditCents>0&&<p>Unapplied credit at recording {dollars(latest.creditCents)}</p>}
-   <ReceiptDetails key={latest.id} receiptId={latest.id} billId={latest.allocations.length===1?latest.allocations[0].billId:undefined} tick={tick} run={run}/>
+   <ReceiptDetails key={latest.id} receiptId={latest.id} invoices={latest.allocations} tick={tick} run={run}/>
   </article>}
  </details>;
 }
@@ -167,7 +176,7 @@ function CollectedSources({matterId,state,run,tick}:{matterId:string;state:Row;r
   <p>Original receipt {dollars(source.cents)}</p>
   {source.reversals.map((r:Row)=><p key={r.id}>Reversed {dollars(r.cents)} · {r.at} · {r.id}</p>)}
   {source.allocationId?<p>Allocation approved; current amounts and reversals appear in allocation history.</p>:source.preview?<AllocationApproval key={source.preview.reviewDigest} matterId={matterId} source={source} rule={state.rules.find((r:Row)=>r.id===source.preview.ruleId)} run={run}/>:<p>{source.blockedReason??(state.current?'No collected amount available for allocation.':'Approve an allocation rule to review this receipt.')}</p>}
-  {source.kind==='offline'&&source.receiptId&&<ReceiptDetails receiptId={source.receiptId} billId={source.billId} tick={tick} run={run}/>}
+  {source.kind==='offline'&&source.receiptId&&<ReceiptDetails receiptId={source.receiptId} invoices={[{billId:source.billId,label:state.bills.find((b:Row)=>b.id===source.billId)?.title??source.billId}]} tick={tick} run={run}/>}
  </article>)}</>;
 }
 

@@ -6,28 +6,38 @@ import {requireArea} from './role-areas';
 import {invoiceFunds,invoiceAvailableGuard} from './trust-transfers';
 
 function staff(actor:Actor){human(actor);need(actor,'owner','billing');requireArea(actor,'billing','write');requireArea(actor,'bank','full');}
-const payerInvoices=`FROM s_bills b JOIN s_matters m ON m.id=b.matter_id
- WHERE m.client=? AND b.status IN('approved','exported') AND b.corrects_bill_id IS NULL`;
+const issuedOrLegacy="(COALESCE(json_extract(b.snapshot,'$.numberingCutover'),0)=0 OR EXISTS(SELECT 1 FROM s_invoice_issues i WHERE i.bill_id=b.id))";
+const invoicePayer=`COALESCE((SELECT payer FROM s_invoice_issue_details i WHERE i.bill_id=b.id),
+ json_extract(b.snapshot,'$.prebill.payer'),m.client)`;
+const liveInvoice=`b.status IN('approved','exported') AND b.corrects_bill_id IS NULL AND ${issuedOrLegacy}`;
+const payerInvoices=`FROM s_bills b JOIN s_matters m ON m.id=b.matter_id WHERE ${invoicePayer}=? AND ${liveInvoice}`;
 const oldestOrder="ORDER BY json_extract(b.snapshot,'$.date'),b.created_at,b.id";
-export async function offlinePaymentOptions(db:D1Database,actor:Actor,matterId:string){
+const operatingAccounts=`FROM s_trust_accounts a CROSS JOIN (SELECT ? email) scope_viewer
+ WHERE a.kind='operating' AND ${accountWallScope('a.id','scope_viewer.email')}`;
+export async function offlinePaymentOptions(db:D1Database,actor:Actor,matterId:string,selectedPayer?:string){
  staff(actor);
  const m=await matter(db,actor,matterId);
+ const recorded=await rows(db,`SELECT DISTINCT ${invoicePayer} payer FROM s_bills b
+  JOIN s_matters m ON m.id=b.matter_id WHERE m.id=? AND ${liveInvoice} ORDER BY payer`,matterId);
+ const payers=[...new Set<string>([m.client,...recorded.map(r=>r.payer)])];
+ const payer=selectedPayer??m.client;
+ insist(payers.includes(payer),'Payer not found on this matter',404);
  const candidates=await rows(db,`SELECT b.id,json_extract(b.snapshot,'$.title') title,
   json_extract(b.snapshot,'$.date') workDate,m.matter_number matterNumber,
-  (SELECT number FROM s_invoice_issues WHERE bill_id=b.id) number
-  ${payerInvoices} AND ${matterScope('m.id')} ${oldestOrder}`,m.client,actor.role,actor.email);
+  COALESCE((SELECT number FROM s_invoice_issues WHERE bill_id=b.id),json_extract(b.snapshot,'$.ledes.invoiceNumber')) number
+  ${payerInvoices} AND ${matterScope('m.id')} ${oldestOrder}`,payer,actor.role,actor.email);
  const bills=[];
  for(const b of candidates){
   const f=await invoiceFunds(db,b.id);
   if(f.reservable_cents>0)bills.push({id:b.id,title:b.title,workDate:b.workDate,
    matterNumber:b.matterNumber,number:b.number,dueCents:f.due_cents,availableCents:f.reservable_cents});
  }
- const accounts=await rows(db,`SELECT a.id,a.name FROM s_trust_accounts a CROSS JOIN (SELECT ? email) scope_viewer
-  WHERE a.kind='operating' AND ${accountWallScope('a.id','scope_viewer.email')} ORDER BY a.created_at,a.id`,actor.email);
- return {payer:m.client,bills,accounts};
+ const accounts=await rows(db,`SELECT a.id,a.name ${operatingAccounts} ORDER BY a.created_at,a.id`,actor.email);
+ return {payer,payers,bills,accounts};
 }
 async function billAccess(db:D1Database,actor:Actor,billId:string){
- const b=await stmt(db,'SELECT b.*,m.client FROM s_bills b JOIN s_matters m ON m.id=b.matter_id WHERE b.id=?',billId).first<Data>();
+ const b=await stmt(db,`SELECT b.*,${invoicePayer} payer,${issuedOrLegacy} payable
+  FROM s_bills b JOIN s_matters m ON m.id=b.matter_id WHERE b.id=?`,billId).first<Data>();
  insist(b,'Invoice not found',404);await matter(db,actor,b.matter_id);return b;
 }
 async function receiptAccess(db:D1Database,actor:Actor,receiptId:string){
@@ -47,8 +57,8 @@ async function allocations(db:D1Database,actor:Actor,payer:string,input:unknown,
  insist(Array.isArray(input)&&input.length>0&&input.length<=100,'Select between 1 and 100 invoice allocations');
  const result:Data[]=[],seen=new Set();let left=available;
  for(const a of input){insist(a&&typeof a==='object'&&!Array.isArray(a),'Give an invoice and exact amount for every allocation');const billId=text(a.billId,'Invoice',100);insist(!seen.has(billId),'Select each invoice once');seen.add(billId);
-  const b=await billAccess(db,actor,billId);insist(b.client===payer,'Every invoice must belong to the recorded payer',409);
-  insist(['approved','exported'].includes(b.status)&&!b.corrects_bill_id,'Choose a live approved original invoice',409);
+  const b=await billAccess(db,actor,billId);insist(b.payer===payer,'Every invoice must belong to the recorded payer',409);
+  insist(['approved','exported'].includes(b.status)&&!b.corrects_bill_id&&b.payable,'Choose a live issued or legacy original invoice',409);
   const f=await invoiceFunds(db,billId);const cents=integer(a.cents,'Allocated USD cents',1,100000000000);
   insist(cents<=left&&cents<=f.reservable_cents,'Allocation exceeds available credit or unpaid unreserved invoice balance',409);left-=cents;
   result.push({billId,cents,bill:b,funds:f});
@@ -57,7 +67,7 @@ async function allocations(db:D1Database,actor:Actor,payer:string,input:unknown,
 }
 function allocationGuards(db:D1Database,actor:Actor,aa:Data[]){return aa.flatMap(a=>[
  accessGuard(db,actor,a.bill.matter_id),
- guard(db,"EXISTS(SELECT 1 FROM s_bills b JOIN s_matters m ON m.id=b.matter_id WHERE b.id=? AND b.revision=? AND b.status IN('approved','exported') AND m.client=?)",a.billId,a.bill.revision,a.bill.client),
+ guard(db,`EXISTS(SELECT 1 FROM s_bills b JOIN s_matters m ON m.id=b.matter_id WHERE b.id=? AND b.revision=? AND b.status IN('approved','exported') AND ${invoicePayer}=?)`,a.billId,a.bill.revision,a.bill.payer),
  invoiceAvailableGuard(db,a.billId,a.funds.reservable_cents),
  ]);}
 function insertAllocations(db:D1Database,receiptId:string,actionId:string,aa:Data[]){return aa.map(a=>stmt(db,'INSERT INTO s_offline_allocations VALUES(?,?,?,?,?)',id(),receiptId,actionId,a.billId,a.cents));}
@@ -80,7 +90,9 @@ export async function recordOffline(db:D1Database,actor:Actor,b:Data){
  }
  const aa=await allocations(db,actor,payer,input,cents);
  const receiptId=id(),actionId=id(),at=now();
- try{await atomic(db,actor,[guard(db,"EXISTS(SELECT 1 FROM s_trust_accounts WHERE id=? AND kind='operating')",account),...allocationGuards(db,actor,aa),
+ const accountGuard=stmt(db,`WITH eligible AS (SELECT a.id ${operatingAccounts} AND a.id=?)
+  INSERT INTO s_guard(id,ok) SELECT ?,0 WHERE NOT EXISTS(SELECT 1 FROM eligible)`,actor.email,account,id());
+ try{await atomic(db,actor,[accountGuard,...allocationGuards(db,actor,aa),
  stmt(db,'INSERT INTO s_offline_receipts VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',receiptId,key,request,payer,method,reference,received,deposit,account,cents,actor.email,at),
  stmt(db,"INSERT INTO s_offline_actions VALUES(?,?,?,?,'allocate',?,?,?)",actionId,'receipt:'+receiptId,request,receiptId,'Initial allocation',actor.email,at),...insertAllocations(db,receiptId,actionId,aa),audit(db,actor,'offline.received',receiptId,request)]);}catch(e){if(!(e instanceof Fault)||e.status!==409)throw e;const p=await replay(db,'s_offline_receipts',key,request);if(!p)throw e;return offlineReceipt(db,actor,p.id);}
  return offlineReceipt(db,actor,receiptId);

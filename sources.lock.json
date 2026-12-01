@@ -3660,7 +3660,7 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "7d0dad4ac7c131e597640bde2b3d8aa88f052a958a6c862c707f8802104a2bfa",
+      "sha256": "c1f03b17d6345e51fa7b8e5c8e27dd33f0f0127c67ef7853b27d15d8e8c27342",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -4176,7 +4176,7 @@
       "executable": false
     },
     "src/satchel/offline-payments.ts": {
-      "sha256": "3112d63ebb4f4dd09516bf6722d9fdfae64e4e7f6e4186d55e95d3da351164f7",
+      "sha256": "4b6b00ac83aeba74cc867a123b547bf7d13bda86c9d74a7a3c407266ff1a5afd",
       "executable": false
     },
     "src/satchel/payer-statements.ts": {
@@ -5028,7 +5028,7 @@
       "executable": false
     },
     "src/ui/revenue.tsx": {
-      "sha256": "25a4e318fa865e98d1a915f4cde618cc8d52da254870e339c79be89bf382c2ca",
+      "sha256": "f78fec15993367ff449e3f182b9f950012081d587f3e044a812d7917dcb80173",
       "executable": false
     },
     "src/ui/saved-conflicts.tsx": {
@@ -5744,7 +5744,7 @@
       "executable": false
     },
     "tests/satchel/trust-transfer.test.mjs": {
-      "sha256": "a7ef148df3e74a3927c9234e9c77436bce477db5f83a446a15f9246fc968ee17",
+      "sha256": "27ce8a8bdeb0d6a5ae1d2a0f92e90bcb17a24a18c4c39ad0771c7f25e1ed5ba2",
       "executable": false
     },
     "tests/satchel/trust.test.mjs": {
