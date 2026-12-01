@@ -819,6 +819,10 @@
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "executable": false
     },
+    "migrations/core/0135_matter_update_promise_tasks.sql": {
+      "sha256": "ebd8531eaab5f0c5474ed5138bdeebe93d1732527349eae052c7188bfe4e6f31",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "31dbf44f24514b9f626261911b9b83c806cacdf00dd23e49f465f3fdfebb715e",
       "executable": false
@@ -4104,7 +4108,7 @@
       "executable": false
     },
     "src/satchel/matter-update-closure.ts": {
-      "sha256": "20243a9aa721514c1d9f9fd67d6487a37e95b0680aefcbedf138271fa2141705",
+      "sha256": "450bdc74acd35a7fb1b6c02767e8fe3705496a32fcd08c48f023dec4e3e95ec0",
       "executable": false
     },
     "src/satchel/matter-update-delivery.ts": {
@@ -4120,15 +4124,15 @@
       "executable": false
     },
     "src/satchel/matter-update-portal.ts": {
-      "sha256": "44d11e2e48205fe977618611a37576a19a7c591b82384a82ac40326651e2291f",
+      "sha256": "49a09dcbd1b58f3b6f53e54a8b7593f793fc83dd654a53e929a7f7712fdba59e",
       "executable": false
     },
     "src/satchel/matter-update-review.ts": {
-      "sha256": "12a8e90e8998b37cddbd8cb3ce67c982eaa790f10f79bc26db92fc9611ae0525",
+      "sha256": "a2e9f4d47f04a1f3a2a2a91b9974e52651c1b2f1688b9bcb0312e0dba3f5af37",
       "executable": false
     },
     "src/satchel/matter-update-state.ts": {
-      "sha256": "cfb57f885145688896b4c0d49b3c0a89a434e6b5824efb7f1ed352ba9f1514a8",
+      "sha256": "65c91f51b06f4c34aa8c028aa6a7728c5b364fa6c25942acf6d755968ebd94ae",
       "executable": false
     },
     "src/satchel/matter-updates.ts": {
@@ -4920,7 +4924,7 @@
       "executable": false
     },
     "src/ui/matter-updates.tsx": {
-      "sha256": "f69d7f78a626815271534bfe50b8eac76a9760b40f129aa805341ec0e063969f",
+      "sha256": "55fbc28582f4e73cac7dbb3c63e6eced9839ce5e7922f7db54de8de9c882b6f5",
       "executable": false
     },
     "src/ui/matters.tsx": {
@@ -4960,7 +4964,7 @@
       "executable": false
     },
     "src/ui/portal-matter-updates.tsx": {
-      "sha256": "eaeb93233d2e5a7b182360d14d5f47ef06177447f99485bebeaf2765b8bf79c3",
+      "sha256": "7151f36502ef8c00c6467d8b3374d36022e7efed3b68663a354e3fcc5e0e84da",
       "executable": false
     },
     "src/ui/portal-threads.tsx": {
@@ -5468,7 +5472,7 @@
       "executable": false
     },
     "tests/satchel/matter-update-flow.mjs": {
-      "sha256": "1d4da8561ae771b6c428484e77845d4374930cb5759247217710d032be4a79bc",
+      "sha256": "d5e33a1bec2441c8d716791b758a27fb21e236de5b2514330bc0221ddf60ebdb",
       "executable": false
     },
     "tests/satchel/microsoft-live.mjs": {

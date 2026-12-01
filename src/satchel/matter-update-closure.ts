@@ -11,6 +11,7 @@ export function updateClosureQueries() {
  return {
   matterUpdates: 'SELECT * FROM s_matter_updates WHERE matter_id=?',
   updatePromises: `SELECT * FROM s_matter_update_promises WHERE update_id IN (${updates})`,
+  updatePromiseTasks: `SELECT * FROM s_matter_update_promise_tasks WHERE promise_id IN (SELECT id FROM s_matter_update_promises WHERE update_id IN (${updates}))`,
   updateRecipients: `SELECT * FROM s_matter_update_recipients WHERE update_id IN (${updates})`,
   updateJobs: 'SELECT * FROM s_matter_update_jobs WHERE matter_id=?',
   updateReplies: `SELECT * FROM s_matter_update_replies WHERE update_id IN (${updates})`,
@@ -46,7 +47,7 @@ export function updatePromiseChecks(source: Sources) {
  return reviewedUpdates(source).flatMap(update => (source.updatePromises ?? [])
   .filter(p => p.update_id === update.id && !evidencedFulfillment(p, source))
   .map(p => ({ key: `client-update-promise:${p.id}`, kind: 'client-update-promise', sourceId: p.id, title: p.text,
-   state: { ...p, source_document_ids: [...updateDocumentIds(update, source), ...(p.fulfilled_document_id ? [p.fulfilled_document_id] : [])],
+   state: { ...p, task_ids: (source.updatePromiseTasks ?? []).filter(l => l.promise_id === p.id).map(l => l.task_id), source_document_ids: [...updateDocumentIds(update, source), ...(p.fulfilled_document_id ? [p.fulfilled_document_id] : [])],
     source_deadline_ids: [update.deadline_id, update.previous_deadline_id].filter(Boolean) } })));
 }
 

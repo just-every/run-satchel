@@ -13,14 +13,15 @@ function UpdateSource({update}:{update:Row}){
  </div>;
 }
 
-function DraftUpdate({update,people,recipients,run,refresh,counsel}:{update:Row;people:Row[];recipients:Row[];run:Run;refresh:()=>Promise<void>;counsel:boolean}){
- const [selected,setSelected]=useState<string[]>(update.recipients),[promises,setPromises]=useState<Row[]>(update.promises.map((p:Row)=>({text:p.text,responsibleEmail:p.responsible_email}))),[review,setReview]=useState(false);
+function DraftUpdate({update,people,recipients,tasks,run,refresh,counsel}:{update:Row;people:Row[];recipients:Row[];tasks:Row[];run:Run;refresh:()=>Promise<void>;counsel:boolean}){
+ const [selected,setSelected]=useState<string[]>(update.recipients),[promises,setPromises]=useState<Row[]>(update.promises.map((p:Row)=>({text:p.text,responsibleEmail:p.responsible_email,dueDate:p.due_date??'',taskIds:p.tasks.map((t:Row)=>t.id)}))),[review,setReview]=useState(false);
  const submit=(job:()=>Promise<any>,message:string)=>run(async()=>{await job();await refresh();},message);
+ const editPromise=(index:number,patch:Row)=>setPromises(ps=>ps.map((p,i)=>i===index?{...p,...patch}:p));
  if(!counsel)return <article className="record"><strong>{update.title}</strong><span>Draft · awaiting responsible counsel review</span><details><summary>Read draft: {update.title}</summary><p style={{whiteSpace:'pre-wrap'}}>{update.body}</p><UpdateSource update={update}/></details></article>;
  return <article className="record" aria-label={'Draft update '+update.title}><strong>{update.title}</strong><span>Draft · no delivery authorized</span>
   <details><summary>Prepare draft: {update.title}</summary><UpdateSource update={update}/>
    {update.outstandingActions.length>0&&<><h4>Outstanding client actions</h4><ul>{update.outstandingActions.map((a:Row)=><li key={a.id}>{a.title} — {a.instructions}</li>)}</ul></>}
-   <Form label="Save update draft" submit={d=>submit(()=>api('/matter-updates/'+update.id+'/edit',{revision:update.revision,title:d.title,body:d.body,recipients:selected,promises,dueAt:new Date(String(d.dueAt)).toISOString(),responsibleEmail:d.responsibleEmail,maxContacts:Number(d.maxContacts)}),'Update draft saved for counsel review')}>
+   <Form label="Save update draft" submit={d=>submit(()=>api('/matter-updates/'+update.id+'/edit',{revision:update.revision,title:d.title,body:d.body,recipients:selected,promises:promises.map(p=>({...p,dueDate:p.dueDate||null})),dueAt:new Date(String(d.dueAt)).toISOString(),responsibleEmail:d.responsibleEmail,maxContacts:Number(d.maxContacts)}),'Update draft saved for counsel review')}>
     <Field label="Update title" name="title" value={update.title}/>
     <Field label="Client update wording" name="body"><textarea name="body" required rows={8} maxLength={20000} defaultValue={update.body}/></Field>
     <div role="group" aria-label="Update recipients"><h4>Recipients</h4>{!recipients.length&&<p>No active client members are available.</p>}{recipients.map(r=><label className="check" key={r.email}><input type="checkbox" checked={selected.includes(r.email)} onChange={e=>setSelected(s=>e.target.checked?[...s,r.email]:s.filter(v=>v!==r.email))}/>{r.name} · {r.email}</label>)}</div>
@@ -28,15 +29,21 @@ function DraftUpdate({update,people,recipients,run,refresh,counsel}:{update:Row;
     <Field label="Scheduled delivery time" name="dueAt" type="datetime-local" value={localTime(update.due_at)}/><p>Delivery time uses your local timezone.</p>
     <Field label="Maximum email contacts in seven days" name="maxContacts"><input name="maxContacts" type="number" min={1} max={7} required defaultValue={update.max_contacts}/></Field>
     <h4>Promises for counsel review</h4>{!promises.length&&<p>No promises selected.</p>}
-    {promises.map((p,index)=><div key={index} role="group" aria-label={'Promise '+(index+1)}><label>Promise {index+1}, including its due time<textarea required rows={3} maxLength={2000} value={p.text} onChange={e=>setPromises(ps=>ps.map((v,i)=>i===index?{...v,text:e.target.value}:v))}/></label><label>Responsible counsel for promise {index+1}<select required value={p.responsibleEmail} onChange={e=>setPromises(ps=>ps.map((v,i)=>i===index?{...v,responsibleEmail:e.target.value}:v))}><option value="">Choose counsel</option>{people.map(person=><option key={person.email} value={person.email}>{person.name} · {person.email}</option>)}</select></label><button type="button" className="quiet" onClick={()=>setPromises(ps=>ps.filter((_,i)=>i!==index))}>Remove promise {index+1}</button></div>)}
-    <button type="button" className="quiet" onClick={()=>setPromises(ps=>[...ps,{text:'',responsibleEmail:update.responsible_email}])}>Add promise</button>
+    {promises.map((p,index)=><div key={index} role="group" aria-label={'Promise '+(index+1)}>
+     <label>Promise {index+1}, including its due time<textarea required rows={3} maxLength={2000} value={p.text} onChange={e=>editPromise(index,{text:e.target.value})}/></label>
+     <label>Responsible counsel for promise {index+1}<select required value={p.responsibleEmail} onChange={e=>editPromise(index,{responsibleEmail:e.target.value})}><option value="">Choose counsel</option>{people.map(person=><option key={person.email} value={person.email}>{person.name} · {person.email}</option>)}</select></label>
+     <label>Promise {index+1} due date<input type="date" value={p.dueDate} required={p.taskIds.length>0} onChange={e=>editPromise(index,{dueDate:e.target.value})}/></label>
+     {tasks.length>0&&<fieldset><legend>Supporting tasks for promise {index+1}</legend>{tasks.map(t=><label className="check" key={t.id}><input type="checkbox" checked={p.taskIds.includes(t.id)} onChange={e=>editPromise(index,{taskIds:e.target.checked?[...p.taskIds,t.id]:p.taskIds.filter((id:string)=>id!==t.id)})}/>{t.title} · {t.due_date}{t.status==='done'?' · completed':''}</label>)}</fieldset>}
+     <button type="button" className="quiet" onClick={()=>setPromises(ps=>ps.filter((_,i)=>i!==index))}>Remove promise {index+1}</button>
+    </div>)}
+    <button type="button" className="quiet" onClick={()=>setPromises(ps=>[...ps,{text:'',responsibleEmail:update.responsible_email,dueDate:'',taskIds:[]}])}>Add promise</button>
    </Form>
   </details>
   {counsel&&<details onToggle={e=>{if(!e.currentTarget.open)setReview(false);}}><summary>Review exact delivery packet: {update.title}</summary>
    <h4>{update.title}</h4><p style={{whiteSpace:'pre-wrap'}}>{update.body}</p><UpdateSource update={update}/>
    <p><strong>Selected recipients:</strong> {update.recipients.join(', ')||'None selected'}</p><p><strong>Responsible counsel:</strong> {update.responsible_email}</p>
    <p><strong>Scheduled delivery:</strong> {update.due_at?when(update.due_at):'Not selected'} · authenticated portal and email · at most {update.max_contacts} email contacts in seven days</p>
-   <h4>Exact reviewed promises</h4>{update.promises.length?<ul>{update.promises.map((p:Row)=><li key={p.id}>{p.text} · {p.responsible_email}</li>)}</ul>:<p>No promises in this packet.</p>}
+   <h4>Exact reviewed promises</h4>{update.promises.length?<ul>{update.promises.map((p:Row)=><li key={p.id}>{p.text} · {p.responsible_email}{p.due_date&&' · due '+p.due_date}{p.tasks.length>0&&<ul>{p.tasks.map((t:Row)=><li key={t.id}>{t.title} · {t.due_date}</li>)}</ul>}</li>)}</ul>:<p>No promises in this packet.</p>}
    <Form label="Approve scheduled update" submit={d=>submit(()=>api('/matter-updates/'+update.id+'/approve',{revision:update.revision,confirmed:review,reviewNote:d.reviewNote}),'Exact update approved for scheduled delivery')}>
     <label className="check"><input type="checkbox" required/>I reviewed these exact recipients and their access.</label>
     <label className="check"><input type="checkbox" required/>I reviewed every promise and its due time.</label>
@@ -65,7 +72,8 @@ function DeliveryState({job,run,refresh,counsel}:{job:Row;run:Run;refresh:()=>Pr
 
 function ReviewedPromise({promise,documents,run,refresh,counsel}:{promise:Row;documents:Row[];run:Run;refresh:()=>Promise<void>;counsel:boolean}){
  const versions=documents.flatMap(d=>d.versions.map((v:Row)=>({...v,documentId:d.id,title:d.title})));
- return <div className="record"><strong>{promise.text}</strong><span>{readable(promise.status)} · {promise.responsible_email}</span>
+ return <div className="record"><strong>{promise.text}</strong><span>{readable(promise.status)} · {promise.responsible_email}{promise.due_date&&' · due '+promise.due_date}</span>
+  {promise.tasks.length>0&&<ul aria-label="Supporting tasks">{promise.tasks.map((t:Row)=><li key={t.id}>{t.title} · {t.status==='done'?'Completed':'Due '+t.due_date}{t.completion_evidence&&' · '+t.completion_evidence}</li>)}</ul>}
   {promise.status!=='fulfilled'&&counsel&&<details><summary>Record promise fulfillment</summary><Form label="Fulfil reviewed promise" submit={d=>run(async()=>{const source=versions.find(v=>v.documentId+':'+v.version===d.source);if(!source)throw Error('Choose a retained original version');await api('/matter-update-promises/'+promise.id+'/fulfil',{documentId:source.documentId,version:source.version,digest:source.sha256,evidence:d.evidence});await refresh();},'Reviewed promise fulfilled with original evidence')}>
    <Field label="Promise fulfillment original version" name="source"><select name="source" required defaultValue=""><option value="">Choose retained original version</option>{versions.map(v=><option key={v.documentId+':'+v.version} value={v.documentId+':'+v.version}>{v.title} · version {v.version}</option>)}</select></Field><Field label="Promise fulfillment evidence" name="evidence"/>
   </Form></details>}
@@ -83,7 +91,7 @@ export function MatterUpdates({matterId,state,run,tick}:{matterId:string;state:R
  const recipients=state.members.filter((m:Row)=>m.active&&m.role==='client'),people=[...state.members.filter((m:Row)=>m.active&&['owner','lawyer'].includes(m.role)),...(counsel&&!state.members.some((m:Row)=>m.email===state.actor.email)?[state.actor]:[])],drafts=data?.updates.filter((u:Row)=>u.status==='draft'),approved=data?.updates.filter((u:Row)=>u.status==='approved');
  return <section className="panel" aria-label="Client updates"><h2>Client updates</h2><details><summary>Review client updates{data?' · '+drafts.length+' drafts · '+data.followups.length+' open replies':''}</summary>
   {error&&<p className="error" role="alert">{error}</p>}{!data?<p>Opening client updates…</p>:<>
-   <h3>Draft updates</h3>{!drafts.length&&<p>No drafts awaiting review.</p>}{drafts.map((u:Row)=><DraftUpdate key={u.id+':'+u.revision} update={u} people={people} recipients={recipients} run={run} refresh={refresh} counsel={counsel}/>)}
+   <h3>Draft updates</h3>{!drafts.length&&<p>No drafts awaiting review.</p>}{drafts.map((u:Row)=><DraftUpdate key={u.id+':'+u.revision} update={u} people={people} recipients={recipients} tasks={data.supportingTasks} run={run} refresh={refresh} counsel={counsel}/>)}
    {counsel&&<details><summary>Prepare an update from a confirmed order</summary><Form label="Generate draft update" submit={d=>run(async()=>{await api(base+'/matter-updates/generate',{deadlineId:d.deadlineId,previousDeadlineId:d.previousDeadlineId||undefined});await refresh();},'Source-cited draft prepared; delivery awaits counsel review')}>
     <Field label="Current confirmed date and order" name="deadlineId"><select name="deadlineId" required defaultValue=""><option value="">Choose confirmed date</option>{deadlines.filter((d:Row)=>d.status==='confirmed'&&d.documentId).map((d:Row)=><option key={d.id} value={d.id}>{d.title} · {d.date} · {d.source}</option>)}</select></Field>
     <Field label="Previously confirmed trial date" name="previousDeadlineId" required={false}><select name="previousDeadlineId" defaultValue=""><option value="">No previous date</option>{deadlines.filter((d:Row)=>d.confirmedAt).map((d:Row)=><option key={d.id} value={d.id}>{d.title} · {d.date}</option>)}</select></Field>
