@@ -6,7 +6,7 @@
     "firmName": "Fernleaf Field Services",
     "accentColor": "#286044",
     "summaryLabel": "Describe the property and the work you need",
-    "consentText": "I agree that Fernleaf Field Services may review this request and contact me about a site visit.",
+    "consentText": "I agree that Fernleaf Field Services may receive and review this request.",
     "questions": []
   },
   "workflow": {

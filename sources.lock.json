@@ -200,7 +200,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "e2a808ad68ce50ff72d816aa71c87a5e0acd0ce7f33e66700088d4fefc79d368",
+      "sha256": "5e87976dbe5c0fcd24011521cbd223c385700402274d3dd31bee79998083b8d4",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -288,11 +288,11 @@
       "executable": false
     },
     "examples/fernleaf-field-services/pilot.json": {
-      "sha256": "3a0538584f0abedfe2363dc63f51261389b4e2279019c293ab19144b24e8b97b",
+      "sha256": "0d1b86b9ed36e6472948c0aa21bde636b7125f8ef4e202f3671b37ce55a4801d",
       "executable": false
     },
     "examples/fernleaf-field-services/README.md": {
-      "sha256": "a9d2a484efd563275844ed49ec723170d117b4e8e6f724b3576a2336b3655a74",
+      "sha256": "3823fb1f6ae1271ffd6a9214695621e6bf4a135d4f10d3941c21033b69c844ab",
       "executable": false
     },
     "fixtures/clio-contacts.csv": {
@@ -1096,7 +1096,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "231ccdb5f129a618bfccdb22ced00ae139aebc1295113fe10d46a8402600521c",
+      "sha256": "ff893bcd7d65c1cc1deb0459394dbc9ece2838a4102f61b91ca087e89086b4a4",
       "executable": false
     },
     "RELEASE.json": {
@@ -3920,7 +3920,7 @@
       "executable": false
     },
     "src/satchel/firm.ts": {
-      "sha256": "c12f9d68f9c6395434e3e28d3534806d39fa1df48ad44cf0779c333b8d692034",
+      "sha256": "441c307f325f1ce06b79dee366e499e420e770ab6886cc955fa30a04323e6633",
       "executable": false
     },
     "src/satchel/followup-links.ts": {
@@ -4856,7 +4856,7 @@
       "executable": false
     },
     "src/ui/firm.tsx": {
-      "sha256": "dc4b9b216a3d8950b3238230b7f8e26dcf45056e749a45177a9e07c33ae7859f",
+      "sha256": "a64d45bb02ec814a3a2815295168889826ece613ea6f533d51b22ff380c50709",
       "executable": false
     },
     "src/ui/followups.tsx": {
@@ -5356,7 +5356,7 @@
       "executable": false
     },
     "tests/satchel/flows.test.mjs": {
-      "sha256": "272b6c2a871d5b79c36519c7f19d15ee68653c4bb7de2ec4cf5aa09b2c66e078",
+      "sha256": "60c3d97b395af2741192389210469545bb26679d718da88534e063fe9e3e3139",
       "executable": false
     },
     "tests/satchel/followups.test.mjs": {
@@ -5376,7 +5376,7 @@
       "executable": false
     },
     "tests/satchel/intake-journey.test.mjs": {
-      "sha256": "49210fd84e561f3debd7ad5d1ea68ad1ef788768b5744018441d53a00a868baf",
+      "sha256": "4a8776153e128bfae6e8d9fee15ecca2b379a8d8e39a70cd2f9b3618fc5ad145",
       "executable": false
     },
     "tests/satchel/intake.test.mjs": {

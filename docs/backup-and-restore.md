@@ -12,8 +12,12 @@ The `.rer` archive is the full portable export. It includes domain records,
 firm settings, custom categories, workflow versions and runs, team role and
 assignment records, document originals and versions, public intake originals
 and their receipt and consent, reviewed bills and approvals, and import journals
-and originals. Sign-in credentials, sessions, private configuration, agent and
-integration keys, and local outboxes are excluded. Keep custom source files at
+and originals. The separate **Download firm settings** file carries the
+settings fields and a download timestamp. Importing that file records new
+provenance for the supplied file. Use the `.rer` archive to preserve the
+previous settings provenance. Sign-in credentials, sessions, private
+configuration, agent and integration keys, and local outboxes are excluded.
+Keep custom source files at
 the Git commit used for the backup. For a spreadsheet handoff, export the
 relevant reports and reviewed bills separately.
 
@@ -61,6 +65,10 @@ agent preparation keys as needed. Have staff sign in through the destination's
 mail flow and verify their restored grants. Check a known matter, its category
 and workflow, a downloaded original against its expected bytes or SHA-256, a
 reviewed bill package and an import journal before resuming work.
+
+For an original retained in quarantine, compare the recorded SHA-256 before
+and after restore. The restored document stays quarantined and its download
+remains blocked.
 
 ## Legal holds and retention
 

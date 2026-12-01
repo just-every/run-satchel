@@ -49,8 +49,9 @@ test('FIRM-001 principal enters, exports and imports US firm settings with prove
  const file=JSON.parse(exported);assert.deepEqual(file.settings,saved.settings);
  const sha256=v=>createHash('sha256').update(v).digest('hex'),fresh=await harness();try{
   assert.deepEqual([(await fresh.json('/state',undefined,fresh.owner)).matters.length,(await fresh.json('/firm',undefined,fresh.owner)).settings],[0,null]);
-  const moved=await fresh.json('/firm/import',{name:'satchel-firm-settings.json',content:exported},fresh.owner);
-  assert.deepEqual(moved.settings,saved.settings);assert.deepEqual([moved.provenance.source,moved.provenance.name,moved.provenance.digest],['import','satchel-firm-settings.json',sha256(exported)]);
+  const content=exported+'\n';
+  const moved=await fresh.json('/firm/import',{name:'satchel-firm-settings.json',content},fresh.owner);
+  assert.deepEqual(moved.settings,saved.settings);assert.deepEqual([moved.provenance.source,moved.provenance.name,moved.provenance.digest],['import','satchel-firm-settings.json',sha256(content)]);
  }finally{await fresh.close();}
  file.settings.practiceAreas.push({code:'EST',name:'Estates'});const content=JSON.stringify(file);
  await h.json('/firm/import',{name:'other.json',content:JSON.stringify({settings:file.settings}),revision:saved.revision},h.owner,400);

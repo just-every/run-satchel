@@ -16,7 +16,9 @@ handoff. It uses the seed's existing names for staff roles and records.
    practice area, and enter the signed-in owner's email as assignee. Create a
    draft, publish it and open its link in a signed-out browser. The customer
    sees Fernleaf's name, green accent, property-specific summary prompt and
-   consent. The receipt repeats the company name.
+   consent. Submit a test request as Ellis Goodwin for weekly mowing and edging
+   at Maple Court. Keep the receipt so you can recognize it in **Intake
+   submissions** on the lead.
 3. In **Matters → Workflows → New workflow**, name the workflow **New property
    dispatch** and choose **On matter opening (proposed for review)**. Paste
    the steps below. Use the version note from the pilot file.
@@ -28,8 +30,12 @@ handoff. It uses the seed's existing names for staff roles and records.
 
 4. Create the two sample jobs through **Run conflict search → Open reviewed
    matter**, selecting the corresponding practice area for each. Review the
-   recorded parties before opening each sample. On Maple Court, preview the
-   proposed workflow and approve both steps. The day offsets start at approval.
+   recorded parties before opening each sample. Under **Lead pipeline**, choose
+   **Convert Ellis Goodwin**, select the Maple Court job and choose **Link
+   opened matter** to keep the request and its receipt tied to the job. With
+   Maple Court selected as the current matter, open **Workflows**, preview
+   **New property dispatch** and approve both steps. The day offsets start at
+   approval.
 5. Use **Reports → Report practice → Recurring grounds care → Apply report
    filters → Show Case status** for the searchable list by category. **Export
    Case status** saves the same cohort with `practiceCode` set to `GRO`. Clear
@@ -48,8 +54,10 @@ handoff. It uses the seed's existing names for staff roles and records.
 Take a [private archive](../../docs/backup-and-restore.md), then follow the
 [upstream upgrade procedure](../../docs/upgrading-an-adapted-copy.md). In the
 rehearsal checkout, verify that the public form, category filter, workflow,
-Maya's assignment and task completion survive. Reinvite Maya for the fresh installation. Before the
-backup, attach a test site plan to Maple Court and check its recovered bytes.
+Maya's assignment and task completion survive. Reinvite Maya for the fresh
+installation. Attach a test site plan when you submit the public inquiry and
+upload a second small original on Maple Court under **Documents → Add a
+document** before taking the backup. Check the recovered bytes of both files.
 
 For the Git rehearsal, the example was committed separately on `v0.1.0` and
 merged with the later Satchel main commit `a977a50`. The example files and their

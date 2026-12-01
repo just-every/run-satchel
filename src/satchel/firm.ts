@@ -47,8 +47,9 @@ async function write(db:D1Database,actor:Actor,body:Data,source:{source:'princip
 }
 export const saveFirm=(db:D1Database,actor:Actor,body:Data)=>write(db,actor,body,{source:'principal',name:'',digest:''});
 export async function importFirm(db:D1Database,actor:Actor,body:Data) {
- const name=text(body.name,'Settings file name',200),content=text(body.content,'Settings file',200000);
- let file:Data;try{file=JSON.parse(content);}catch{throw new Fault('The settings file is not valid JSON');}
+ const name=text(body.name,'Settings file name',200),content=body.content;
+ const json=text(content,'Settings file',200000);
+ let file:Data;try{file=JSON.parse(json);}catch{throw new Fault('The settings file is not valid JSON');}
  insist(file?.format===format,`Choose a ${format} file exported from Satchel`);
  return write(db,actor,{revision:body.revision,settings:file.settings},{source:'import',name,digest:await digest(content)});
 }

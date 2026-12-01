@@ -39,6 +39,15 @@ For ordinary email-link sign-in use `rer dev --login`, open its printed outbox
 link, request a sign-in at `/signin`, and follow the newest confirmation link.
 `rer dev --stop` stops this checkout's server. Stop it before build or verify.
 
+If the runtime cannot fetch the toolchain, install Satchel's pinned versions
+through npm and rerun the same launch command from this checkout:
+
+```sh
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$HOME/.local/bin:$PATH"
+rer dev
+```
+
 ## Guides and run site
 
 The public site is at https://run-satchel.com.

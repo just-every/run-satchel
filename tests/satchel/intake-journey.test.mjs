@@ -1,9 +1,11 @@
 import test from 'node:test';
 import AxeBuilder from '@axe-core/playwright';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {mkdir,readFile} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness} from './harness.mjs';
+import {csvRows} from './report-fixture.mjs';
 import pilot from '../../examples/fernleaf-field-services/pilot.json' with {type:'json'};
 
 const firmFile=new URL('../../examples/fernleaf-field-services/firm-settings.json',import.meta.url);
@@ -48,21 +50,52 @@ test('Fernleaf configures customer intake, filters and exports jobs, and hands o
  const h=await harness(),restored=await harness(),browser=await chromium.launch({headless:true});
  try{
   const {intake,workflow,coordinator,assignedJob,unassignedJob}=pilot;
-  const firm=await h.json('/firm/import',{name:'firm-settings.json',content:await readFile(firmFile,'utf8')},h.owner);
+  const ownerPage=await browser.newPage({ignoreHTTPSErrors:true});
+  await signIn(ownerPage,h);
+  const nav=ownerPage.getByRole('navigation',{name:'Workspace'});
+  const done=text=>ownerPage.getByRole('status').getByText(text,{exact:true}).waitFor();
+  await ownerPage.getByText('Import a firm settings file',{exact:true}).click();
+  const settingsBytes=Buffer.concat([Buffer.from('\uFEFF'),await readFile(firmFile)]);
+  await ownerPage.getByLabel('Settings file').setInputFiles({name:'firm-settings.json',mimeType:'application/json',buffer:settingsBytes});
+  await ownerPage.getByRole('button',{name:'Import settings',exact:true}).click();
+  await done('Firm settings imported with their source recorded');
+  const firm=await h.json('/firm',undefined,h.owner);
   assert.equal(firm.settings.name,intake.firmName);
-  const createForm={...intake,assignedEmail:'owner@example.test',published:true};
-  await h.json('/intake/forms',{...createForm,accentColor:'red'},h.owner,400);
-  const form=await h.json('/intake/forms',createForm,h.owner);
+  assert.equal(firm.provenance.digest,createHash('sha256').update(settingsBytes).digest('hex'));
+  await nav.getByRole('button',{name:'Matters',exact:true}).click();
+  const admin=ownerPage.locator('section.panel',{has:ownerPage.getByRole('heading',{name:'Intake forms',exact:true})});
+  await admin.getByLabel('Form title',{exact:true}).fill(intake.title);
+  await admin.getByLabel('Practice',{exact:true}).fill(intake.practice);
+  await admin.getByLabel('Practice area',{exact:true}).selectOption(intake.practiceCode);
+  assert.equal(await admin.getByLabel('Firm name',{exact:true}).inputValue(),intake.firmName);
+  await admin.getByLabel('Public accent colour (optional hex)',{exact:true}).fill(intake.accentColor);
+  await admin.getByLabel('Public summary label (optional)',{exact:true}).fill(intake.summaryLabel);
+  await admin.getByLabel('Review consent',{exact:true}).fill(intake.consentText);
+  await admin.getByRole('button',{name:'Create draft',exact:true}).click();
+  await done('Intake draft created');
+  await admin.getByRole('button',{name:'Publish form',exact:true}).click();
+  await done('Intake form published');
+  const [published]=(await h.json('/intake/forms',undefined,h.owner)).forms;
+  const {accentColor,summaryLabel,...oldClient}=published;
+  await h.json('/intake/forms',{...oldClient,accentColor:'red'},h.owner,400);
+  const form=await h.json('/intake/forms',oldClient,h.owner);
+  assert.deepEqual([form.accentColor,form.summaryLabel],[accentColor,summaryLabel]);
   const publicPage=await browser.newPage({ignoreHTTPSErrors:true});
   const path='/intake/'+form.id;
+  await restored.json('/intake/public/'+form.id,undefined,'',404);
+  await restored.json('/state',undefined,h.owner,401);
   await publicPage.goto(h.origin+path);
   await publicPage.getByRole('heading',{name:intake.title}).waitFor();
   await publicPage.getByText(intake.firmName,{exact:true}).waitFor();
   await publicPage.getByLabel(intake.summaryLabel).fill('Weekly mowing and edging at Maple Court');
   assert.equal(await publicPage.getByRole('button',{name:'Send inquiry'}).evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(40, 96, 68)');
   await publicPage.getByLabel('Full name').fill('Ellis Goodwin');
+  const sitePlan=await readFile('public/intake-assets/paper.png');
+  await publicPage.getByLabel('Attach relevant documents').setInputFiles({name:'maple-court.png',mimeType:'image/png',buffer:sitePlan});
   await publicPage.getByRole('checkbox').check();
+  const received=publicPage.waitForResponse(r=>r.url().endsWith('/api/satchel/intake/public/'+form.id)&&r.request().method()==='POST');
   await publicPage.getByRole('button',{name:'Send inquiry'}).click();
+  const receipt=(await (await received).json()).receipt;
   await publicPage.getByRole('status').getByText(/Fernleaf Field Services received your inquiry/).waitFor();
 
   const {workflows:[template]}=await h.json('/workflows',workflow,h.owner);
@@ -71,6 +104,14 @@ test('Fernleaf configures customer intake, filters and exports jobs, and hands o
    return h.json('/matters',{...job,conflictId:conflict.id,reviewNote:'Checked customer and property records',confirmed:true},h.owner);
   }
   const assigned=await openJob(assignedJob),unassigned=await openJob(unassignedJob),base='/matters/'+assigned.id;
+  const [lead]=(await h.json('/leads',undefined,h.owner)).leads;
+  assert.deepEqual([lead.name,lead.practiceCode],['Ellis Goodwin',assignedJob.practiceCode]);
+  await ownerPage.reload();
+  const leadCard=ownerPage.getByRole('article',{name:'Lead Ellis Goodwin',exact:true});
+  await leadCard.getByText('Convert Ellis Goodwin',{exact:true}).click();
+  await leadCard.getByLabel('Matter opened after conflict review').selectOption(assigned.id);
+  await leadCard.getByRole('button',{name:'Link opened matter',exact:true}).click();
+  await done('Lead converted');
   const preview=await h.json(base+'/workflow-preview',{workflowId:template.id},h.owner);
   assert.equal(preview.run.status,'proposed');
   assert.deepEqual(await h.json(base+'/tasks',undefined,h.owner),[]);
@@ -80,11 +121,16 @@ test('Fernleaf configures customer intake, filters and exports jobs, and hands o
   async function checkReport(source){
    const report=await source.json('/reports?'+category,undefined,source.owner);
    assert.deepEqual(report.dashboards.find(d=>d.id==='status').rows.map(row=>[row.title,row.practiceCode]),[[assignedJob.title,assignedJob.practiceCode]]);
-   const csv=await (await source.request('/api/satchel/reports/export?dashboard=status&'+category,undefined,source.owner)).text();
-   assert.ok(csv.includes(`"${assignedJob.title}"`)&&csv.includes(`"${assignedJob.practiceCode}"`));
-   assert.ok(!csv.includes(unassignedJob.title));
   }
   await checkReport(h);
+  await nav.getByRole('button',{name:'Reports',exact:true}).click();
+  await ownerPage.getByLabel('Report practice',{exact:true}).selectOption(assignedJob.practiceCode);
+  await ownerPage.getByRole('button',{name:'Apply report filters',exact:true}).click();
+  await ownerPage.getByText(/1 permitted matters in this cohort/).waitFor();
+  await ownerPage.getByRole('button',{name:'Show Case status',exact:true}).click();
+  const csv=ownerPage.waitForEvent('download');
+  await ownerPage.getByRole('button',{name:'Export Case status',exact:true}).click();
+  assert.deepEqual(csvRows((await downloaded(csv)).toString()).map(row=>[row.title,row.practiceCode]),[[assignedJob.title,assignedJob.practiceCode]]);
   await h.json('/team',coordinator,h.owner);
   await h.json(base+'/access',{email:coordinator.email},h.owner);
   const accessTask=workflow.steps[0].title,evidence='Site manager confirmed access at 07:00';
@@ -117,9 +163,21 @@ test('Fernleaf configures customer intake, filters and exports jobs, and hands o
   await checkAssistant(h,true);
   const archive=await (await h.request('/api/satchel/backup',undefined,h.owner)).text();
   await restored.json('/restore',{archive,confirm:'RESTORE'},restored.owner);
+  assert.deepEqual(await restored.json('/firm',undefined,restored.owner),firm);
   const restoredForm=await restored.json('/intake/public/'+form.id);
   assert.deepEqual([restoredForm.firmName,restoredForm.accentColor,restoredForm.summaryLabel],[intake.firmName,intake.accentColor,intake.summaryLabel]);
+  const converted=await restored.json('/leads/'+lead.id,undefined,restored.owner);
+  assert.deepEqual([converted.status,converted.matterId],['converted',assigned.id]);
+  const {submissions:[submission]}=await restored.json('/leads/'+lead.id+'/intake',undefined,restored.owner);
+  assert.deepEqual([submission.receipt,submission.formVersion,submission.consent.text],[receipt,form.version,intake.consentText]);
+  const original=await restored.request(submission.files[0].downloadUrl,undefined,restored.owner);
+  assert.equal(original.status,200);
+  assert.deepEqual(Buffer.from(await original.arrayBuffer()),sitePlan);
   await checkReport(restored);
   await checkAssistant(restored);
+  await restored.json('/intake/forms',{...form,accentColor:'',summaryLabel:''},restored.owner);
+  await publicPage.goto(restored.origin+path);
+  await publicPage.getByLabel('Matter summary').waitFor();
+  assert.equal(await publicPage.getByLabel(intake.summaryLabel).count(),0);
  }finally{await browser.close();await restored.close();await h.close();}
 });
