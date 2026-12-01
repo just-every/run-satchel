@@ -45,7 +45,7 @@ export async function saveReminderDefaults(db: D1Database, actor: Actor, body: D
 // not authorize automation. The inbox also rechecks current access on every read.
 export function staffReminderAccess(source: string, channel: 'person' | 'agent') {
  return `EXISTS(SELECT 1 FROM oa_operators o LEFT JOIN s_members m ON m.email=o.email
-  WHERE o.email=${source}.recipient AND o.status='active' AND (o.role='owner' OR m.active=1)
+  WHERE o.email=${source}.recipient AND o.status='active' AND (o.role='owner' OR (m.active=1 AND m.role<>'client'))
   AND ${matterScopeFor(source+'.matter_id', 'o.role', 'o.email', "'"+channel+"'")}
   AND (${source}.document_id IS NULL OR EXISTS(SELECT 1 FROM s_documents d
    WHERE d.id=${source}.document_id AND d.erased_at IS NULL AND d.current_version=${source}.document_version
@@ -57,7 +57,7 @@ export const sameReminderSource = (source: string, delivery: string) =>
   AND ${source}.occurrence=${delivery}.occurrence AND ${source}.recipient=${delivery}.recipient`;
 
 export async function myStaffReminders(db: D1Database, actor: Actor) {
- human(actor);
+ human(actor); need(actor, 'owner', 'lawyer', 'assistant', 'trust_officer', 'billing', 'accountant');
  const list = await rows(db, `SELECT r.*,s.title,s.matter_id,s.event_date,s.event_time,s.timezone
   FROM s_staff_reminder_deliveries r JOIN s_staff_reminder_sources s ON ${sameReminderSource('s','r')}
   WHERE r.recipient=? AND r.dismissed_at IS NULL AND r.snoozed_until IS NULL AND ${staffReminderAccess('s','person')}
@@ -70,7 +70,7 @@ export async function myStaffReminders(db: D1Database, actor: Actor) {
 }
 
 export async function actOnStaffReminder(db: D1Database, actor: Actor, reminderId: string, body: Data) {
- human(actor);
+ human(actor); need(actor, 'owner', 'lawyer', 'assistant', 'trust_officer', 'billing', 'accountant');
  insist(body.action === 'dismiss' || body.action === 'snooze', 'Choose snooze or dismiss');
  const at = Date.now();
  const snoozedUntil = body.action === 'snooze' ? at + integer(body.minutes, 'Snooze minutes', 1, 10080)*60000 : null;

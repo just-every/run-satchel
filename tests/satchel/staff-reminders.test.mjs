@@ -32,7 +32,7 @@ test('CAL-011 a reassigned task and moved appointment remind only current partic
   const appointment=await h.json('/matters/'+m.id+'/appointments',{
    title:'Private strategy discussion',location:'Private conference room',videoUrl:'https://meeting.example.test/confidential',
    date:tomorrow,time:'11:00',timezone:'America/Phoenix',durationMinutes:30,
-   frequency:'weekly',interval:1,occurrences:2,attendees:[guestEmail],
+   frequency:'weekly',interval:1,occurrences:2,attendees:[guestEmail,formerEmail],
    reminder:{mode:'both',offsetMinutes:15},
   },h.owner);
   await h.json('/tasks/'+task.id+'/assign',{email:currentEmail,reason:'Coverage',revision:task.revision},h.owner);
@@ -54,6 +54,8 @@ test('CAL-011 a reassigned task and moved appointment remind only current partic
   assert.deepEqual(reminderMail(h).map(email=>email.to),[[currentEmail]]);
   assert.deepEqual(await inbox(h,former),[]);
   await h.json('/staff-reminders/'+taskReminder.id+'/actions',{action:'dismiss'},former,404);
+  await h.json('/team',{email:formerEmail,name:'Former owner',role:'client'},h.owner);
+  await h.json('/staff-reminders',undefined,former,403);
 
   await h.scheduled(tomorrow+'T17:45:00Z'); // Former appointment reminder time.
   await h.scheduled(movedTo+'T17:44:59Z');

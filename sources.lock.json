@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "8af2c472d2a9e5ca09e1d88b7740f291bcc7848651fd15f97635f892de04c4b3",
+      "sha256": "37d049f0a12d77ef62d25e5562a9aa2000aa0abc8d5171c04574a90fc5fafd44",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fd03cc85b0953a2b26fc867b6ec3875f2628b858b68aa737ab6bc4ea789694b9",
+      "sha256": "9361007b33315e4d61bd83e227cb071e2392639b7597462c63ed9a34f101b5c4",
       "executable": false
     },
     "DEMO.md": {
@@ -204,7 +204,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "fb360cd33692ac1c5e4ba8bffcf8d754acf539544884707743c4c7ee3838235e",
+      "sha256": "bbcf69d3ed009f383e3fb74642c739ca453657cac185c4a9372107b73a649f65",
       "executable": false
     },
     "docs/client-portal.md": {
@@ -3668,7 +3668,7 @@
       "executable": false
     },
     "src/satchel/appointments.ts": {
-      "sha256": "1a638169c88f5e23b1e80306068dd989509380aec847fe6bfea9d9384fb5ddce",
+      "sha256": "84d3aa2eb06c6d55c97cbf8768237b984239424ab995fa14beb5edfd6a07d6d8",
       "executable": false
     },
     "src/satchel/archive-policy.d.mts": {
@@ -4376,7 +4376,7 @@
       "executable": false
     },
     "src/satchel/staff-reminders.ts": {
-      "sha256": "d9eee01814f0e89083752a2f4c5ea09c186141d0d5e7a7d717d95b9b5ee0c5a2",
+      "sha256": "cd3e6f3624c9ad6691996bc6ef8e34bfb0da87209e94ce41759dc0261d40b1f8",
       "executable": false
     },
     "src/satchel/stripe-api.ts": {
@@ -5648,7 +5648,7 @@
       "executable": false
     },
     "tests/satchel/staff-reminders.test.mjs": {
-      "sha256": "60fc3b38565b89ffb29743f6f1b458274da5409b76eafc528479f9b0867a8e3e",
+      "sha256": "ba9e7a41ae9714d5350f8bb4134382d730235bd9acb4d743f6a355767150602d",
       "executable": false
     },
     "tests/satchel/stages-journey.test.mjs": {

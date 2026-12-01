@@ -96,7 +96,7 @@ export async function setAppointmentReminder(db: D1Database, actor: Actor, appoi
 }
 
 export async function setCalendarOnly(db: D1Database, actor: Actor, appointmentId: string, body: Data) {
- human(actor);
+ human(actor); need(actor, 'owner', 'lawyer', 'assistant', 'trust_officer');
  insist(typeof body.calendarOnly === 'boolean', 'Choose whether to use calendar-only reminders');
  const a = await stmt(db, `SELECT p.matter_id FROM s_appointments p WHERE p.id=? AND ${seeable('p.matter_id')}
   AND (p.created_by=? OR EXISTS(SELECT 1 FROM s_appointment_attendees x WHERE x.appointment_id=p.id AND x.email=?))`,
