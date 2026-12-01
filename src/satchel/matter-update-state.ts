@@ -8,7 +8,7 @@ export async function matterUpdateState(db:D1Database,actor:Actor,matterId:strin
  const tasks=await rows(db,'SELECT id,title,status,due_date,completion_evidence FROM s_tasks WHERE matter_id=? AND deadline_id IS NULL AND due_date IS NOT NULL ORDER BY due_date,title,id',matterId);
  const taskById=new Map(tasks.map(t=>[t.id,t]));
  const links=await rows(db,'SELECT l.* FROM s_matter_update_promise_tasks l JOIN s_matter_update_promises p ON p.id=l.promise_id JOIN s_matter_updates u ON u.id=p.update_id WHERE u.matter_id=? ORDER BY l.task_id',matterId);
- const slips=await rows(db,`SELECT s.draft_id,s.promise_id,p.update_id,p.text,u.title update_title,e.task_id,e.at,
+ const slips=await rows(db,`SELECT s.draft_id,s.promise_id,p.update_id,p.text,p.status promise_status,p.due_date promise_due_date,u.title update_title,e.task_id,e.at,
   json_extract(e.detail,'$.due.from') previous_due_date,json_extract(e.detail,'$.due.to') new_due_date
   FROM s_matter_update_promise_slips s JOIN s_matter_update_promises p ON p.id=s.promise_id
   JOIN s_matter_updates u ON u.id=p.update_id JOIN s_task_events e ON e.id=s.task_event_id
@@ -28,7 +28,9 @@ export async function matterUpdateState(db:D1Database,actor:Actor,matterId:strin
   }
   updates.push(u);u.recipients=recipients.map(r=>r.email);u.promises=promises;u.jobs=jobs;u.replies=replies;u.outstandingActions=JSON.parse(u.actions_json);
   const slip=slips.find(s=>s.draft_id===u.id);
-  u.promiseFollowup=slip?{...slip,task_title:taskById.get(slip.task_id)?.title}:null;
+  const lateTasks=slip?.promise_status==='open'?links.filter(l=>l.promise_id===slip.promise_id)
+   .map(l=>taskById.get(l.task_id)).filter((t):t is Data=>Boolean(t&&t.status==='open'&&t.due_date>slip.promise_due_date)):[];
+  u.promiseFollowup=slip?{...slip,task_title:taskById.get(slip.task_id)?.title,late_tasks:lateTasks.map(({id,title,due_date})=>({id,title,due_date}))}:null;
  }
  return {updates,supportingTasks:tasks.map(({id,title,due_date,status})=>({id,title,due_date,status})),followups:updates.flatMap(u=>u.replies.filter((r:Data)=>!r.completed_at).map((r:Data)=>({...r,title:u.title})))};
 }

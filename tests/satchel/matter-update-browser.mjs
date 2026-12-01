@@ -43,10 +43,12 @@ export async function matterUpdateBrowser(){
    const cp=await(await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true})).newPage();cp.setDefaultTimeout(15000);cp.on('pageerror',e=>errors.push(String(e)));await signIn(cp,h,'client@example.test');
    const client=cp.getByRole('article',{name:'Matter update Reviewed trial update',exact:true});await client.getByText(updateWording,{exact:true}).waitFor();await client.getByText(/Previous confirmed date: 2027-01-10/).waitFor();await client.getByText(/New confirmed date: 2027-02-12/).waitFor();assert.doesNotMatch(await client.innerText(),/Counsel-private strategy/);
    await h.json(f.base+'/tasks/bulk',{taskIds:[task.id],shiftDays:4,reason:'Checklist review needs more time'},h.owner);
-   await page.reload();panel=await staffPanel(page);
+   await f.upload('Trial-order-supplement.txt','A later version of the trial order.',{documentId:f.order.id,revision:f.order.revision});
+   await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Tasks',exact:true}).click();
+   await page.getByRole('button',{name:'Open promise follow-up',exact:true}).click();
    const followup=panel.getByRole('article',{name:'Draft update Client promise schedule update',exact:true});
-   await followup.getByText('Review exact delivery packet: Client promise schedule update',{exact:true}).click();
    await followup.getByRole('paragraph').filter({hasText:/Check the hearing preparation checklist moved from 2026-11-05 to 2026-11-09/}).waitFor();
+   await followup.getByRole('list',{name:'Current late supporting tasks'}).getByText('Check the hearing preparation checklist · due 2026-11-09',{exact:true}).waitFor();
    await cp.reload();await client.getByText(updateWording,{exact:true}).waitFor();
    const revised=cp.getByRole('article',{name:'Matter update Client promise schedule update',exact:true});
    assert.equal(await revised.count(),0);

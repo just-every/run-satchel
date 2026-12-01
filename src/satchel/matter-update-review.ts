@@ -1,9 +1,10 @@
 import {atomic,audit,date,id,insist,integer,now,rows,stmt,text,type Actor,type Data} from './model';
 import {eligible,fences} from './correspondence';
 import {guard} from './trust-guards';
-import {responsibleUpdateCounsel,updateSourceGuards,updateVisibleSources,visibleMatterUpdate} from './matter-update-authority';
+import {responsibleUpdateCounsel,responsibleUpdateCounselGuards,updateSourceGuards,updateVisibleSources,visibleMatterUpdate} from './matter-update-authority';
 import {parseGrants} from './custom-roles';
 import {portalAccess,readerKinds} from './portal';
+import {latePromiseTask} from './matter-update-followups';
 
 async function responsiblePerson(db:D1Database,email:string){
  const person=await stmt(db,"SELECT o.id,o.display_name,CASE WHEN o.role='owner' THEN 'owner' ELSE m.role END role,r.permissions FROM oa_operators o LEFT JOIN s_members m ON m.email=o.email LEFT JOIN s_custom_roles r ON r.id=m.custom_role_id WHERE o.email=? AND o.status='active' AND (o.role='owner' OR (m.active=1 AND m.role IN('lawyer','assistant')))",email).first<Data>();
@@ -49,7 +50,8 @@ export async function editMatterUpdate(db:D1Database,actor:Actor,updateId:string
   taskChecks.push(guard(db,count+'=?',...params));
  }
  const revision=id();
- await atomic(db,actor,[...updateSourceGuards(db,actor,u),...taskChecks,guard(db,"EXISTS(SELECT 1 FROM s_matter_updates WHERE id=? AND status='draft' AND revision=?)",u.id,u.revision),
+ await atomic(db,actor,[...updateSourceGuards(db,actor,u),...responsibleUpdateCounselGuards(db,actor,u.matter_id),
+  ...taskChecks,guard(db,"EXISTS(SELECT 1 FROM s_matter_updates WHERE id=? AND status='draft' AND revision=?)",u.id,u.revision),
   stmt(db,'UPDATE s_matter_updates SET title=?,body=?,responsible_email=?,due_at=?,max_contacts=?,revision=? WHERE id=?',title,body,responsible,dueAt,max,revision,u.id),
   stmt(db,'DELETE FROM s_matter_update_recipients WHERE update_id=?',u.id),
   stmt(db,'DELETE FROM s_matter_update_promise_tasks WHERE promise_id IN(SELECT id FROM s_matter_update_promises WHERE update_id=?)',u.id),
@@ -69,9 +71,14 @@ export async function approveMatterUpdate(db:D1Database,actor:Actor,updateId:str
  insist(recipients.length,'Review at least one recipient',409);await responsiblePerson(db,u.responsible_email);
  const checks:D1PreparedStatement[]=[];
  if(portalOnly){
-  const openPromise="EXISTS(SELECT 1 FROM s_matter_update_promise_slips s JOIN s_matter_update_promises p ON p.id=s.promise_id WHERE s.draft_id=? AND p.status='open')";
-  insist((await stmt(db,`SELECT ${openPromise} AS open`,u.id).first<Data>())?.open,'This promise has already been fulfilled',409);
-  checks.push(guard(db,openPromise,u.id));
+  const atRisk=`EXISTS(SELECT 1 FROM s_matter_update_promise_slips s
+   JOIN s_matter_update_promises p ON p.id=s.promise_id
+   JOIN s_matter_update_promise_tasks l ON l.promise_id=p.id
+   JOIN s_tasks t ON t.id=l.task_id
+   WHERE s.draft_id=? AND t.matter_id=? AND ${latePromiseTask})`;
+  insist((await stmt(db,`SELECT ${atRisk} AS at_risk`,u.id,u.matter_id).first<Data>())?.at_risk,
+   'This follow-up no longer has an open promise with late supporting tasks',409);
+  checks.push(guard(db,atRisk,u.id,u.matter_id));
  }
  for(const r of recipients){
   if(portalOnly){
@@ -93,7 +100,8 @@ export async function approveMatterUpdate(db:D1Database,actor:Actor,updateId:str
  const jobs=recipients.map(r=>stmt(db,'INSERT INTO s_matter_update_jobs(id,update_id,matter_id,recipient,due_at,created_at,status,portal_published_at) VALUES(?,?,?,?,?,?,?,?)',
   id(),u.id,u.matter_id,r.email,dueAt,at,portalOnly?'finished':'queued',portalOnly?at:null));
  // Recipients and promises were saved under the draft revision, so approval freezes the entire packet.
- await atomic(db,actor,[...updateSourceGuards(db,actor,u),...checks,guard(db,tasksCanMeetPromises,u.id,u.matter_id),guard(db,'EXISTS(SELECT 1 FROM s_matter_stage_profiles WHERE matter_id=? AND lawyer_email=?)',u.matter_id,actor.email),guard(db,"EXISTS(SELECT 1 FROM s_matter_updates WHERE id=? AND status='draft' AND revision=?)",u.id,u.revision),
+ await atomic(db,actor,[...updateSourceGuards(db,actor,u),...responsibleUpdateCounselGuards(db,actor,u.matter_id),...checks,
+  guard(db,tasksCanMeetPromises,u.id,u.matter_id),guard(db,"EXISTS(SELECT 1 FROM s_matter_updates WHERE id=? AND status='draft' AND revision=?)",u.id,u.revision),
   stmt(db,"UPDATE s_matter_updates SET status='approved',revision=?,approved_by=?,approved_counsel_id=?,approved_at=?,review_note=?,due_at=? WHERE id=?",revision,actor.email,actor.id,at,note,dueAt,u.id),...jobs,
   audit(db,actor,'matter_update.approved',u.id,JSON.stringify({revision,title:u.title,body:u.body,sourceCitation:u.source_citation,recipients:recipients.map(r=>r.email),promises,dueAt,maxContacts:u.max_contacts,reviewNote:note,delivery:portalOnly?'portal':'scheduled'}),{matterId:u.matter_id}),
   ...(portalOnly?[audit(db,actor,'matter_update.portal_published',u.id,JSON.stringify({revision,recipients:recipients.map(r=>r.email),publishedAt:at}),{matterId:u.matter_id})]:[])]);

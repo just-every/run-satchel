@@ -5,7 +5,7 @@ import { atomic, audit, human, id, insist, integer, matter, need, now, rows, stm
 import { calendarDate, visibleDeadline, visibility } from './deadlines';
 import { matterGuard } from './documents';
 import { firmToday } from './retention';
-import {promiseTaskSlipWrites} from './matter-update-followups';
+import {promiseTaskSlipWrites,refreshPromiseDrafts} from './matter-update-followups';
 import {updateVisibleSources} from './matter-update-authority';
 import {accessGuard,guard} from './trust-guards';
 
@@ -94,7 +94,9 @@ export async function completeTask(db: D1Database, actor: Actor, taskId: string,
  const evidence = text(body.evidence, 'Completion evidence', 2000), at = now();
  const writes = [...matterGuard(db, actor, t.matter_id),
   ...fence(db, "NOT EXISTS(SELECT 1 FROM s_task_dependencies x JOIN s_tasks p ON p.id=x.prerequisite_id WHERE x.task_id=? AND p.status='open') AND NOT EXISTS(SELECT 1 FROM s_tasks s WHERE s.parent_id=? AND s.status='open')", t.id, t.id),
+  guard(db,"EXISTS(SELECT 1 FROM s_tasks WHERE id=? AND status='open' AND revision=?)",t.id,t.revision),
   stmt(db, "UPDATE s_tasks SET status='done',completed_by=?,completed_at=?,completion_evidence=?,revision=? WHERE id=? AND status='open' AND revision=?", actor.email, at, evidence, id(), t.id, t.revision),
+  refreshPromiseDrafts(db,[t.id]),
   event(db, actor, t.id, 'completed', { evidence }), audit(db, actor, 'task.completed', t.id, JSON.stringify({ matterId: t.matter_id, evidence }), { matterId: t.matter_id })];
  // Owners of dependent work learn what was finished and what still blocks them.
  const all = await listTasks(db, actor, t.matter_id);
@@ -119,11 +121,13 @@ export async function bulkTasks(db: D1Database, actor: Actor, matterId: string, 
  insist(!priority || priorities.includes(priority), 'Choose low, normal, high or urgent');
  const shift = body.shiftDays === undefined || body.shiftDays === null || body.shiftDays === 0 ? 0 : integer(Math.abs(Number(body.shiftDays)), 'Days to shift', 1, 365) * Math.sign(Number(body.shiftDays));
  insist(owner || priority || shift, 'Choose an owner, a priority or days to shift');
- const tasks = await rows(db, `SELECT * FROM s_tasks WHERE matter_id=? AND status='open' AND id IN (${body.taskIds.map(() => '?').join(',')})`, m.id, ...body.taskIds.map((t: unknown) => text(t, 'Task', 100)));
- insist(tasks.length === new Set(body.taskIds).size, 'Every selected task must be open on this matter', 409);
- const writes = [...matterGuard(db, actor, m.id), ...(owner ? fence(db, sees, owner, m.id) : [])], skipped: Data[] = [], movedEvents:string[]=[];
+ const taskIds = new Set(body.taskIds.map((taskId: unknown) => text(taskId, 'Task', 100)));
+ const tasks = await rows(db, "SELECT * FROM s_tasks WHERE matter_id=? AND status='open' AND id IN (SELECT value FROM json_each(?))", m.id, JSON.stringify([...taskIds]));
+ insist(tasks.length === taskIds.size, 'Every selected task must be open on this matter', 409);
+ const writes = [...matterGuard(db, actor, m.id), ...(owner ? fence(db, sees, owner, m.id) : [])], skipped: Data[] = [];
+ const movedEvents:string[]=[], movedTasks:string[]=[];
  for (const t of tasks) {
-  const due = shift && t.due_date ? (() => { const d = new Date(t.due_date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + shift); return d.toISOString().slice(0, 10); })() : t.due_date;
+  const due = shift && !t.deadline_id && t.due_date ? (() => { const d = new Date(t.due_date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + shift); return d.toISOString().slice(0, 10); })() : t.due_date;
   if (shift && t.deadline_id) skipped.push({ id: t.id, title: t.title, reason: 'linked to a legal date; change the deadline itself' });
   const change = { owner: owner && owner !== t.owner_email ? { from: t.owner_email, to: owner } : null, priority: priority && priority !== t.priority ? { from: t.priority, to: priority } : null, due: due !== t.due_date ? { from: t.due_date, to: due } : null };
   if (!change.owner && !change.priority && !change.due) continue;
@@ -131,10 +135,10 @@ export async function bulkTasks(db: D1Database, actor: Actor, matterId: string, 
   writes.push(guard(db,"EXISTS(SELECT 1 FROM s_tasks WHERE id=? AND status='open' AND revision=?)",t.id,t.revision),
    stmt(db, 'UPDATE s_tasks SET owner_email=?,priority=?,due_date=?,revision=? WHERE id=? AND revision=?', owner ?? t.owner_email, priority ?? t.priority, due, id(), t.id, t.revision),
    event(db, actor, t.id, 'bulk', { ...change, reason },eventId));
-  if(change.due)movedEvents.push(eventId);
+  if(change.due){movedEvents.push(eventId);movedTasks.push(t.id);}
   if (change.owner) writes.push(notify(db, t.id, owner!, `Reassigned to you: ${t.title} (${reason})`));
  }
- if(movedEvents.length)writes.push(...promiseTaskSlipWrites(db,actor,m.id,movedEvents));
+ if(movedEvents.length)writes.push(refreshPromiseDrafts(db,movedTasks),...promiseTaskSlipWrites(db,actor,m.id,movedEvents));
  writes.push(audit(db, actor, 'task.bulk_updated', m.id, JSON.stringify({ matterId: m.id, tasks: tasks.map(t => t.id), owner, priority, shift, skipped: skipped.map(s => s.id), reason }), { matterId: m.id }));
  await atomic(db, actor, writes);
  return { tasks: (await listTasks(db, actor, m.id)).filter(t => tasks.some(x => x.id === t.id)), skipped };
@@ -146,7 +150,7 @@ export async function myNotifications(db: D1Database, actor: Actor) {
  const list = await rows(db, `SELECT n.*,t.matter_id FROM s_task_notifications n JOIN s_tasks t ON t.id=n.task_id
   WHERE n.recipient=? AND (${matterScope('t.matter_id')}) AND (n.promise_draft_id IS NULL OR EXISTS(SELECT 1 FROM s_matter_updates u WHERE u.id=n.promise_draft_id AND ${source.sql}))
   ORDER BY n.created_at DESC,n.id`, actor.email, actor.role, actor.email,...source.params);
- return list.map(n => ({ id: n.id, taskId: n.task_id, matterId: n.matter_id, message: n.message, createdAt: n.created_at, readAt: n.read_at }));
+ return list.map(n => ({ id: n.id, taskId: n.task_id, matterId: n.matter_id, message: n.message, createdAt: n.created_at, readAt: n.read_at, ...(n.promise_draft_id?{promiseDraftId:n.promise_draft_id}:{}) }));
 }
 export async function readNotification(db: D1Database, actor: Actor, notificationId: string) {
  human(actor);

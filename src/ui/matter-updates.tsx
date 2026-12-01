@@ -10,17 +10,21 @@ function UpdateSource({update}:{update:Row}){
  return <div aria-label="Cited order"><p><strong>Cited order</strong> {update.source_citation} · version {update.source_version}</p>
   <p><a href={'/api/satchel/documents/'+update.source_document_id+'/file?version='+update.source_version}>Open cited original version</a></p>
   {followup?<div aria-label="Promise follow-up sources"><p><strong>Earlier approved update</strong> {followup.update_title}</p>
-   <p>{followup.text}</p><p><strong>Supporting task record</strong> {followup.task_title} moved from {followup.previous_due_date} to {followup.new_due_date}.</p></div>:
+   <p>{followup.text} · originally due {followup.promise_due_date}</p>
+   <p><strong>First delay</strong> {followup.task_title} moved from {followup.previous_due_date} to {followup.new_due_date}.</p>
+   {update.status==='draft'&&(followup.late_tasks.length
+    ?<ul aria-label="Current late supporting tasks">{followup.late_tasks.map((t:Row)=><li key={t.id}>{t.title} · due {t.due_date}</li>)}</ul>
+    :<p>No supporting tasks are currently putting this promise at risk.</p>)}</div>:
    update.previous_date?<p>Previously confirmed: {update.previous_date} → Now confirmed: {update.new_date}</p>:<p>Confirmed date: {update.new_date}</p>}
  </div>;
 }
 
-function DraftUpdate({update,people,recipients,tasks,run,refresh,counsel}:{update:Row;people:Row[];recipients:Row[];tasks:Row[];run:Run;refresh:()=>Promise<void>;counsel:boolean}){
+function DraftUpdate({update,people,recipients,tasks,run,refresh,counsel,focused}:{update:Row;people:Row[];recipients:Row[];tasks:Row[];run:Run;refresh:()=>Promise<void>;counsel:boolean;focused:boolean}){
  const [selected,setSelected]=useState<string[]>(update.recipients),[promises,setPromises]=useState<Row[]>(update.promises.map((p:Row)=>({text:p.text,responsibleEmail:p.responsible_email,dueDate:p.due_date??'',taskIds:p.tasks.map((t:Row)=>t.id)}))),[review,setReview]=useState(false);
  const submit=(job:()=>Promise<any>,message:string)=>run(async()=>{await job();await refresh();},message);
  const editPromise=(index:number,patch:Row)=>setPromises(ps=>ps.map((p,i)=>i===index?{...p,...patch}:p));
  const portalOnly=Boolean(update.promiseFollowup);
- if(!counsel)return <article className="record"><strong>{update.title}</strong><span>Draft · awaiting responsible counsel review</span><details><summary>Read draft: {update.title}</summary><p style={{whiteSpace:'pre-wrap'}}>{update.body}</p><UpdateSource update={update}/></details></article>;
+ if(!counsel)return <article className="record"><strong>{update.title}</strong><span>Draft · awaiting responsible counsel review</span><details open={focused||undefined}><summary>Read draft: {update.title}</summary><p style={{whiteSpace:'pre-wrap'}}>{update.body}</p><UpdateSource update={update}/></details></article>;
  return <article className="record" aria-label={'Draft update '+update.title}><strong>{update.title}</strong><span>Draft · no delivery authorized</span>
   <details><summary>Prepare draft: {update.title}</summary><UpdateSource update={update}/>
    {update.outstandingActions.length>0&&<><h4>Outstanding client actions</h4><ul>{update.outstandingActions.map((a:Row)=><li key={a.id}>{a.title} — {a.instructions}</li>)}</ul></>}
@@ -42,19 +46,19 @@ function DraftUpdate({update,people,recipients,tasks,run,refresh,counsel}:{updat
     <button type="button" className="quiet" onClick={()=>setPromises(ps=>[...ps,{text:'',responsibleEmail:update.responsible_email,dueDate:'',taskIds:[]}])}>Add promise</button></>}
    </Form>
   </details>
-  {counsel&&<details onToggle={e=>{if(!e.currentTarget.open)setReview(false);}}><summary>Review exact delivery packet: {update.title}</summary>
+  {counsel&&<details open={focused||undefined} onToggle={e=>{if(!e.currentTarget.open)setReview(false);}}><summary>Review exact delivery packet: {update.title}</summary>
    <h4>{update.title}</h4><p style={{whiteSpace:'pre-wrap'}}>{update.body}</p><UpdateSource update={update}/>
    <p><strong>Selected recipients:</strong> {update.recipients.join(', ')||'None selected'}</p><p><strong>Responsible counsel:</strong> {update.responsible_email}</p>
    {portalOnly?<p>Publish to the selected recipients in the client portal on approval.</p>:<><p><strong>Scheduled delivery:</strong> {update.due_at?when(update.due_at):'Not selected'} · authenticated portal and email · at most {update.max_contacts} email contacts in seven days</p>
    <h4>Exact reviewed promises</h4>{update.promises.length?<ul>{update.promises.map((p:Row)=><li key={p.id}>{p.text} · {p.responsible_email}{p.due_date&&' · due '+p.due_date}{p.tasks.length>0&&<ul>{p.tasks.map((t:Row)=><li key={t.id}>{t.title} · {t.due_date}</li>)}</ul>}</li>)}</ul>:<p>No promises in this packet.</p>}
    </>}
-   <Form label={portalOnly?'Approve and publish portal update':'Approve scheduled update'} submit={d=>submit(()=>api('/matter-updates/'+update.id+'/approve',{revision:update.revision,confirmed:review,reviewNote:d.reviewNote}),portalOnly?'Revised update published to the client portal':'Exact update approved for scheduled delivery')}>
+   {(!portalOnly||update.promiseFollowup.late_tasks.length>0)&&<Form label={portalOnly?'Approve and publish portal update':'Approve scheduled update'} submit={d=>submit(()=>api('/matter-updates/'+update.id+'/approve',{revision:update.revision,confirmed:review,reviewNote:d.reviewNote}),portalOnly?'Revised update published to the client portal':'Exact update approved for scheduled delivery')}>
     <label className="check"><input type="checkbox" required/>I reviewed these exact recipients and their access.</label>
     {!portalOnly&&<label className="check"><input type="checkbox" required/>I reviewed every promise and its due time.</label>}
     <label className="check"><input type="checkbox" required/>{portalOnly?'I reviewed the cited sources and removed privileged information.':'I removed privileged strategy and reviewed the cited order and confirmed dates.'}</label>
     <label className="check"><input type="checkbox" required checked={review} onChange={e=>setReview(e.target.checked)}/>{portalOnly?'I authorize this exact saved wording and these recipients for portal publication.':'I authorize this exact saved wording, recipients, promises and delivery time for portal and email.'}</label>
     <Field label="Counsel approval note" name="reviewNote"/>
-   </Form>
+   </Form>}
   </details>}
  </article>;
 }
@@ -86,7 +90,7 @@ function ReviewedPromise({promise,documents,run,refresh,counsel}:{promise:Row;do
  </div>;
 }
 
-export function MatterUpdates({matterId,state,run,tick}:{matterId:string;state:Row;run:Run;tick:number}){
+export function MatterUpdates({matterId,state,run,tick,focusId}:{matterId:string;state:Row;run:Run;tick:number;focusId?:string}){
  const [data,setData]=useState<Row>(),[deadlines,setDeadlines]=useState<Row[]>([]),[documents,setDocuments]=useState<Row[]>([]),[error,setError]=useState('');
  const staff=['owner','lawyer','assistant'].includes(state.actor.role),counsel=['owner','lawyer'].includes(state.actor.role),base='/matters/'+matterId;
  const refresh=async()=>{setData(await api(base+'/matter-updates'));};
@@ -94,9 +98,11 @@ export function MatterUpdates({matterId,state,run,tick}:{matterId:string;state:R
  useEffect(()=>{if(!matterId||!staff)return;let live=true;Promise.all([api(base+'/matter-updates'),api(base+'/deadlines'),api(base+'/documents')]).then(([updates,dates,docs])=>{if(live){setData(updates);setDeadlines(dates);setDocuments(docs.filter((d:Row)=>!d.erasedAt));setError('');}}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[matterId,tick,staff,counsel]);
  if(!matterId||!staff)return null;
  const recipients=state.members.filter((m:Row)=>m.active&&m.role==='client'),people=[...state.members.filter((m:Row)=>m.active&&['owner','lawyer'].includes(m.role)),...(counsel&&!state.members.some((m:Row)=>m.email===state.actor.email)?[state.actor]:[])],drafts=data?.updates.filter((u:Row)=>u.status==='draft'),approved=data?.updates.filter((u:Row)=>u.status==='approved');
- return <section className="panel" aria-label="Client updates"><h2>Client updates</h2><details><summary>Review client updates{data?' · '+drafts.length+' drafts · '+data.followups.length+' open replies':''}</summary>
+ const focused=Boolean(focusId&&data?.updates.some((u:Row)=>'matter-update-'+u.id===focusId));
+ useEffect(()=>{if(focused&&focusId)document.getElementById(focusId)?.scrollIntoView({block:'start'});},[focused,focusId]);
+ return <section className="panel" aria-label="Client updates"><h2>Client updates</h2><details open={focused||undefined}><summary>Review client updates{data?' · '+drafts.length+' drafts · '+data.followups.length+' open replies':''}</summary>
   {error&&<p className="error" role="alert">{error}</p>}{!data?<p>Opening client updates…</p>:<>
-   <h3>Draft updates</h3>{!drafts.length&&<p>No drafts awaiting review.</p>}{drafts.map((u:Row)=><div id={'matter-update-'+u.id} key={u.id+':'+u.revision}><DraftUpdate update={u} people={people} recipients={recipients} tasks={data.supportingTasks} run={run} refresh={refresh} counsel={counsel}/></div>)}
+   <h3>Draft updates</h3>{!drafts.length&&<p>No drafts awaiting review.</p>}{drafts.map((u:Row)=><div id={'matter-update-'+u.id} key={u.id+':'+u.revision}><DraftUpdate update={u} people={people} recipients={recipients} tasks={data.supportingTasks} run={run} refresh={refresh} counsel={counsel} focused={focusId==='matter-update-'+u.id}/></div>)}
    {counsel&&<details><summary>Prepare an update from a confirmed order</summary><Form label="Generate draft update" submit={d=>run(async()=>{await api(base+'/matter-updates/generate',{deadlineId:d.deadlineId,previousDeadlineId:d.previousDeadlineId||undefined});await refresh();},'Source-cited draft prepared; delivery awaits counsel review')}>
     <Field label="Current confirmed date and order" name="deadlineId"><select name="deadlineId" required defaultValue=""><option value="">Choose confirmed date</option>{deadlines.filter((d:Row)=>d.status==='confirmed'&&d.documentId).map((d:Row)=><option key={d.id} value={d.id}>{d.title} · {d.date} · {d.source}</option>)}</select></Field>
     <Field label="Previously confirmed trial date" name="previousDeadlineId" required={false}><select name="previousDeadlineId" defaultValue=""><option value="">No previous date</option>{deadlines.filter((d:Row)=>d.confirmedAt).map((d:Row)=><option key={d.id} value={d.id}>{d.title} · {d.date}</option>)}</select></Field>

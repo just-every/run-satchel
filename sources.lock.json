@@ -144,7 +144,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "bb6cdfd38303bc2c4afb3c4d2081e5fc9083f2cc0daafd7b202496e1afab7ff7",
+      "sha256": "48023516fdec306224a60b54022b23283a729295b01a15e6c010ac1fbdac26dc",
       "executable": false
     },
     "agent-surface.json": {
@@ -172,7 +172,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b62c8b4c0bf8253a54a0abbacbe48e9e3ebefdd61b622fd49fd0d7da9e9648cd",
+      "sha256": "8ea4c1237ee35206b8796c2f6cf57b3b8000c5a271c19d4d3934a19fa27f7e16",
       "executable": false
     },
     "DEMO.md": {
@@ -300,7 +300,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "70f9be7b5c3a90eece280e1613826b3d73f3d05dde4d8f5150125e13ea389c1c",
+      "sha256": "c484d3717d6bff662f8952e786ab95995e36c7fb0505735ae9ab3e573a889d7a",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -4108,7 +4108,7 @@
       "executable": false
     },
     "src/satchel/matter-update-authority.ts": {
-      "sha256": "378577bd3de98370d20bdf3714fe040928cb6e5cc4707c4f413e0a23e202b5a8",
+      "sha256": "b86dd101beec936552fffbc2d1e16f3998ce5cbb841e51cc03b19f430124c2b7",
       "executable": false
     },
     "src/satchel/matter-update-closure.ts": {
@@ -4124,7 +4124,7 @@
       "executable": false
     },
     "src/satchel/matter-update-followups.ts": {
-      "sha256": "dee624470a592aa9b521e12bed02a1b383536454b7244f64ed706de989ff9b95",
+      "sha256": "e8e31c0df5abfac5e0484bb35f9ce601ba4ae83d65487bf85ee8e7e9aa5fb061",
       "executable": false
     },
     "src/satchel/matter-update-portal.ts": {
@@ -4132,11 +4132,11 @@
       "executable": false
     },
     "src/satchel/matter-update-review.ts": {
-      "sha256": "3fabd2e46ea6c5eeeddbe3ab52f8ab268df669add0b81c1405eff8360f896be6",
+      "sha256": "89fb915b4f92cc78527af43e830c1d890f187b26e20b9380d647064b879b4946",
       "executable": false
     },
     "src/satchel/matter-update-state.ts": {
-      "sha256": "b003314a0c0fcb621ec1158c54524e9c0804867a1d2699ac4c3877b2429acb5b",
+      "sha256": "92ba93b9ff0322429fe39444f01bfddefc6648833df0a73e74d5eedd7e9c5df3",
       "executable": false
     },
     "src/satchel/matter-updates.ts": {
@@ -4408,7 +4408,7 @@
       "executable": false
     },
     "src/satchel/tasks.ts": {
-      "sha256": "67985ec79f8479252162cc042e51e243b4e4f19b38ff31f9a8acc024186cdd3e",
+      "sha256": "711dfb0ab03d9642ae86076907f3a4693b651c897f72b33815a28f6338868e38",
       "executable": false
     },
     "src/satchel/tax-reviews.ts": {
@@ -4928,11 +4928,11 @@
       "executable": false
     },
     "src/ui/matter-updates.tsx": {
-      "sha256": "49339c5d027c55c200c7a4d0c2cc2e85bd7e2d0625bfe54b59ee32ca4b183ac5",
+      "sha256": "593118d9b6cdc09d62157a19a438c3572bc1595a2d2459ec85ceed5be615840c",
       "executable": false
     },
     "src/ui/matters.tsx": {
-      "sha256": "80040fad106d84ac9f437a194696fb13a62c47775f2c874d8b17dc0be31461c4",
+      "sha256": "df7fe0fa9f4c2f8c4eef87d10d6b0edf2aa876c5b1eb4c991a55bd97c4453d4d",
       "executable": false
     },
     "src/ui/migration.tsx": {
@@ -5068,7 +5068,7 @@
       "executable": false
     },
     "src/ui/tasks.tsx": {
-      "sha256": "7cd17362f3f23f1c4afe8c17d6d09bb55dd6d8406ac1917bef3e455681b4bf2f",
+      "sha256": "83bd3bafc2caf188368401ad59e0dbeb8b3718ab024dbdab0c9b3cd506f8baea",
       "executable": false
     },
     "src/ui/tax-reviews.tsx": {
@@ -5140,7 +5140,7 @@
       "executable": false
     },
     "src/ui/workspace.tsx": {
-      "sha256": "273a95d8175daa7f0407818c0d15b4661b7be0972bcd871875baa53d6305a900",
+      "sha256": "a7679c87c49dd75407d46893c8ebd5b4ccd599619189429ac5487c3a61159227",
       "executable": false
     },
     "src/ui/writeoff-corrections.tsx": {
@@ -5468,7 +5468,7 @@
       "executable": false
     },
     "tests/satchel/matter-update-browser.mjs": {
-      "sha256": "62b7a289bf942483c7255fe58bce8bd80781de4f8510c1fe885466425bbf0504",
+      "sha256": "5dd9abedd9c6cbed4c2428fb17ceceee2d01d4a5c8cfdd7208d01b261f862779",
       "executable": false
     },
     "tests/satchel/matter-update-fixture.mjs": {
@@ -5476,7 +5476,7 @@
       "executable": false
     },
     "tests/satchel/matter-update-flow.mjs": {
-      "sha256": "b7c1a78919ea12835853f79c07400ac267f71916f89de3a207f4758eee7dfe44",
+      "sha256": "0424d352c9ce0dacd17c41d609767b5b9e5653c1ca3e3379ac53f4859c2a9b1a",
       "executable": false
     },
     "tests/satchel/microsoft-live.mjs": {

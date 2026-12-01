@@ -784,6 +784,18 @@
       "name": "0134_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0135_matter_update_promise_tasks.sql",
+      "sha256": "ebd8531eaab5f0c5474ed5138bdeebe93d1732527349eae052c7188bfe4e6f31",
+      "sql": "ALTER TABLE s_matter_update_promises ADD COLUMN due_date TEXT;\n\nCREATE TABLE s_matter_update_promise_tasks (\n promise_id TEXT NOT NULL REFERENCES s_matter_update_promises(id),\n task_id TEXT NOT NULL REFERENCES s_tasks(id),\n PRIMARY KEY(promise_id,task_id)\n);\nCREATE INDEX s_matter_update_promise_task ON s_matter_update_promise_tasks(task_id,promise_id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0136_matter_update_promise_slips.sql",
+      "sha256": "6f2590aa93b9b7b26c414a7db8c193d24651e0cb352c2d1fcc1c1fb7e3465f2b",
+      "sql": "-- Follow-up packets have their own revision identity and cite the original\n-- confirmed deadline revision.\nALTER TABLE s_matter_updates ADD COLUMN cited_deadline_revision TEXT;\n\nCREATE TABLE s_matter_update_promise_slips (\n draft_id TEXT PRIMARY KEY REFERENCES s_matter_updates(id) DEFERRABLE INITIALLY DEFERRED,\n promise_id TEXT NOT NULL UNIQUE REFERENCES s_matter_update_promises(id),\n task_event_id TEXT NOT NULL REFERENCES s_task_events(id)\n);\nCREATE INDEX s_matter_update_promise_slip_event ON s_matter_update_promise_slips(task_event_id);\n\nALTER TABLE s_task_notifications ADD COLUMN promise_draft_id TEXT REFERENCES s_matter_update_promise_slips(draft_id);\nCREATE UNIQUE INDEX s_task_notification_promise ON s_task_notifications(promise_draft_id) WHERE promise_draft_id IS NOT NULL;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
