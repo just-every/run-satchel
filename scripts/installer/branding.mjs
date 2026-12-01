@@ -25,7 +25,14 @@ export async function writeBranding(root, branding) {
  const themePath = join(root, 'public/rer-theme.css');
  const theme = await readFile(themePath, 'utf8');
  const colors = {'--rer-accent': primaryColor.toLowerCase(), '--rer-accent-text': accentInk(primaryColor).slice(0, 4)};
- const updatedTheme = theme.replace(/(--rer-accent(?:-text)?):[^;]+;/g, (_, token) => `${token}:${colors[token]};`);
+ let updatedTheme = theme;
+ for (const [token, color] of Object.entries(colors)) {
+  const existing = new RegExp(`${token}\\s*:[^;]+;`, 'g');
+  const declaration = `${token}:${color};`;
+  updatedTheme = existing.test(updatedTheme)
+   ? updatedTheme.replace(existing, declaration)
+   : updatedTheme.replace(/:root\s*\{/, block => `${block}\n ${declaration}`);
+ }
  await writeFile(themePath, updatedTheme);
  await writeFile(join(root, 'src/branding.json'), JSON.stringify({name: productName, primaryColor, purpose, workspaceLabel, practiceAreaLabel, inquiryIntro, inquirySummaryLabel, inquiryReceipt, source}, null, 2) + '\n');
 }

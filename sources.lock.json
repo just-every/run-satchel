@@ -1408,7 +1408,7 @@
       "executable": false
     },
     "scripts/installer/branding.mjs": {
-      "sha256": "0dfa269859ef47c9946f9def954eff25a15133301e38cde5a34cbdceaadb6bbd",
+      "sha256": "543801fadf8a53ef54b27c911b8dc88704ee889482c2a967f2246c0a588d598e",
       "executable": false
     },
     "scripts/installer/local.mjs": {
