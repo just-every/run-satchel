@@ -690,8 +690,8 @@ DOC-003 builder assessment: judged from the implementation and sanity journeys a
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 14 | 0 | 0 | 14 |
-| Target and push further | 62 | 38 | 41 | 141 |
-| All | 76 | 38 | 41 | 155 |
+| Target and push further | 63 | 38 | 40 | 141 |
+| All | 77 | 38 | 40 | 155 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -831,7 +831,7 @@ DOC-003 builder assessment: judged from the implementation and sanity journeys a
 | `AGENT-002` | Chase authorized evidence to acceptance | push-further | missing |  | Within a delegated recipient/channel/time/contact budget, the agent requests missing client/provider records, handles replies and routine calls through contracted Twilio/voice services, files returned originals and asks staff to accept sufficiency. Expired authority, failed contact, legal uncertainty or a limit stops and escalates. |
 | `AGENT-003` | Explain deadline changes before propagation | push-further | partial | `src/satchel/deadlines.ts`; `src/satchel/proposals.ts`; `tests/satchel/flows.test.mjs` | Source-linked proposals and supersession exist; extraction, provider comparison, dependent scheduling and acknowledgment are missing. |
 | `AGENT-004` | Draft substantive work with verified sources | push-further | missing |  | Using authorized matter evidence, approved templates and licensed research access such as Westlaw, LexisNexis or vLex, the agent drafts demands, complaints, discovery, deposition outlines and responses. Each factual/legal proposition links to source version/page or licensed authority; unsupported assertions remain flagged and lawyers approve all external work. |
-| `AGENT-005` | Review active matters every night | push-further | missing |  | A scheduled agent checks permitted active matters for missing evidence, treatment/billing gaps, approaching limitations, stalled work and inconsistent facts, producing ranked next actions with exact sources and a responsible person. Counsel tunes practice-specific policy, suppresses false positives and chooses execution scope. |
+| `AGENT-005` | Review active matters every night | push-further | done | Local scheduled-worker and browser journey in `tests/satchel/overnight-review-journey.test.mjs` exercises per-matter settings, ranked Agenda recommendations with exact sources and owners, an accepted request, ethical walls, counsel dismissal and overnight replay |  |
 | `AGENT-006` | Reconcile matter work to collected cash | push-further | missing |  | The agent joins permitted document/email activity, confirmed time, fee agreements, costs, bills, settlements and books to find unbilled work or payment mismatches. Timekeepers confirm billability, counsel reviews bills and finance alone authorizes transfers, refunds and write-offs; the agent pursues only approved collection actions. |
 | `AGENT-007` | Keep client promises through delivery | push-further | missing |  | From approved updates the agent extracts a reviewed promise and date, tracks underlying tasks and evidence, prompts the owner before a miss and prepares the next source-cited update. Counsel approves wording, privilege and recipients; delivery and replies are reconciled before the promise closes. |
 | `AGENT-008` | Coordinate milestones with billing and collection | push-further | missing |  | The agent coordinates editable practice workflows across accepted evidence, confirmed deadlines, reviewable deliverables, earned billing and authorized collection until each milestone’s legal and financial conditions are satisfied. It keeps separate owners and approvals, durable attempts and stop controls; a payment never substitutes for unfinished legal work. |

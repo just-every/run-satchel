@@ -140,7 +140,7 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | AGENT-002 | Chase authorized evidence to acceptance | missing |
 | AGENT-003 | Explain deadline changes before propagation | partial |
 | AGENT-004 | Draft substantive work with verified sources | missing |
-| AGENT-005 | Review active matters every night | missing |
+| AGENT-005 | Review active matters every night | done |
 | AGENT-006 | Reconcile matter work to collected cash | missing |
 | AGENT-007 | Keep client promises through delivery | missing |
 | AGENT-008 | Coordinate milestones with billing and collection | missing |
