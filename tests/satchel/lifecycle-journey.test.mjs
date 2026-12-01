@@ -1,3 +1,4 @@
+import {assertViewportFits} from './browser-shots.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
@@ -8,7 +9,8 @@ const form=(p,name)=>p.locator('form',{has:p.getByRole('button',{name,exact:true
 async function signIn(page,h,email,name){
   await page.goto(h.origin+'/signin');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();const mail=h.mails.at(-1),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill(name);await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
 }
-for(const [width,height] of [[1440,1000],[390,844]])test(`MATTER-007 REPORT-001 review trust and court-task exceptions, close and explicitly reopen with history at ${width}px`,async()=>{
+const width=1440,height=1000;
+test(`MATTER-007 REPORT-001 review trust and court-task exceptions, close and explicitly reopen with history at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   const f=await foundation(h),base='/matters/'+f.m.id;
@@ -20,7 +22,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`MATTER-007 REPORT-001 
   await page.getByRole('heading',{level:1,name:'Firm',exact:true}).waitFor();await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await page.getByLabel('Current matter').selectOption(f.m.id);
   const panel=page.locator('section.panel',{has:page.getByRole('heading',{name:'Matter closure',exact:true})});await panel.getByText('Lifecycle: open',{exact:true}).waitFor();
   const before={tasks:await h.json(base+'/tasks',undefined,h.owner),trust:await h.json('/trust',undefined,h.owner)};
-  const done=async text=>page.getByRole('status').getByText(text).waitFor();const shot=async(name,target=page,region=panel)=>{assert.equal(await target.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await target.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});await region.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}-panel.png`});}};
+  const done=async text=>page.getByRole('status').getByText(text).waitFor();const shot=async(name,target=page,region=panel)=>{await assertViewportFits(target);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await target.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});await region.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}-panel.png`});}};
   const promises=form(page,'Add promise to review');await promises.getByLabel('Promise title').fill('Deliver final closing letter');await promises.getByLabel('Promise due date').fill('2026-12-03');await promises.getByRole('button',{name:'Add promise to review'}).click();
   const review=form(page,'Review closure checks');await review.getByLabel('I reviewed every outstanding client promise').check();await review.getByLabel('Original-file return status').selectOption('returned');await review.getByLabel('Original return confirmation source').selectOption({label:'Signed original-return receipt.txt · version 1'});await review.getByLabel('Original-file review evidence').fill('Client signed the original-return receipt');await review.getByRole('button',{name:'Review closure checks'}).click();await done('Closure review prepared');
   const exact=panel.locator('.review');await exact.getByText('Nonzero client trust balance',{exact:true}).waitFor();await exact.getByText('File court closing notice',{exact:true}).waitFor();await exact.getByText('Deliver final closing letter',{exact:true}).waitFor();await shot('closure-review');

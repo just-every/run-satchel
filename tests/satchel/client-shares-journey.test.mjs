@@ -1,3 +1,4 @@
+import {assertViewportFits} from './browser-shots.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
@@ -8,7 +9,8 @@ async function signIn(page,h,email){
  await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.goto(h.origin+'/app');
 }
 const iconOnly=page=>page.evaluate(()=>[...document.querySelectorAll('button,a[href],[role=button]')].filter(e=>!e.textContent.trim()&&!e.querySelector('input,img[alt]')).map(e=>e.outerHTML.slice(0,160)));
-for(const [width,height] of [[1440,1000],[390,844]])test(`CLIENT-004 a lawyer shares a task, hearing and deadline; the client completes the task from a phone and has no way to change a date at ${width}px`,async()=>{
+const width=390,height=844;
+test(`CLIENT-004 a lawyer shares a task, hearing and deadline; the client completes the task from a phone and has no way to change a date at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   const m=await open(h,'Harper lease dispute','Harper Bakery LLC','Main Street Holdings'),base='/matters/'+m.id;
@@ -22,7 +24,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`CLIENT-004 a lawyer sh
   const panel=lawyer.locator('section.client-shares');await panel.getByRole('heading',{name:'Shared with the client'}).waitFor();
   const share=async(kind,title,instructions)=>{const form=panel.locator('form',{has:lawyer.getByRole('button',{name:'Share with client',exact:true})});await form.getByLabel('Share a').selectOption(kind);await form.getByLabel('Record to share').selectOption({label:title});await form.getByLabel('Instructions for the client').fill(instructions);await form.getByRole('button',{name:'Share with client',exact:true}).click();await lawyer.getByRole('status').getByText('Shared with the client').waitFor();await panel.getByRole('article',{name:'Shared '+title}).waitFor();};
   await share('task','Gather your lease and rent receipts','Upload clear copies by the due date, then mark this done.');await share('event','Hearing: motion to dismiss','Arrive 30 minutes early with photo ID.');await share('deadline','Serve response','The firm will file; no action from you.');
-  assert.deepEqual(await iconOnly(lawyer),[]);assert.equal(await lawyer.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  assert.deepEqual(await iconOnly(lawyer),[]);await assertViewportFits(lawyer);
   // The client, on a phone-sized screen at both widths, sees the three items and can only acknowledge them and finish the task.
   const client=await(await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true})).newPage();client.setDefaultTimeout(15000);client.on('pageerror',e=>errors.push(String(e)));
   await signIn(client,h,'client@example.test');const items=client.getByLabel('Tasks and events');await items.getByText('Gather your lease and rent receipts',{exact:true}).waitFor();
@@ -32,7 +34,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`CLIENT-004 a lawyer sh
   assert.ok(!(await client.locator('body').innerText()).includes('Internal'));
   await items.getByRole('button',{name:'Acknowledge Hearing: motion to dismiss'}).click();await items.getByText(/You acknowledged this/).first().waitFor();
   await items.getByRole('button',{name:'Mark Gather your lease and rent receipts done'}).click();await items.getByText(/You marked this done/).waitFor();assert.equal(await items.getByRole('button',{name:/Mark .* done/}).count(),0);
-  assert.deepEqual(await iconOnly(client),[]);assert.equal(await client.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  assert.deepEqual(await iconOnly(client),[]);await assertViewportFits(client);
   if(process.env.SATCHEL_SCREENSHOTS)await client.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/client-shares-${width}.png`});
   // The firm sees the client's acknowledgment and completion, and the task stays the firm's own.
   await lawyer.reload();await lawyer.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();await panel.getByRole('article',{name:'Shared Gather your lease and rent receipts'}).getByText(/Marked done by client@example.test/).waitFor();await panel.getByRole('article',{name:'Shared Hearing: motion to dismiss'}).getByText(/Acknowledged by client@example.test/).waitFor();

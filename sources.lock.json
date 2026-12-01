@@ -5336,7 +5336,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "c3d80fff9cb0066569b282d488648db3d7f0d25ac56bc2d5a15ce0f7ed995382",
+      "sha256": "918c209e91f2aa55ba84f81664382e884b37c88737ba0bb6e75740f2a98e6664",
       "executable": false
     },
     "tests/agent-door/initialize-agent.mjs": {
@@ -5384,7 +5384,7 @@
       "executable": false
     },
     "tests/satchel/assembly-journey.test.mjs": {
-      "sha256": "e9e1d037b590f61b5184e35fefb4cf34eb5376a034fe3d31208bc98b7eece8ca",
+      "sha256": "a6f96555b711bf1e886411a4f6b7b60101a4c7855a81a704f3b9deb462d3ee61",
       "executable": false
     },
     "tests/satchel/assembly.test.mjs": {
@@ -5420,7 +5420,7 @@
       "executable": false
     },
     "tests/satchel/client-requests-journey.test.mjs": {
-      "sha256": "c2185f810f45fd109a9613e28f1fac29d31d7f063de4b162c67c46f1a4b3cfd6",
+      "sha256": "de01c9407789ebf21a68b16aa0b8dc45d241e2ee66552b476b593b0b7893194f",
       "executable": false
     },
     "tests/satchel/client-requests.test.mjs": {
@@ -5428,7 +5428,7 @@
       "executable": false
     },
     "tests/satchel/client-shares-journey.test.mjs": {
-      "sha256": "d2fcf03c27b3fe8d26fa92cde7bac2931fce3dc346a79a6285015e13c6910861",
+      "sha256": "1ee019ef14e1defa8096934d57d06b765c2a7248fe5a3722c831ad2836f49e1a",
       "executable": false
     },
     "tests/satchel/client-shares.test.mjs": {
@@ -5448,7 +5448,7 @@
       "executable": false
     },
     "tests/satchel/connector-journal-journey.test.mjs": {
-      "sha256": "d6f56eb63d285601f6dc93ec26927b13a2745bd9fc6a614182289c8ed1f4a1a6",
+      "sha256": "9d569430bae2ca2f44df311bdd7c22da9563c1755ca3f6450a1f8beed568170b",
       "executable": false
     },
     "tests/satchel/connector-journal.test.mjs": {
@@ -5460,7 +5460,7 @@
       "executable": false
     },
     "tests/satchel/consultations-journey.test.mjs": {
-      "sha256": "ff4cb394061a5a8168c1d763d82a8fdf85bdcf2947caf45776832eee5192a19d",
+      "sha256": "e7f19b25463cefc7c9be3caa14e023ffa93d4ef47890cadc5bc9a3b5d9431b7d",
       "executable": false
     },
     "tests/satchel/consultations.test.mjs": {
@@ -5568,7 +5568,7 @@
       "executable": false
     },
     "tests/satchel/intake-journey.test.mjs": {
-      "sha256": "185e6776e1b7ac96dfff07e37b43d16eaa0720491a46ff0787a078ac4800ed9b",
+      "sha256": "faa5e627c01cce6ef229ebcf9bf32f322c30da93f6687248505ba9542b172676",
       "executable": false
     },
     "tests/satchel/intake.test.mjs": {
@@ -5576,7 +5576,7 @@
       "executable": false
     },
     "tests/satchel/integrations-journey.test.mjs": {
-      "sha256": "ff5fc75c3e256675bb679916b05048911018580954d7ae1e50c5475d4b5f5bfa",
+      "sha256": "4afc60e6f4fbdbf007956a9fed0178d0b6bd19cdeeff5c6b8885bb1cacb1a318",
       "executable": false
     },
     "tests/satchel/integrations.test.mjs": {
@@ -5648,7 +5648,7 @@
       "executable": false
     },
     "tests/satchel/lifecycle-journey.test.mjs": {
-      "sha256": "82edc332a16dcd4f01de262dd6b18a6fdcf7e93fb989453ff0b4a8def3eaa0cb",
+      "sha256": "93758929603959608ddaf325ac436edf739c1b5056eae82c2aea9544e941562c",
       "executable": false
     },
     "tests/satchel/lifecycle.test.mjs": {
@@ -5664,7 +5664,7 @@
       "executable": false
     },
     "tests/satchel/matter-types-journey.test.mjs": {
-      "sha256": "5bb42262d1eee65537c67ec82e326b9d1d352e8907c25e62cd141bcf0697e8bd",
+      "sha256": "7db62f56b6d5444e3433c8f02b6ac80b4c1d90636542b45da029ef54750c15e7",
       "executable": false
     },
     "tests/satchel/matter-types.test.mjs": {
@@ -5752,7 +5752,7 @@
       "executable": false
     },
     "tests/satchel/portal-threads-journey.test.mjs": {
-      "sha256": "0798384bab987f7ca85590b5a1ac7117fa099084c42a3f28acb21542fbd34cb9",
+      "sha256": "3aeabb0864e526c1d7f739b6018fef35a3fbe156609ce76da045d8cdff2306be",
       "executable": false
     },
     "tests/satchel/portal-threads.test.mjs": {
@@ -5804,7 +5804,7 @@
       "executable": false
     },
     "tests/satchel/reports-journey.test.mjs": {
-      "sha256": "25bb8ee0776406e4abd0d36ac1c7c69fa58c2c52bb89b79d1bc6a637b56a39c4",
+      "sha256": "d2fe451c2cf27fc0ff839a56bc3d50f30f6349f6bc92bc809c5007e5255d1154",
       "executable": false
     },
     "tests/satchel/reports.test.mjs": {
@@ -5812,7 +5812,7 @@
       "executable": false
     },
     "tests/satchel/roles-journey.test.mjs": {
-      "sha256": "7586353b3c4904c70d829000816acffa5255f26ad11fd41110a23d0ea744db54",
+      "sha256": "699fd7511a789592e5a95439bce63f8f614b4abdab946c0e61c3d9c020aed914",
       "executable": false
     },
     "tests/satchel/roles.test.mjs": {
@@ -5860,7 +5860,7 @@
       "executable": false
     },
     "tests/satchel/stages-journey.test.mjs": {
-      "sha256": "c8eecc1487f91a450e783d38313a8f360993e25afddf7e52529e9818ce03d6af",
+      "sha256": "657f5980a99d4400f47e44450bedb0201c1d8bb0577ebb234d3f32f2aaf19215",
       "executable": false
     },
     "tests/satchel/stages.test.mjs": {
@@ -5892,7 +5892,7 @@
       "executable": false
     },
     "tests/satchel/tasks-journey.test.mjs": {
-      "sha256": "93647630ebc7dba43e12b52ae56977a3f93698bd6fe0c2bcbd1c9bed89d66c75",
+      "sha256": "46810f7b59971e442a0241857cba43868e415a4fddfe2ddd88b4f614291d7173",
       "executable": false
     },
     "tests/satchel/tasks.test.mjs": {
@@ -5924,7 +5924,7 @@
       "executable": false
     },
     "tests/satchel/trust-checks-journey.test.mjs": {
-      "sha256": "b6a475e509979c526df7ee6b51c7277baf9c5977b6acdf829b4152134f184a16",
+      "sha256": "0b3aaf5dc0ce31dfeffa0884b35c9f91aa225c78f290000e6e67c1ff4207c198",
       "executable": false
     },
     "tests/satchel/trust-checks.test.mjs": {
@@ -5944,7 +5944,7 @@
       "executable": false
     },
     "tests/satchel/trust-matter-transfer-journey.test.mjs": {
-      "sha256": "3214d0687ce7164e99178bb023bf1cc83cf117b3bb4e348abd7fedc3b6f4dd7e",
+      "sha256": "00aa47f0e805cc3e887b2fd9040a1b2d4feaf21be14838ffaabdceec9fc02451",
       "executable": false
     },
     "tests/satchel/trust-matter-transfer.test.mjs": {

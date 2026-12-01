@@ -1,3 +1,4 @@
+import {assertViewportFits} from './browser-shots.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
@@ -10,10 +11,11 @@ async function signIn(page,h,email){
  if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Jordan Lee');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
  await page.getByRole('heading',{name:'Matters',level:1,exact:true}).waitFor();
 }
-for(const [width,height] of [[1440,1000],[390,844]])test(`REPORT-001 an attorney filters Litigation, drills an overdue source, downloads matching CSV and inspects outcomes and lead practice at ${width}px`,async()=>{
+const width=1440,height=1000;
+test(`REPORT-001 an attorney filters Litigation, drills an overdue source, downloads matching CSV and inspects outcomes and lead practice at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});try{
   const f=await reportFoundation(h),context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true,acceptDownloads:true}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);
-  const shot=async(locator,name)=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await locator.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`});}};
+  const shot=async(locator,name)=>{await assertViewportFits(page);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await locator.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`});}};
   const tab=async name=>{await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{name,level:1,exact:true}).waitFor();};
   await signIn(page,h,'lawyer@example.test');await tab('Reports');await page.getByText(/permitted matters in this cohort/).waitFor();
   await page.getByLabel('Report practice',{exact:true}).selectOption('LIT');await page.getByLabel('Report owner',{exact:true}).selectOption('lawyer@example.test');

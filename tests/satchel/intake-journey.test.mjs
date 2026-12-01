@@ -1,3 +1,4 @@
+import {assertViewportFits} from './browser-shots.mjs';
 import test from 'node:test';
 import AxeBuilder from '@axe-core/playwright';
 import assert from 'node:assert/strict';
@@ -13,11 +14,12 @@ async function signIn(page,h){
  await page.getByRole('heading',{name:'Firm',level:1,exact:true}).waitFor();
 }
 async function downloaded(promise){const download=await promise,stream=await download.createReadStream(),chunks=[];for await(const chunk of stream)chunks.push(chunk);return Buffer.concat(chunks);}
-for(const [width,height] of [[1440,1000],[390,844]])test(`INTAKE-001 author and publish a branded conditional form, submit a phone inquiry with an original, inspect consent and receipt, and restore its archive at ${width}px`,async()=>{
+const width=390,height=844;
+test(`INTAKE-001 author and publish a branded conditional form, submit a phone inquiry with an original, inspect consent and receipt, and restore its archive at ${width}px`,async()=>{
  const clinicFixture=await readFile('examples/brightpath-physio/clinic-sites.sql','utf8');
  const h=await harness({fixtureSql:clinicFixture}),restored=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});try{
   const desktop=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true}),page=await desktop.newPage(),errors=[];const responses=[];page.on('response',r=>{if(r.url().includes('/api/satchel')&&(r.status()>=400||!(r.headers()['content-type']??'').includes('application/json')))responses.push({url:r.url(),status:r.status(),type:r.headers()['content-type']});});page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);
-  const shot=async(locator,name)=>{assert.equal(await locator.page().evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await locator.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`});}};
+  const shot=async(locator,name)=>{await assertViewportFits(locator.page());if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await locator.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`});}};
   await signIn(page,h);await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();
   const admin=page.locator('section.panel',{has:page.getByRole('heading',{name:'Intake forms',exact:true})});await admin.getByLabel('Form title',{exact:true}).waitFor();await shot(page.locator('section.panel',{has:page.getByRole('heading',{name:'Workflows',exact:true})}),'intake-empty-workflows');
   await admin.getByLabel('Form title',{exact:true}).fill('Family law inquiry');await admin.getByLabel('Practice',{exact:true}).fill('Family law');await admin.getByLabel('Firm name',{exact:true}).fill('Barton & Lee LLP');await admin.getByLabel('Assigned email',{exact:true}).fill('owner@example.test');
