@@ -787,6 +787,12 @@
     },
     {
       "binding": "DB",
+      "name": "0135_invoice_payer_splits.sql",
+      "sha256": "5025c1aaee8c20f122b986949ae0dc82fa14bd322f42ab646d47b424d74fe318",
+      "sql": "CREATE TABLE s_invoice_splits (\n bill_id TEXT PRIMARY KEY REFERENCES s_bills(id),\n revision TEXT NOT NULL,\n artifact_digest TEXT NOT NULL,\n mode TEXT NOT NULL CHECK(mode IN('fixed','percentage')),\n shares TEXT NOT NULL CHECK(json_valid(shares) AND json_array_length(shares)=2),\n reference TEXT NOT NULL,\n approved_by TEXT NOT NULL,\n approved_at TEXT NOT NULL\n);\nCREATE TRIGGER s_invoice_splits_keep_update BEFORE UPDATE ON s_invoice_splits\n BEGIN SELECT RAISE(ABORT,'constraint: invoice payer approvals are immutable'); END;\nCREATE TRIGGER s_invoice_splits_keep_delete BEFORE DELETE ON s_invoice_splits\n BEGIN SELECT RAISE(ABORT,'constraint: invoice payer approvals are immutable'); END;\n"
+    },
+    {
+      "binding": "DB",
       "name": "0135_matter_evidence_plan.sql",
       "sha256": "07abbac01f5768fd3952a71e7c06a8ca5e818c926713acead94e6448a776d60a",
       "sql": "CREATE TABLE s_matter_evidence_items (\n id TEXT PRIMARY KEY,\n matter_id TEXT NOT NULL REFERENCES s_matters(id),\n title TEXT NOT NULL,\n evidence_needed TEXT NOT NULL,\n search_phrase TEXT NOT NULL,\n revision TEXT NOT NULL,\n created_at TEXT NOT NULL,\n accepted_by TEXT,\n accepted_at TEXT,\n source_document_id TEXT,\n source_version INTEGER,\n source_sha256 TEXT,\n source_page INTEGER CHECK(source_page > 0),\n source_unit TEXT CHECK(source_unit IN ('page','section')),\n FOREIGN KEY(source_document_id,source_version) REFERENCES s_document_versions(document_id,version),\n CHECK (\n  (accepted_at IS NULL AND accepted_by IS NULL AND source_document_id IS NULL\n   AND source_version IS NULL AND source_sha256 IS NULL AND source_page IS NULL AND source_unit IS NULL)\n  OR\n  (accepted_at IS NOT NULL AND accepted_by IS NOT NULL AND source_document_id IS NOT NULL\n   AND source_version IS NOT NULL AND source_sha256 IS NOT NULL AND source_page IS NOT NULL AND source_unit IS NOT NULL)\n )\n);\nCREATE INDEX s_matter_evidence_order ON s_matter_evidence_items(matter_id,created_at,id);\n"

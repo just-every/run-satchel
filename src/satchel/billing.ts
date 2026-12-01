@@ -1,3 +1,4 @@
+import {invoiceSplit,noInvoiceSplitSql} from './invoice-splits';
 import {matterScope} from './matter-scope';
 import {entryEdits,releasedSql} from './released-entries';
 import {expenseInput,expenseInsert,expenseReplay,expenseReceipt,expenseDetails} from './expenses';
@@ -33,13 +34,13 @@ function revisionGuard(db: D1Database, bill: Data) {
  return guard(db, 'EXISTS(SELECT 1 FROM s_bills WHERE id=? AND revision=? AND status=?)', bill.id, bill.revision, bill.status);
 }
 const entryRow = (r: Data) => ({id:r.id,matterId:r.matter_id,revision:r.revision,kind:r.kind,date:r.date,description:r.description,minutes:r.minutes,rateCents:r.rate_cents,amountCents:r.amount_cents,currency:r.currency,createdBy:r.created_by,timekeeperEmail:r.timekeeper_email??r.created_by,createdAt:r.created_at,reservedBy:r.bill_id ?? null,billable:r.billable!==0,utbmsTask:r.utbms_task??null,utbmsActivity:r.utbms_activity??null,utbmsExpense:r.utbms_expense??null,billedMinutes:r.billed_minutes??null,discountBps:r.discount_bps??null,rateSource:r.rate_source??null,rateRuleId:r.rate_rule_id??null});
-const billRow = (r: Data) => ({id:r.id,matterId:r.matter_id,revision:r.revision,status:r.status,snapshot:JSON.parse(r.tax_snapshot??r.snapshot),correctsBillId:r.corrects_bill_id,artifact:r.artifact,artifactDigest:r.artifact_digest,approvedBy:r.approved_by,approvedAt:r.approved_at,reviewNote:r.review_note,exportedAt:r.exported_at,voidReason:r.void_reason,voidedBy:r.voided_by,voidedAt:r.voided_at,createdBy:r.created_by,createdAt:r.created_at});
+const billRow = (r: Data) => ({id:r.id,payerSplit:!!r.payer_split,matterId:r.matter_id,revision:r.revision,status:r.status,snapshot:JSON.parse(r.tax_snapshot??r.snapshot),correctsBillId:r.corrects_bill_id,artifact:r.artifact,artifactDigest:r.artifact_digest,approvedBy:r.approved_by,approvedAt:r.approved_at,reviewNote:r.review_note,exportedAt:r.exported_at,voidReason:r.void_reason,voidedBy:r.voided_by,voidedAt:r.voided_at,createdBy:r.created_by,createdAt:r.created_at});
 export async function getBill(db: D1Database, actor: Actor, billId: string) {
- const bill = await stmt(db, 'SELECT b.*,t.snapshot tax_snapshot FROM s_bills b LEFT JOIN s_bill_tax_approvals t ON t.bill_id=b.id WHERE b.id=?', billId).first<Data>();
+ const bill = await stmt(db, 'SELECT b.*,t.snapshot tax_snapshot,EXISTS(SELECT 1 FROM s_invoice_splits p WHERE p.bill_id=b.id) payer_split FROM s_bills b LEFT JOIN s_bill_tax_approvals t ON t.bill_id=b.id WHERE b.id=?', billId).first<Data>();
  insist(bill, 'Bill not found', 404); await matter(db,actor,bill.matter_id); return billRow(bill);
 }
 async function matterBills(db: D1Database, matterId: string) {
- return (await rows(db,'SELECT b.*,t.snapshot tax_snapshot FROM s_bills b LEFT JOIN s_bill_tax_approvals t ON t.bill_id=b.id WHERE b.matter_id=? ORDER BY b.created_at,b.id',matterId)).map(billRow);
+ return (await rows(db,'SELECT b.*,t.snapshot tax_snapshot,EXISTS(SELECT 1 FROM s_invoice_splits p WHERE p.bill_id=b.id) payer_split FROM s_bills b LEFT JOIN s_bill_tax_approvals t ON t.bill_id=b.id WHERE b.matter_id=? ORDER BY b.created_at,b.id',matterId)).map(billRow);
 }
 function reviewedRevision(bill: Data, body: Data) {
  insist(text(body.revision,'Reviewed revision',100) === bill.revision, 'Bill changed; review the current revision', 409);
@@ -129,7 +130,7 @@ export async function listBilling(db: D1Database, actor: Actor, matterId: string
   matterBills(db,matterId),
  ]);
  const expenses=await expenseDetails(db,actor,entries.map(e=>e.id)),edits=await entryEdits(db,entries.map(e=>e.id));
- return {entries:entries.map(e=>({...entryRow(e),expense:expenses.get(e.id)??null,...(e.released?{released:true,editHistory:edits.get(e.id)??[]}:{} )})),bills:await Promise.all(bills.map(async b=>({...b,taxReviews:b.status==='draft'?(await taxCalculations(db,actor,b.id)).calculations:[],issue:await invoiceIssue(db,b.id),invoiceVoid:await getInvoiceVoid(db,b.id),trustPayment:await invoiceFunds(db,b.id),ledes:await billLedes(db,b.id),earningReview:await stmt(db,'SELECT * FROM s_fee_earning_reviews WHERE bill_id=?',b.id).first<Data>()}))),correctionReviews:correctionReviews(bills)};
+ return {entries:entries.map(e=>({...entryRow(e),expense:expenses.get(e.id)??null,...(e.released?{released:true,editHistory:edits.get(e.id)??[]}:{} )})),bills:await Promise.all(bills.map(async b=>({...b,taxReviews:b.status==='draft'?(await taxCalculations(db,actor,b.id)).calculations:[],issue:await invoiceIssue(db,b.id),invoiceVoid:await getInvoiceVoid(db,b.id),trustPayment:await invoiceFunds(db,b.id),ledes:await billLedes(db,b.id),earningReview:await stmt(db,'SELECT * FROM s_fee_earning_reviews WHERE bill_id=?',b.id).first<Data>()}))),correctionReviews:correctionReviews(bills.filter(b=>!b.payerSplit))};
 }
 
 export async function prepareBill(db: D1Database, actor: Actor, matterId: string, body: Data,stage?:BillStage) {
@@ -189,10 +190,10 @@ export async function exportBill(db: D1Database, actor: Actor, billId: string): 
  need(actor,'owner','lawyer','billing'); human(actor); const bill = await getBill(db,actor,billId);
  const retainedVoid=bill.status==='void'?await getInvoiceVoid(db,bill.id):null;
  insist((['approved','exported'].includes(bill.status)||retainedVoid) && bill.approvedBy && bill.artifact, 'A person must approve this bill before export',409);
- if(bill.snapshot.numberingCutover&&!retainedVoid)insist(await invoiceIssue(db,bill.id),'Issue the approved bill before exporting',409);
+ if((bill.snapshot.numberingCutover||await invoiceSplit(db,bill.id))&&!retainedVoid)insist(await invoiceIssue(db,bill.id),'Issue the approved bill before exporting',409);
  insist(await digest(bill.artifact) === bill.artifactDigest, 'Reviewed artifact integrity check failed',409);
  await atomic(db,actor,[accessGuard(db,actor,bill.matterId),revisionGuard(db,bill),
-  ...(bill.status === 'approved' ? [stmt(db,"UPDATE s_bills SET status='exported',exported_at=?,revision=? WHERE id=? AND revision=? AND status='approved'",now(),id(),bill.id,bill.revision)] : []),
+  ...(bill.status === 'approved' ? [guard(db,`(${noInvoiceSplitSql('?')}) OR EXISTS(SELECT 1 FROM s_invoice_issues WHERE bill_id=?)`,bill.id,bill.id),stmt(db,"UPDATE s_bills SET status='exported',exported_at=?,revision=? WHERE id=? AND revision=? AND status='approved'",now(),id(),bill.id,bill.revision)] : []),
   audit(db,actor,'bill.exported',bill.id,bill.artifactDigest),
  ]);
  return new Response(bill.artifact,{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="satchel-bill-${bill.id}.csv"`,'Cache-Control':'private, no-store'}});
@@ -216,6 +217,7 @@ export async function voidBill(db: D1Database, actor: Actor, billId: string, bod
 
 export async function correctBill(db: D1Database, actor: Actor, billId: string, body: Data) {
  need(actor,'owner','lawyer'); const bill = await getBill(db,actor,billId); reviewedRevision(bill,body);
+ insist(!await invoiceSplit(db,billId),'Split invoices require a void and a newly reviewed bill to change payer amounts',409);
  insist(bill.status === 'exported', 'Export the approved bill before preparing its correction',409);
  const review = correctionReview(await matterBills(db,bill.matterId),bill), sourceId = text(body.sourceId,'Source entry ID',100);
  const source = review.sources.find(s => s.sourceId === sourceId);
@@ -227,7 +229,7 @@ export async function correctBill(db: D1Database, actor: Actor, billId: string, 
  const {currentAmountCents:_,...line} = source;
  const lines = [{...line,description:reason,amountCents:corrected-prior,priorAmountCents:prior,correctedAmountCents:corrected}];
  return createBill(db,actor,bill.matterId,{title:body.title == null ? `Correction: ${bill.snapshot.title}`.slice(0,200) : text(body.title,'Bill title',200),date:date(body.date),currency:'USD',matterId:bill.matterId,matterNumber:bill.snapshot.matterNumber,matterTitle:bill.snapshot.matterTitle,client:bill.snapshot.client,correctsBillId:bill.id,originalBillId:review.originalBillId,reason,lines,totalCents:sum(lines),...(bill.snapshot.taxReview?{taxBasis:{rule:bill.snapshot.taxReview.snapshot.rule,calculationId:bill.snapshot.taxReview.id,correctedBillId:bill.id}}:{}),...(bill.snapshot.feePlan?{feePlan:bill.snapshot.feePlan,feePeriod:bill.snapshot.feePeriod}:{}),...(ledes ? {ledes:ledes.ledes} : {})},[],[
-  revisionGuard(db,bill),...feeGuards,guard(db,"NOT EXISTS(SELECT 1 FROM s_bills WHERE corrects_bill_id=? AND status<>'void')",bill.id),
+  revisionGuard(db,bill),guard(db,noInvoiceSplitSql('?'),bill.id),...feeGuards,guard(db,"NOT EXISTS(SELECT 1 FROM s_bills WHERE corrects_bill_id=? AND status<>'void')",bill.id),
  ]);
 }
 

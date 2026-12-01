@@ -1,3 +1,4 @@
+import {invoiceSplit} from './invoice-splits';
 import {atomic,audit,date,human,id,insist,integer,now,rows,stmt,text,type Actor,type Data} from './model';
 import {paymentAccess,paymentInvoice} from './invoice-payment';
 import {invoiceAvailableGuard,invoiceFunds} from './trust-transfers';
@@ -11,6 +12,7 @@ export {syncPaymentPlanAttempt} from './payment-plan-records';
 export async function paymentPlan(env:StripeEnv,actor:Actor,planId:string){return planView(env,await planAccess(env,actor,planId),actor);}
 export async function paymentPlans(env:StripeEnv,actor:Actor,billId:string){
  await paymentInvoice(env.DB,actor,billId);
+ if(await invoiceSplit(env.DB,billId))return {plans:[],canApprove:false};
  const plans=await rows(env.DB,'SELECT * FROM s_payment_plans WHERE bill_id=? ORDER BY created_at,id',billId);
  return {plans:await Promise.all(plans.map(p=>planView(env,p,actor))),canApprove:actor.role==='owner'&&actor.channel==='person'};
 }
@@ -23,7 +25,7 @@ function noImportedCredentials(input:unknown){
 }
 export async function savePaymentPlan(env:StripeEnv,actor:Actor,billId:string,b:Data){
  planStaff(actor);insist(b.approve===true,'Explicit principal approval of these installments is required',403);noImportedCredentials(b);
- const bill=await paymentInvoice(env.DB,actor,billId);insist(['approved','exported'].includes(bill.status)&&!bill.corrects_bill_id,'Choose a current issued original operating invoice',409);
+ const bill=await paymentInvoice(env.DB,actor,billId);insist(!await invoiceSplit(env.DB,billId),'Split invoices use separately recorded operating receipts',409);insist(['approved','exported'].includes(bill.status)&&!bill.corrects_bill_id,'Choose a current issued original operating invoice',409);
  insist(b.billRevision===bill.revision,'Review the current invoice revision',409);
  const funds=await invoiceFunds(env.DB,billId),balance=integer(b.balanceCents,'Allocated USD cents',1),start=date(b.startDate),reason=text(b.reason,'Plan approval or hardship reason',2000);
  insist(balance<=funds.reservable_cents,'Plan allocation exceeds the unpaid unreserved invoice balance',409);

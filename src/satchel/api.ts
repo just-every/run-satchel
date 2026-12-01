@@ -49,7 +49,7 @@ import {invoiceSettings,saveInvoiceScheme,registerImportedNumbers} from './invoi
 import {issueInvoices,invoiceFile} from './invoice-issue';
 import {voidInvoice} from './invoice-void';
 import {taxRules,saveTaxRule,taxCalculations,calculateBillTax} from './tax-reviews';
-import {feePlans,saveFeePlan} from './fee-plans';
+import {approveInvoiceSplit,feePlans,invoiceSplitState,saveFeePlan} from './fee-plans';
 import {runDueFees} from './fee-scheduler';
 import {assemblyTemplates,saveAssemblyTemplate,assemblyState,prepareAssembly,approveAssembly,assemblyFile,assemblyPreview,demandState,reviseDemand,approveDemand,demandCitation} from './assembly';
 import {checkState,prepareCheck,requestCheckVoid,decideCheckVoid,matchCheck,prepareDepositSlip} from './trust-checks';
@@ -213,6 +213,8 @@ api.post('/api/satchel/stripe/events',async c=>c.json(await stripeEvent(runtimeB
 api.get('/api/satchel/invoice-numbering',as((a,c)=>invoiceSettings(db(c),a)));
 api.post('/api/satchel/invoice-numbering',as(async(a,c)=>saveInvoiceScheme(db(c),a,await body(c))));
 api.post('/api/satchel/invoice-numbering/import',as(async(a,c)=>registerImportedNumbers(db(c),a,await body(c))));
+api.get('/api/satchel/bills/:id/payer-split',as((a,c)=>invoiceSplitState(db(c),a,param(c))));
+api.post('/api/satchel/bills/:id/payer-split',as(async(a,c)=>approveInvoiceSplit(db(c),a,param(c),await body(c))));
 api.post('/api/satchel/invoices/issue',as(async(a,c)=>issueInvoices(db(c),a,await body(c),runtimeBindings(c.env).AUTH_ORIGIN)));
 api.post('/api/satchel/invoices/:id/void',as(async(a,c)=>voidInvoice(db(c),a,param(c),await body(c))));
 api.get('/api/satchel/bills/:id/invoice.pdf',as((a,c)=>invoiceFile(db(c),a,param(c))));

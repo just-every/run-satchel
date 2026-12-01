@@ -53,6 +53,7 @@ const contexts=[
  record('s_document_conflicts',['id','document_id','base_revision','sha256','size','created_by','created_at','resolved_version','resolved_by','resolved_at'],'(SELECT matter_id FROM s_documents WHERE id=x.document_id)','x.base_revision',"x.id=i.object_id AND i.action LIKE 'document.conflict_%'"),
  record('s_invoice_schemes',['id','version','terms','created_by','created_at'],'NULL','CAST(x.version AS TEXT)',"i.action='invoice.scheme_saved' AND x.id=i.object_id"),
  record('s_invoice_issues',['bill_id','number','approved_revision','approved_digest','snapshot_digest','pdf_digest','issued_by','issued_at','scheme_id'],'(SELECT matter_id FROM s_bills WHERE id=x.bill_id)','x.approved_revision',"i.action IN('invoice.issued','invoice.pdf_downloaded') AND x.bill_id=i.object_id"),
+ record('s_invoice_splits',['bill_id','artifact_digest','mode','reference','approved_by','approved_at'],'(SELECT matter_id FROM s_bills WHERE id=x.bill_id)','x.revision',"i.action='invoice.payer_split_approved' AND x.bill_id=i.object_id",{shares:'json(x.shares)'}),
  record('s_tax_rules',['id','terms','reviewed_by','reviewed_at'],'x.matter_id','x.id',"i.action='tax.rule_reviewed' AND x.id=i.object_id"),
  record('s_tax_calculations',['id','bill_id','bill_revision','snapshot','created_by','created_at'],'x.matter_id','x.bill_revision',"i.action='tax.calculation_reviewed' AND x.id=i.object_id"),
  record('s_fee_plans',['id','terms','created_by','created_at'],'x.matter_id','x.id',"i.action='fee.terms_reviewed' AND x.id=i.object_id"),
@@ -132,6 +133,7 @@ export type AuditActor={id:string;email:string;role:string;channel:string;approv
 export function auditQuery(actor:AuditActor,action:string,objectId:string,detail='',evidence:Record<string,unknown>={}){
  const selected=contexts.filter(context=>{
   const table=context.match(/'recordType','([^']+)'/)![1];
+  if(table==='s_invoice_splits')return action==='invoice.payer_split_approved';
   if(context.includes('settlementRestricted'))return /^(fee|bill|invoice|trust|tax)\./.test(action);
   if(['s_contingency_terms','s_settlement_statements'].includes(table))return action.startsWith('settlement.');
   return true;

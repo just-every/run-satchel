@@ -84,6 +84,7 @@
     "document-sets-journey.test.mjs",
     "fee-plans-journey.test.mjs",
     "filevine-import.test.mjs",
+    "invoice-payer-split.test.mjs",
     "leads-journey.test.mjs",
     "portal-identities.test.mjs",
     "portal-threads-journey.test.mjs",

@@ -3,6 +3,10 @@
 // no door that changes an event, a deadline or the firm's own task, so a confirmed court date cannot be altered here.
 import {atomic,audit,digest,human,id,insist,matter,need,now,rows,stmt,text,type Actor,type Data} from './model';
 import {currentReaderGrant,portalAccess,readerKinds} from './portal';
+import {deliveredInvoiceFile} from './invoice-delivery';
+import {invoiceSplit} from './invoice-splits';
+import {invoiceReaders} from './invoice-delivery-access';
+import {offlinePaidSql} from './offline-balances';
 import {decode} from './documents';
 import {matterGuard} from './documents';
 import {guard} from './trust-guards';
@@ -79,15 +83,28 @@ export async function portalFile(db:D1Database,actor:Actor,shareId:string,grantI
  const filename=encodeURIComponent(v.name).replace(/['()*]/g,c=>`%${c.charCodeAt(0).toString(16).toUpperCase()}`);
  return new Response(bytes,{headers:{'content-type':v.mime,'content-length':String(bytes.length),'content-disposition':`attachment; filename*=UTF-8''${filename}`,'cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"sandbox; default-src 'none'; base-uri 'none'",'referrer-policy':'no-referrer'}});
 }
-// A payer's door: issued invoices for the matter and nothing else. Clients and co-clients see the same list; delegates do not.
+// Issued invoices follow the matter grant and any exact payer approval.
 export async function portalInvoices(db:D1Database,actor:Actor,matterId:string) {
- human(actor);need(actor,'client');insist(await stmt(db,`SELECT ${portalAccess('?',['client','co_client','payer'])} ok`,actor.email,matterId).first<Data>().then(r=>r?.ok),'Matter not found',404);
- const list=await rows(db,"SELECT b.id,i.number,i.issued_at,b.status,json_extract(COALESCE(t.snapshot,b.snapshot),'$.totalCents') total,(SELECT d.id FROM s_invoice_deliveries d WHERE d.bill_id=b.id AND d.recipient=? ORDER BY d.created_at DESC,d.id DESC LIMIT 1) delivery_id FROM s_invoice_issues i JOIN s_bills b ON b.id=i.bill_id LEFT JOIN s_bill_tax_approvals t ON t.bill_id=b.id WHERE b.matter_id=? AND b.status<>'void' ORDER BY i.issued_at,i.number",actor.email,matterId);
- return {matterId,invoices:list.map(b=>({id:b.id,number:b.number,issuedAt:b.issued_at,totalCents:b.total,status:b.status,pdfUrl:b.delivery_id?'/api/satchel/invoice-deliveries/'+b.delivery_id+'/pdf':'/api/satchel/portal/invoices/'+b.id+'/pdf'}))};
+ human(actor);need(actor,'client');insist(await stmt(db,`SELECT ${portalAccess('?',invoiceReaders)} ok`,actor.email,matterId).first<Data>().then(r=>r?.ok),'Matter not found',404);
+ const list=await rows(db,`SELECT b.id,i.number,i.issued_at,b.status,s.bill_id split,
+  COALESCE(json_extract(p.value,'$.cents'),json_extract(COALESCE(t.snapshot,b.snapshot),'$.totalCents')) total,
+  CASE WHEN s.bill_id IS NOT NULL THEN ${offlinePaidSql('b.id',"json_extract(p.value,'$.recipient')")} END paid,
+  (SELECT d.id FROM s_invoice_deliveries d WHERE d.bill_id=b.id AND d.recipient=? ORDER BY d.created_at DESC,d.id DESC LIMIT 1) delivery_id
+  FROM s_invoice_issues i JOIN s_bills b ON b.id=i.bill_id LEFT JOIN s_bill_tax_approvals t ON t.bill_id=b.id
+  LEFT JOIN s_invoice_splits s ON s.bill_id=b.id LEFT JOIN json_each(s.shares) p ON json_extract(p.value,'$.recipient')=?
+  WHERE b.matter_id=? AND b.status<>'void' AND (s.bill_id IS NULL OR p.value IS NOT NULL) ORDER BY i.issued_at,i.number`,actor.email,actor.email,matterId);
+ return {matterId,invoices:list.map(b=>({id:b.id,number:b.number,issuedAt:b.issued_at,totalCents:b.total,
+  status:b.split?(b.paid===b.total?'paid':b.paid>0?'partially_paid':'unpaid'):b.status,
+  ...(b.split?{paidCents:b.paid,dueCents:b.total-b.paid}:{}),
+  pdfUrl:b.delivery_id?'/api/satchel/invoice-deliveries/'+b.delivery_id+'/pdf':'/api/satchel/portal/invoices/'+b.id+'/pdf'}))};
 }
 export async function portalInvoicePdf(db:D1Database,actor:Actor,billId:string) {
  human(actor);need(actor,'client');
- const row=await stmt(db,`SELECT i.pdf_base64,i.number,i.pdf_digest FROM s_invoice_issues i JOIN s_bills b ON b.id=i.bill_id WHERE i.bill_id=? AND b.status<>'void' AND ${portalAccess('b.matter_id',['client','co_client','payer'])}`,billId,actor.email).first<Data>();insist(row,'Invoice not found',404);
+ if(await invoiceSplit(db,billId)){
+  const d=await stmt(db,"SELECT id FROM s_invoice_deliveries WHERE bill_id=? AND recipient=? ORDER BY created_at DESC,id DESC LIMIT 1",billId,actor.email).first<Data>();
+  insist(d,'Invoice not found',404);return deliveredInvoiceFile(db,actor,d.id);
+ }
+ const row=await stmt(db,`SELECT i.pdf_base64,i.number,i.pdf_digest FROM s_invoice_issues i JOIN s_bills b ON b.id=i.bill_id WHERE i.bill_id=? AND b.status<>'void' AND ${portalAccess('b.matter_id',invoiceReaders)}`,billId,actor.email).first<Data>();insist(row,'Invoice not found',404);
  const bytes=decode(row.pdf_base64);insist(await digest(bytes)===row.pdf_digest,'Stored invoice failed its integrity check',503);
  await db.batch([audit(db,actor,'client.invoice_downloaded',billId,JSON.stringify({number:row.number}))]);
  return new Response(bytes,{headers:{'content-type':'application/pdf','content-length':String(bytes.length),'content-disposition':`attachment; filename="${String(row.number).replace(/[^A-Za-z0-9._-]/g,'_')}.pdf"`,'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}});
