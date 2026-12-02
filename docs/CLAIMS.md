@@ -72,7 +72,7 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | CAL-008 | Show firm deadline coverage | done |
 | CAL-009 | File and serve through InfoTrack | missing |
 | CAL-010 | Track court docket changes | missing |
-| CAL-011 | Remind staff of appointments and tasks | missing |
+| CAL-011 | Remind staff of appointments and tasks | partial |
 | CLIENT-001 | Invite a secure client portal | done |
 | CLIENT-002 | Retain secure two-way messages | done |
 | CLIENT-003 | Chase document requests to receipt | done |
@@ -83,9 +83,9 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | CLIENT-008 | Send reviewed matter updates | done |
 | CLIENT-009 | Control sharing and communication preferences | partial |
 | CLIENT-010 | Automated client reminders | done |
-| CLIENT-011 | Revoke a delegate's former grant when its replacement is granted | missing |
+| CLIENT-011 | Revoke a delegate's former grant when its replacement is granted | done |
 | TIME-001 | Run timers and timesheets | done |
-| TIME-002 | Capture email calendar and document activity | missing |
+| TIME-002 | Capture email calendar and document activity | partial |
 | TIME-003 | Apply versioned rates and budgets | done |
 | TIME-004 | Bill flat and recurring fees | done |
 | TIME-005 | Manage contingency and settlements | partial |
@@ -94,7 +94,7 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | TIME-008 | Submit bulk work and allocate revenue | done |
 | BILL-001 | Run prebill review and batch invoices | done |
 | BILL-002 | Deliver invoices and payer statements | done |
-| BILL-003 | Split payers and handle foreign invoices | missing |
+| BILL-003 | Split payers and handle foreign invoices | partial |
 | BILL-004 | Calculate US billing tax explicitly | done |
 | BILL-005 | Collect through 8am LawPay | missing |
 | BILL-006 | Collect through Stripe legal configurations | done |
@@ -132,18 +132,18 @@ Generated from CONTRACT.md; regenerate with the documented contract-docs command
 | MOVE-002 | Migrate Clio Manage and Grow completely | done |
 | MOVE-003 | Migrate 8am MyCase completely | partial |
 | MOVE-004 | Migrate Smokeball completely | partial |
-| MOVE-005 | Migrate PracticePanther completely | missing |
-| MOVE-006 | Migrate Filevine completely | missing |
+| MOVE-005 | Migrate PracticePanther completely | partial |
+| MOVE-006 | Migrate Filevine completely | partial |
 | MOVE-007 | Migrate Eve work and source references | missing |
 | MOVE-008 | Prove finance and authority at cutover | partial |
-| AGENT-001 | Build evidence-closed matter plans | missing |
-| AGENT-002 | Chase authorized evidence to acceptance | missing |
+| AGENT-001 | Build evidence-closed matter plans | partial |
+| AGENT-002 | Chase authorized evidence to acceptance | partial |
 | AGENT-003 | Explain deadline changes before propagation | partial |
-| AGENT-004 | Draft substantive work with verified sources | missing |
-| AGENT-005 | Review active matters every night | missing |
+| AGENT-004 | Draft substantive work with verified sources | partial |
+| AGENT-005 | Review active matters every night | partial |
 | AGENT-006 | Reconcile matter work to collected cash | missing |
-| AGENT-007 | Keep client promises through delivery | missing |
-| AGENT-008 | Coordinate milestones with billing and collection | missing |
+| AGENT-007 | Keep client promises through delivery | partial |
+| AGENT-008 | Coordinate milestones with billing and collection | partial |
 | AGENT-009 | Measure recovered work and agent decisions | missing |
 | AGENT-010 | Constrain agent data and execution | partial |
 | BASE-AGENT-001 | One MCP door per seed | partial |

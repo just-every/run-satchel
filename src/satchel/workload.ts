@@ -4,6 +4,7 @@ import {matterScope,wallAllows} from './matter-scope';
 // never grants matter access and never touches time entries or completed work.
 import { atomic, audit, human, id, insist, matter, need, now, rows, stmt, text, type Actor, type Data } from './model';
 import { firmToday } from './retention';
+import { taskNotificationWrites } from './staff-reminders';
 
 const SOON_DAYS = 14;
 const sees = `EXISTS(SELECT 1 FROM oa_operators o LEFT JOIN s_members m ON m.email=o.email WHERE o.email=? AND o.status='active' AND EXISTS(SELECT 1 FROM s_matters scope_matter WHERE scope_matter.id=? AND ${wallAllows('scope_matter.id','o.email')} AND (o.role='owner' OR (m.active=1 AND EXISTS(SELECT 1 FROM s_matter_access a WHERE a.matter_id=scope_matter.id AND a.email=o.email)))))`;
@@ -63,7 +64,12 @@ export async function handOff(db: D1Database, actor: Actor, body: Data) {
  insist(tasks.length + deadlines.length, `${from} owns no open tasks or deadlines on those matters`, 409);
  const h = { id: id(), at: now() }, writes = [stmt(db, 'INSERT INTO s_handoffs(id,from_email,to_email,reason,created_by,created_at) VALUES(?,?,?,?,?,?)', h.id, from, to, reason, actor.email, h.at)];
  for (const m of matterIds) { const g = id(); writes.push(stmt(db, `INSERT INTO s_guard(id,ok) SELECT ?,CASE WHEN ${sees} THEN 1 ELSE 0 END`, g, to, m), stmt(db, 'DELETE FROM s_guard WHERE id=?', g)); }
- for (const t of tasks) writes.push(stmt(db, 'UPDATE s_tasks SET owner_email=?,revision=? WHERE id=? AND revision=?', to, id(), t.id, t.revision), stmt(db, 'INSERT INTO s_handoff_items VALUES(?,?,?,?,?)', h.id, 'task', t.id, t.matter_id, t.title), stmt(db, 'INSERT INTO s_task_events VALUES(?,?,?,?,?,?)', id(), t.id, 'handoff', JSON.stringify({ from, to, reason, handoffId: h.id }), actor.email, h.at), stmt(db, 'INSERT INTO s_task_notifications(id,task_id,recipient,message,created_at) VALUES(?,?,?,?,?)', id(), t.id, to, `Handed off to you: ${t.title} (${reason}); acknowledge the handoff`, h.at));
+ for (const t of tasks) writes.push(
+  stmt(db, 'INSERT INTO s_guard(id,ok) SELECT ?,0 WHERE NOT EXISTS(SELECT 1 FROM s_tasks WHERE id=? AND revision=?)', id(), t.id, t.revision),
+  stmt(db, 'UPDATE s_tasks SET owner_email=?,revision=? WHERE id=? AND revision=?', to, id(), t.id, t.revision),
+  stmt(db, 'INSERT INTO s_handoff_items VALUES(?,?,?,?,?)', h.id, 'task', t.id, t.matter_id, t.title),
+  stmt(db, 'INSERT INTO s_task_events VALUES(?,?,?,?,?,?)', id(), t.id, 'handoff', JSON.stringify({ from, to, reason, handoffId: h.id }), actor.email, h.at),
+  ...taskNotificationWrites(db, t.id, to, `Handed off to you: ${t.title} (${reason}); acknowledge the handoff`));
  for (const d of deadlines) writes.push(stmt(db, 'UPDATE s_deadlines SET owner_email=?,revision=? WHERE id=? AND revision=?', to, id(), d.id, d.revision), stmt(db, 'INSERT INTO s_handoff_items VALUES(?,?,?,?,?)', h.id, 'deadline', d.id, d.matter_id, d.title), stmt(db, 'INSERT INTO s_deadline_owners VALUES(?,?,?,?,?)', id(), d.id, to, actor.email, h.at));
  writes.push(audit(db, actor, 'handoff.created', h.id, JSON.stringify({ from, to, reason, matters: matterIds, tasks: tasks.map(t => t.id), deadlines: deadlines.map(d => d.id) })));
  await atomic(db, actor, writes);

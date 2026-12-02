@@ -1,10 +1,35 @@
 import {atomic,audit,human,id,insist,integer,matter,need,now,rows,stmt,text,type Actor,type Data} from './model';
 import {documentGuard,matterGuard,visibleDocument} from './documents';
+import {matterScope,matterScopeFor} from './matter-scope';
+import {portalAccess} from './portal';
 
-export const preparationActions=['context','prepare-matter','prepare-bill','prepare-deadline'];
+export const preparationActions=['context','prepare-matter','prepare-bill','prepare-deadline','prepare-demand'];
 export function instant(value:unknown,label:string){const raw=text(value,label,40),at=Date.parse(raw);insist(Number.isFinite(at),'Use an ISO instant for '+label);return new Date(at).toISOString();}
 export function agentOwner(actor:Actor){human(actor);need(actor,'owner');}
 export const guard=(db:D1Database,sql:string,...values:any[])=>{const g=id();return [stmt(db,'INSERT INTO s_guard VALUES(?,CASE WHEN ('+sql+') THEN 1 ELSE 0 END)',g,...values),stmt(db,'DELETE FROM s_guard WHERE id=?',g)];};
+
+export const portalEvidenceInterval = 24 * 60 * 60 * 1000;
+export const portalEvidenceReaders = ['client','co_client'] as const;
+
+// This grant authorizes the native portal worker for one request and one direct reader.
+export async function portalEvidenceGrant(db:D1Database,actor:Actor,matterId:string,body:Data,at:string){
+ human(actor);need(actor,'owner','lawyer');
+ insist(body.confirmed===true,'Counsel must approve the named recipient and contact limits');
+ const recipient=text(body.recipient,'Client email',254).toLowerCase();
+ const maxContacts=integer(body.maxContacts,'Total portal contacts',1,10);
+ const expires=instant(body.expiresAt,'Portal chase expiry');
+ insist(expires>at,'Portal chase expiry must be in the future');
+ const grant=await stmt(db,`SELECT p.id FROM s_portal_grants p WHERE p.email=? AND p.matter_id=? AND ${portalAccess('p.matter_id',portalEvidenceReaders,'p.email','p.id')}`,recipient,matterId).first<Data>();
+ insist(grant,'Choose a client or co-client with current access to this matter',409);
+ const authority=`EXISTS(SELECT 1 FROM s_matters m WHERE m.id=? AND m.lifecycle_status='open' AND ${matterScope('m.id',"'agent'")}) AND ${portalAccess('?',portalEvidenceReaders,'?','?')}`;
+ return {recipient,maxContacts,expires,grantId:grant.id,writes:guard(db,authority,matterId,actor.role,actor.email,recipient,matterId,grant.id)};
+}
+
+// Used inside the scheduled write as well as the initial decision read.
+export const currentPortalEvidenceAuthority=`EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=c.approver_id AND o.email=c.approved_by AND o.status='active'
+  AND ((c.approver_role='owner' AND o.role='owner') OR (c.approver_role='lawyer' AND EXISTS(SELECT 1 FROM s_members sm WHERE sm.email=o.email AND sm.role='lawyer' AND sm.active=1))))
+ AND ${matterScopeFor('m.id','c.approver_role','c.approved_by',"'agent'")}
+ AND ${portalAccess('m.id',portalEvidenceReaders,'c.recipient','c.portal_grant_id')}`;
 export async function agentControls(db:D1Database,actor:Actor){
  human(actor);need(actor,'owner','lawyer');
  const delegations=await rows(db,"SELECT d.* FROM s_agent_delegations d WHERE d.sponsor_id=? OR ?='owner' ORDER BY d.approved_at,d.id",actor.id,actor.role),visible:Data[]=[];
@@ -60,6 +85,10 @@ export async function withdrawAgreement(db:D1Database,actor:Actor,agreementId:st
 
 export const liveAgentSql=`EXISTS(SELECT 1 FROM s_agent_delegations d JOIN s_agent_keys k ON k.id=d.key_id JOIN s_agent_agreements a ON a.id=d.agreement_id JOIN oa_operators sponsor ON sponsor.id=d.sponsor_id JOIN oa_operators approver ON approver.email=d.approved_by WHERE d.id=? AND k.id=? AND k.revoked=0 AND sponsor.status='active' AND approver.status='active' AND approver.role='owner' AND d.revoked_at IS NULL AND a.withdrawn_at IS NULL AND a.expires_at>? AND d.expires_at>? AND d.spend_cents=0 AND NOT EXISTS(SELECT 1 FROM s_agent_sources s LEFT JOIN s_documents doc ON doc.id=s.document_id LEFT JOIN s_document_versions v ON v.document_id=s.document_id AND v.version=s.version WHERE s.delegation_id=d.id AND (doc.id IS NULL OR doc.erased_at IS NOT NULL OR v.content_base64 IS NULL OR v.sha256<>s.sha256 OR (s.kind='research' AND s.license_expires_at<=?))))`;
 export function liveAgentArgs(d:Data,at=now()){return [d.id,d.key_id,at,at,at];}
+export function liveAgentGuards(db:D1Database,actor:Actor,d:Data){
+ return [...(actor.doorAgentId?guard(db,'EXISTS(SELECT 1 FROM s_agent_keys WHERE id=? AND owner_id=? AND business_agent_id=? AND revoked=0)',d.key_id,actor.id,actor.doorAgentId):[]),
+  ...guard(db,liveAgentSql,...liveAgentArgs(d))];
+}
 export async function authorizedDelegation(db:D1Database,actor:Actor,delegationId:string,action:string,at=now()){
  const d=await stmt(db,'SELECT * FROM s_agent_delegations WHERE id=? AND key_id=? AND sponsor_id=?',delegationId,actor.agentKeyId??'',actor.id).first<Data>();insist(d,'Delegation not found',404);
  await matter(db,actor,d.matter_id);insist(JSON.parse(d.actions).includes(action),'Action outside this delegation',403);
@@ -73,7 +102,7 @@ export async function activeDelegations(db:D1Database,actor:Actor,matterId?:stri
 
 export async function preparationWrites(db:D1Database,actor:Actor,proposalId:string){
  const execution=actor.agentExecution;insist(!actor.agentKeyId||execution,'Explicit delegation required',403);if(!execution)return [];
- const d=execution.delegation,writes=[...(actor.doorAgentId?guard(db,'EXISTS(SELECT 1 FROM s_agent_keys WHERE id=? AND owner_id=? AND business_agent_id=? AND revoked=0)',actor.agentKeyId,actor.id,actor.doorAgentId):[]),...guard(db,liveAgentSql,...liveAgentArgs(d)),...matterGuard(db,actor,d.matter_id)];
+ const d=execution.delegation,writes=[...liveAgentGuards(db,actor,d),...matterGuard(db,actor,d.matter_id)];
  for(const s of await rows(db,'SELECT * FROM s_agent_sources WHERE delegation_id=?',d.id))writes.push(...documentGuard(db,actor,await visibleDocument(db,actor,s.document_id)));
  if(execution.jobId)writes.push(...guard(db,"EXISTS(SELECT 1 FROM s_agent_jobs WHERE id=? AND status='queued' AND delegation_id=?)",execution.jobId,d.id),stmt(db,"UPDATE s_agent_jobs SET status='prepared',outcome='human_review_required',proposal_id=?,finished_at=? WHERE id=? AND status='queued'",proposalId,now(),execution.jobId),audit(db,actor,'agent.job_prepared',execution.jobId,'Proposal only; no external effect',{matterId:d.matter_id}));
  else writes.push(...guard(db,'EXISTS(SELECT 1 FROM s_agent_delegations WHERE id=? AND used_jobs<max_jobs)',d.id),stmt(db,'UPDATE s_agent_delegations SET used_jobs=used_jobs+1 WHERE id=?',d.id));

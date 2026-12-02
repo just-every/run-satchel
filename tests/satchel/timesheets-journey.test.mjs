@@ -53,3 +53,93 @@ test('TIME-001 timer started on a 390px phone, resumed and switched at 1440px, d
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await h.close();}
 });
+
+test('TIME-002 reviews filed activity on a phone and bills only the accepted overlap once',async()=>{
+ const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
+ try{
+  const minute=60_000,anchor=Math.floor(Date.now()/minute)*minute;
+  const offset=12-new Date(anchor).getUTCHours();
+  const timezone=offset===0?'UTC':`Etc/GMT${offset>0?'-':'+'}${Math.abs(offset)}`;
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(anchor));
+  const address={line1:'200 Park Avenue',city:'New York',state:'NY',zip:'10166'};
+  await h.json('/firm',{settings:{name:'Barton & Lee LLP',email:'office@example.test',phone:'212-555-0100',address,timezone,billing:{defaultRateCents:30000,incrementMinutes:1,paymentTermsDays:30},fiscal:{yearStartMonth:1,basis:'cash'},offices:[{name:'Main',phone:'212-555-0100',timezone,address}],practiceAreas:[{code:'LIT',name:'Litigation'}]}},h.owner);
+  const matter=await open(h,'Discovery review','Harper family','Reed Logistics');
+  const file=(name,mime,content)=>h.json('/matters/'+matter.id+'/documents',{name,mime,visibility:'matter',contentBase64:Buffer.from(content).toString('base64')},h.owner);
+  await file('Deposition dates.eml','message/rfc822','From: case@example.test\r\nSubject: Deposition dates\r\n\r\nProposed dates.');
+  await file('Outline.txt','text/plain','Draft deposition outline');
+  await file('Personal reminder.txt','text/plain','Pick up groceries');
+  const start=new Date(anchor-22*minute).toISOString();
+  await h.json('/matters/'+matter.id+'/appointments',{title:'Discovery meeting',date:start.slice(0,10),time:start.slice(11,16),timezone:'UTC',durationMinutes:20,attendees:[]},h.owner);
+
+  const phone=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true});
+  for(const pair of h.owner.split('; ')){
+   const separator=pair.indexOf('=');
+   await phone.addCookies([{name:pair.slice(0,separator),value:pair.slice(separator+1),url:h.origin}]);
+  }
+  const page=await phone.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);
+  await page.goto(h.origin+'/app');
+  if(page.url().includes('/setup')){
+   await page.getByLabel('Your name').fill('Avery Barton');
+   await page.getByRole('checkbox').check();
+   await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);
+  }
+  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Time & bills',exact:true}).click();
+  const sheet=page.locator('section.panel',{has:page.getByRole('heading',{name:'Weekly timesheet',exact:true})});
+  const queue=sheet.getByRole('region',{name:'Activity suggestions'});
+  const done=text=>page.getByRole('status').getByText(text,{exact:true}).waitFor();
+  assert.equal(await queue.getByRole('button',{name:'Check for activity'}).count(),0);
+  await queue.getByRole('button',{name:'Turn on activity suggestions'}).click();await done('Activity suggestions turned on');
+  const scan=async()=>{await queue.getByRole('button',{name:'Check for activity'}).click();await done('Activity checked');};
+  await scan();
+  const doc=queue.getByRole('article').filter({has:page.getByRole('link',{name:'Document · Outline.txt',exact:true})});
+  const mail=queue.getByRole('link',{name:'Filed email · Deposition dates.eml',exact:true});
+  const appointment=queue.getByText('Open appointment · Discovery meeting',{exact:true});
+  await appointment.click();await queue.getByText(/UTC · 20 min · scheduled/).waitFor();
+  for(const [link,name] of [[mail,'Deposition dates.eml'],[doc.getByRole('link',{name:'Document · Outline.txt'}),'Outline.txt']]){
+   const download=page.waitForEvent('download');await link.click();
+   assert.equal((await download).suggestedFilename(),name);
+  }
+  assert.equal(await queue.getByRole('article').count(),4);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+
+  // Submitting the week before review cannot post any of the four suggestions.
+  await sheet.getByRole('button',{name:'Submit week'}).click();await done('Week submitted');
+  const billing=()=>h.json('/matters/'+matter.id+'/billing',undefined,h.owner);
+  assert.deepEqual((await billing()).entries,[]);
+  const merge=async name=>{
+   const select=doc.getByLabel('Merge with');
+   const option=select.getByRole('option',{name});
+   await select.selectOption(await option.getAttribute('value'));
+   await doc.getByRole('button',{name:'Merge overlapping time'}).click();
+   await done('Overlapping time merged');
+  };
+  await merge(/^Deposition dates\.eml/);
+  await merge(/^Discovery meeting/);
+  await doc.getByLabel('Work description').fill('Discovery work');
+  await doc.getByRole('button',{name:'Save suggestion'}).click();await done('Suggestion saved');
+  await doc.getByLabel('Suggested minutes').fill('20');
+  await doc.getByLabel('Work description').fill('Reviewed discovery work');
+  await doc.getByRole('button',{name:'Accept to timesheet'}).click();await done('Suggestion added to timesheet');
+  const personal=queue.getByRole('article').filter({has:page.getByRole('link',{name:'Document · Personal reminder.txt',exact:true})});
+  await personal.getByRole('button',{name:'Accept to timesheet'}).click();
+  await page.getByRole('alert').getByText(/overlaps time already on your timesheet/).waitFor();
+  await personal.getByRole('button',{name:'Discard suggestion'}).click();await done('Suggestion discarded');
+  await scan();
+  await queue.getByText('No activity to review for this week.').waitFor();
+  assert.deepEqual((await billing()).entries,[]);
+
+  const group=sheet.getByRole('group',{name:'Day '+day});
+  const draft=group.getByRole('article',{name:`Draft ${matter.matter_number} Reviewed discovery work`});
+  await draft.getByText('20 min · billable · activity · draft · $100.00',{exact:true}).waitFor();
+  await group.getByRole('button',{name:'Post day '+day}).click();await done('Day posted');
+  await draft.getByText('20 min · billable · activity · posted · $100.00',{exact:true}).waitFor();
+  await scan();await queue.getByText('No activity to review for this week.').waitFor();
+  await sheet.getByRole('button',{name:'Submit week'}).click();await done('Week submitted');
+  await page.getByLabel('Current matter').selectOption(matter.id);
+  const unbilled=page.locator('section.panel',{has:page.getByRole('heading',{name:'Unbilled work',exact:true})});
+  await unbilled.getByRole('cell',{name:'$100.00'}).waitFor();
+  assert.deepEqual((await billing()).entries.map(e=>[e.description,e.minutes,e.amountCents]),[['Reviewed discovery work',20,10000]]);
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();await h.close();}
+});

@@ -17,11 +17,11 @@ export function ClientShares({matterId,state,run,tick}:{matterId:string;state:Ro
   </Form>}
  </section>;
 }
-export function PortalShares({matterId}:{matterId:string}){
+export function PortalShares({matterId,grantId}:{matterId:string;grantId:string}){
  const [items,setItems]=useState<Row[]|null>(null),[error,setError]=useState('');
- const load=()=>api('/portal/matters/'+matterId+'/shares').then(r=>setItems(r.items)).catch(e=>setError(e.message));
- useEffect(()=>{void load();},[matterId]);
- const act=async(id:string,op:'acknowledge'|'complete')=>{setError('');try{const r=await api('/portal/shares/'+id+'/'+op,{});setItems(r.items);}catch(e){setError((e as Error).message);}};
+ const load=()=>api('/portal/matters/'+matterId+'/shares?grant='+encodeURIComponent(grantId)).then(r=>setItems(r.items)).catch(e=>setError(e.message));
+ useEffect(()=>{void load();},[matterId,grantId]);
+ const act=async(id:string,op:'acknowledge'|'complete')=>{setError('');try{const r=await api('/portal/shares/'+id+'/'+op+'?grant='+encodeURIComponent(grantId),{});setItems(r.items);}catch(e){setError((e as Error).message);}};
  return <div aria-label="Tasks and events"><h3>Tasks and events</h3>{error&&<p className="error" role="alert">{error}</p>}
   {!items?<p>Opening your tasks…</p>:!items.length?<p>Your firm has not shared a task or event on this matter yet.</p>:<ul className="shared-items">{items.map(i=><li key={i.id} className="record"><strong>{i.title}</strong>
    <p>{i.kind==='task'?'Task'+(i.dueDate?' · due '+i.dueDate:''):i.kind==='document'?'Document':i.kind==='event'?'Event · '+i.occurrences.map((o:Row)=>o.date+' '+o.time).join(', ')+' ('+i.timezone+')'+(i.location?' · '+i.location:''):'Court date · '+i.date+' ('+i.timezone+')'}</p><p>{i.instructions}</p>
@@ -35,5 +35,5 @@ export function PortalInvoices({matterId}:{matterId:string}){
  const [list,setList]=useState<Row[]|null>(null),[error,setError]=useState('');
  useEffect(()=>{api('/portal/matters/'+matterId+'/invoices').then(r=>setList(r.invoices)).catch(e=>setError(e.message));},[matterId]);
  const usd=(c:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(c/100);
- return <div aria-label="Invoices"><h3>Invoices</h3>{error&&<p className="error" role="alert">{error}</p>}{!list?<p>Opening invoices…</p>:!list.length?<p>No invoice has been issued on this matter.</p>:<ul>{list.map(i=><li key={i.id} className="record"><strong>{i.number}</strong> · {when(i.issuedAt)} · {usd(i.totalCents)}<p><a href={'/app/invoices/'+i.id+'/pay'}>View and pay invoice</a> · <a href={i.pdfUrl}>Download invoice {i.number}</a></p></li>)}</ul>}</div>;
+ return <div aria-label="Invoices"><h3>Invoices</h3>{error&&<p className="error" role="alert">{error}</p>}{!list?<p>Opening invoices…</p>:!list.length?<p>No invoice has been issued on this matter.</p>:<ul>{list.map(i=><li key={i.id} className="record"><strong>{i.number}</strong> · {when(i.issuedAt)} · {usd(i.totalCents)}{i.dueCents!==undefined&&<> · {i.status==='paid'?'Paid':usd(i.dueCents)+' due'}</>}<p><a href={'/app/invoices/'+i.id+'/pay'}>{i.dueCents===undefined?'View and pay invoice':'View your invoice share'}</a> · <a href={i.pdfUrl}>Download invoice {i.number}</a></p></li>)}</ul>}</div>;
 }

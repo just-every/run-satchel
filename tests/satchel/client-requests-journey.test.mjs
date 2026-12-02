@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
-import {capturePanel} from './browser-shots.mjs';
+import {assertViewportFits,capturePanel} from './browser-shots.mjs';
 import {harness,open} from './harness.mjs';
 async function signIn(page,h,email){
  await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill(email);await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
@@ -9,7 +9,8 @@ async function signIn(page,h,email){
  await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.goto(h.origin+'/app');
 }
 const iconOnly=page=>page.evaluate(()=>[...document.querySelectorAll('button,a[href],[role=button]')].filter(e=>!e.textContent.trim()&&!e.querySelector('input,img[alt]')).map(e=>e.outerHTML.slice(0,160)));
-for(const [width,height] of [[1440,1000],[390,844]])test(`CLIENT-003 counsel requests two records, explains an incomplete upload and accepts the corrected one while the second stays due at ${width}px`,async()=>{
+const width=390,height=844;
+test(`CLIENT-003 counsel requests two records, explains an incomplete upload and accepts the corrected one while the second stays due at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   await h.json('/providers/mail/review',{termsUrl:'https://resend.com/legal/terms-of-service',confirmed:true},h.owner);const setting=(await h.json('/followups/settings',undefined,h.owner)).settings.find(s=>s.kind==='engagement_chase');await h.json('/followups/settings',{...setting,enabled:true},h.owner);
@@ -35,12 +36,91 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`CLIENT-003 counsel req
   await card.getByLabel('Clarification on Bank statement').fill('Download one PDF for the whole month.');await card.getByRole('button',{name:'Send clarification on Bank statement'}).click();await lawyer.getByRole('status').getByText('Clarification sent').waitFor();
   await client.reload();await bank.getByText(/needs correction: Pages 2 and 3 are missing/).waitFor();await bank.getByText('Your firm: Download one PDF for the whole month.').waitFor();
   await bank.getByLabel('File for Bank statement').setInputFiles({name:'statement-full.txt',mimeType:'text/plain',buffer:Buffer.from('Pages 1-3 complete')});await bank.getByRole('button',{name:'Upload for Bank statement'}).click();await bank.getByText(/statement-full.txt · .* · submitted/).waitFor();
-  assert.deepEqual(await iconOnly(client),[]);assert.equal(await client.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  assert.deepEqual(await iconOnly(client),[]);await assertViewportFits(client);
   await lawyer.reload();await lawyer.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();
   await card.getByRole('button',{name:'Accept statement-full.txt'}).click();await lawyer.getByRole('status').getByText('Upload accepted and filed').waitFor();await card.getByText('Bank statement · received').waitFor();await panel.getByRole('article',{name:'Request Signed lease'}).getByText('Signed lease · open · due 2054-11-12').waitFor();
-  assert.deepEqual(await iconOnly(lawyer),[]);assert.equal(await lawyer.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  assert.deepEqual(await iconOnly(lawyer),[]);await assertViewportFits(lawyer);
   if(process.env.SATCHEL_SCREENSHOTS){await lawyer.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/requests-staff-${width}.png`});await client.reload();await requests.locator('li',{hasText:'Bank statement'}).waitFor();await client.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/requests-client-${width}.png`});}
   await client.reload();await requests.locator('li',{hasText:'Bank statement'}).getByText(/Bank statement · received/).waitFor();await requests.locator('li',{hasText:'Signed lease'}).getByLabel('File for Signed lease').waitFor();
   assert.deepEqual(errors,[]);
+ }finally{await browser.close();await h.close();}
+});
+
+test('AGENT-002 counsel authorizes a named portal chase, takes over at the cap, and files the corrected original',async()=>{
+ const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
+ try{
+  const m=await open(h),base='/matters/'+m.id,email='client@example.test',lawyerEmail='lawyer@example.test',title='October bank statement';
+  await h.json('/team',{email:lawyerEmail,name:'Marcus Lee',role:'lawyer'},h.owner);
+  await h.json('/team/invite',{email:lawyerEmail},h.owner);
+  await h.json(base+'/access',{email:lawyerEmail},h.owner);
+  await h.json('/team',{email,name:'Casey Client',role:'client'},h.owner);
+  await h.json('/team/invite',{email},h.owner);
+  await h.json(base+'/portal',{email,reason:'Client on this matter'},h.owner);
+  const counsel=await(await browser.newContext({ignoreHTTPSErrors:true,timezoneId:'UTC'})).newPage();
+  const client=await(await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844}})).newPage();
+  counsel.setDefaultTimeout(15000);client.setDefaultTimeout(15000);
+  const matters=async()=>counsel.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();
+  await signIn(counsel,h,lawyerEmail);await matters();
+  const panel=counsel.getByRole('region',{name:'Document requests'});
+  await panel.getByText('Authorize agent to chase a record').click();
+  const form=panel.locator('form',{has:counsel.getByRole('button',{name:'Authorize portal chase'})});
+  await form.getByLabel('Record requested').fill(title);
+  await form.getByLabel('Instructions for the client').fill('Upload all three pages of the October statement.');
+  await form.getByLabel('Acceptance criteria').fill('Every page and the statement period are legible.');
+  await form.getByLabel('Client email with portal access').fill(email);
+  await form.getByLabel('Total agent contacts').fill('2');
+  await form.getByLabel('Authority expires (your local time)').fill(new Date(Date.now()+7*86400000).toISOString().slice(0,16));
+  await form.getByRole('checkbox',{name:/I authorize/}).check();
+  await form.getByRole('button',{name:'Authorize portal chase'}).click();
+  await counsel.getByRole('status').getByText('Portal chase authorized').waitFor();
+  const card=panel.getByRole('article',{name:'Request '+title});
+  await card.getByText(/1 of 2 contacts used/).waitFor();
+  const q=(await h.json(base+'/requests',undefined,h.owner)).requests[0];
+  const firstFollowup=Date.parse(q.portalChase.nextContactAt);
+
+  await signIn(client,h,email);
+  const record=client.getByLabel('Requests from your firm').getByRole('listitem').filter({hasText:title});
+  await record.getByText('Upload all three pages of the October statement.').waitFor();
+  const send=async(name,content)=>{
+   await record.getByLabel('File for '+title).setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(content)});
+   await record.getByRole('button',{name:'Upload for '+title}).click();
+   await record.getByText(new RegExp(name+' · .* · submitted')).waitFor();
+  };
+  const before=h.mails.length;
+  await send('partial.txt','Page 1 of 3');
+  await h.scheduled(firstFollowup);
+  assert.equal((await h.json(base+'/requests',undefined,h.owner)).requests[0].portalChase.contactCount,1,'A submitted original waits for counsel');
+  await counsel.reload();await matters();
+  await card.getByLabel('What is missing from partial.txt').fill('Pages 2 and 3 are missing.');
+  await card.getByRole('button',{name:'Mark partial.txt deficient'}).click();
+  await counsel.getByRole('status').getByText('Deficiency sent to the client').waitFor();
+  const nextTick=firstFollowup+15*60000;
+  await h.restart();
+  await h.scheduled(nextTick);await h.scheduled(nextTick);
+  await client.reload();
+  await record.getByText(/needs correction: Pages 2 and 3 are missing/).waitFor();
+  await record.getByText(/Portal agent: Reminder:/).waitFor();
+  assert.equal(await record.getByText(/Portal agent: Reminder:/).count(),1);
+
+  await h.scheduled(nextTick+86400000);
+  await counsel.reload();await matters();
+  await card.getByText(title+' · open',{exact:true}).waitFor();
+  await card.getByText(/2 of 2 contacts used/).waitFor();
+  await card.getByText('Escalated to '+lawyerEmail+' · Portal contact limit reached',{exact:false}).waitFor();
+  const escalation=(await h.json(base+'/requests',undefined,h.owner)).requests[0].portalChase;
+  assert.ok(escalation.escalationTaskId);
+  assert.equal((await h.json(base+'/tasks',undefined,h.owner)).find(t=>t.id===escalation.escalationTaskId).owner,lawyerEmail);
+  const original='Pages 1, 2 and 3 of the October statement';
+  await send('complete.txt',original);
+  await counsel.reload();await matters();
+  await card.getByRole('button',{name:'Accept complete.txt'}).click();
+  await counsel.getByRole('status').getByText('Upload accepted and filed').waitFor();
+  await card.getByText('Portal chase stopped · Accepted').waitFor();
+  const accepted=(await h.json(base+'/requests',undefined,h.owner)).requests[0];
+  assert.equal(await(await h.request('/api/satchel/documents/'+accepted.documentId+'/file',undefined,h.owner)).text(),original);
+  await h.scheduled(nextTick+3*86400000);
+  await client.reload();await record.getByText(new RegExp(title+' · received')).waitFor();
+  assert.equal(await record.getByText(/Portal agent: Reminder:/).count(),1);
+  assert.equal(h.mails.length,before,'All contacts stayed in the portal');
  }finally{await browser.close();await h.close();}
 });

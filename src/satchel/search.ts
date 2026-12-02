@@ -29,7 +29,7 @@ export async function searchFirm(db:D1Database,actor:Actor,query:string,filters:
  const kinds=['Matters','Contacts','Notes','Tasks','Events','Documents','Email','Invoices','Payments'];
  const groups=new Map<string,Data[]>(kinds.map(k=>[k,[]]));
  const add=(kind:string,id:string,title:string,snippet:string,path:string,matterId:string|null,tab:string,extra:Data={})=>groups.get(kind)!.push({id,title,snippet:snippet.slice(0,300),path,matterId,tab,...extra});
- const matters=await rows(db,`SELECT m.*,f.case_number,f.court,f.custom FROM s_matters m LEFT JOIN s_matter_fields f ON f.matter_id=m.id WHERE ${matterScope('m.id')} ORDER BY m.matter_number,m.id`,actor.role,actor.email);
+ const matters=await rows(db,`SELECT m.*,f.case_number,f.court,f.custom,p.name AS practice_name FROM s_matters m LEFT JOIN s_matter_fields f ON f.matter_id=m.id LEFT JOIN s_practice_areas p ON p.code=m.practice_code WHERE ${matterScope('m.id')} ORDER BY m.matter_number,m.id`,actor.role,actor.email);
  if(!documentsOnly&&permitted(actor,'/contacts')){
   const state=await contactState(db,actor,q);
   for(const c of state.contacts){
@@ -41,7 +41,10 @@ export async function searchFirm(db:D1Database,actor:Actor,query:string,filters:
  for(const m of matters){
   if(matterId&&m.id!==matterId)continue;
   const base='/matters/'+m.id,fields=permitted(actor,base+'/fields')?m:{},context=[m.title,m.client,m.matter_number,fields.case_number??''].join(' · ');
-  if(!documentsOnly&&permitted(actor,base)&&matches(context,fields.court,fields.custom))add('Matters',m.id,m.matter_number+' · '+m.title,[m.client,fields.case_number].filter(Boolean).join(' · '),base,m.id,'Matters');
+  if(!documentsOnly&&permitted(actor,base)&&matches(context,fields.court,fields.custom,m.practice_code,m.practice_name)){
+   const snippet=[m.client,fields.case_number,m.practice_code,m.practice_name].filter(Boolean).join(' · ');
+   add('Matters',m.id,m.matter_number+' · '+m.title,snippet,base,m.id,'Matters');
+  }
   if(!documentsOnly&&permitted(actor,base+'/notes'))for(const n of (await rows(db,`SELECT n.* FROM s_matter_notes n WHERE n.matter_id=? AND ${readableNotes()} ORDER BY n.occurred_at DESC,n.id`,m.id,actor.email)).map(noteJson))if(matches(context,n.title,n.body))add('Notes',n.id,n.title,n.body,base+'/timeline',m.id,'Matters');
   if(!documentsOnly&&permitted(actor,base+'/tasks'))for(const t of await listTasks(db,actor,m.id))if(matches(context,t.title,t.evidence))add('Tasks',t.id,t.title,context+' · '+t.status,base+'/tasks',m.id,'Tasks');
   if(!documentsOnly&&permitted(actor,base+'/calendar')){

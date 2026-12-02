@@ -1,1 +1,1 @@
-{"cap":200,"scope":"Public-door integration flows; Base vendored test suites are not copied."}
+{"cap":200,"count":199,"shards":[39,17,13,27,24,22,33,24],"scope":"Public-door Node tests in the Satchel Verify shards. Verify also runs the site, email-link and Base agent-door checks separately."}

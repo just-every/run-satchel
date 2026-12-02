@@ -52,12 +52,21 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`INTAKE-004 INTAKE-005 
   const openingPanel=page.locator('section.panel',{has:page.getByRole('heading',{name:'Open a matter',exact:true})}),results=openingPanel.getByRole('region',{name:'Conflict search results',exact:true});
   await expect(results.getByRole('heading',{name:'1 possible matches',exact:true})).toBeVisible();await expect(results.getByText(`Searched ${searchedContacts} contacts across ${searchedIdentities} source identities. Closed years use ${conflict.timezone}.`,{exact:true})).toBeVisible();
   await expect(results.getByText('2 source identities grouped as one contact',{exact:true})).toBeVisible();await expect(results.getByText(new RegExp('Former client · client · Closed '+closedYear))).toBeVisible();
-  const clientContext=results.locator('p').filter({hasText:'Former client · client'});await clientContext.getByRole('button',{name:m1.matter_number+' · '+m1.title,exact:true}).click();
-  const register=page.locator('section.panel',{has:page.getByRole('heading',{name:'Matter register',exact:true})});await expect(register.getByRole('heading',{level:3,name:m1.title,exact:true})).toBeVisible();
+  const register=page.locator('section.panel',{has:page.getByRole('heading',{name:'Matter register',exact:true})});
+  const matterHeading=title=>register.getByRole('heading',{level:3,name:title,exact:true});
+  await register.getByRole('button',{name:new RegExp('^'+m2.matter_number+' · '+m2.title)}).click();
+  await matterHeading(m2.title).waitFor({state:'visible'});
+  const clientContext=results.locator('p').filter({hasText:'Former client · client'});
+  const [matterResponse]=await Promise.all([
+   page.waitForResponse(r=>new URL(r.url()).pathname===`/api/satchel/matters/${m1.id}`&&r.request().method()==='GET'),
+   clientContext.getByRole('button',{name:m1.matter_number+' · '+m1.title,exact:true}).click(),
+  ]);
+  assert.equal(matterResponse.status(),200);
+  await expect(matterHeading(m1.title)).toBeVisible();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
   if(process.env.SATCHEL_SCREENSHOTS)await capturePanel(page,openingPanel,process.env.SATCHEL_SCREENSHOTS,`${width}-conflicts-former-client`);
   const reviewed=form(page,'Open reviewed matter');await reviewed.getByLabel('Matter title',{exact:true}).fill('Summit follow-on counsel review');await reviewed.getByLabel('Review conclusion and any conflict clearance').fill('Partner reviewed the former insurer representation and cleared this follow-on engagement.');await reviewed.getByRole('checkbox').check();await reviewed.getByRole('button',{name:'Open reviewed matter',exact:true}).click();await notice(page,'Matter opened with recorded conflict review');
-  await expect(register.getByRole('heading',{level:3,name:'Summit follow-on counsel review',exact:true})).toBeVisible();
+  await matterHeading('Summit follow-on counsel review').waitFor({state:'visible'});
   const recorded=register.locator('details').filter({has:page.locator('summary').getByText('Recorded conflict search',{exact:true})});await recorded.locator('summary').first().click();
   const history=recorded.getByRole('region',{name:'Conflict search results',exact:true});await expect(history.getByText(`Searched ${searchedContacts} contacts across ${searchedIdentities} source identities. Closed years use ${conflict.timezone}.`,{exact:true})).toBeVisible();await expect(history.getByText(new RegExp('Former client · client · Closed '+closedYear))).toBeVisible();
   await history.locator('summary').getByText('Source identities and recorded match',{exact:true}).click();await expect(history.locator('pre')).toContainText(a.id);await expect(history.locator('pre')).toContainText(b.id);

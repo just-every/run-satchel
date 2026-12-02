@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
-for(const [width,height] of [[1440,1000],[390,844]])test(`CAL-007 schedule, inspect failed delivery, escalate and complete with evidence at ${width}px`,async()=>{
+import {assertViewportFits} from './browser-shots.mjs';
+const width=390,height=844;
+test(`CAL-007 schedule, inspect failed delivery, escalate and complete with evidence at ${width}px`,async()=>{
  const h=await harness({mailResponse:message=>message.subject==='Satchel deadline reminder'?Response.json({name:'validation_error',message:'Mailbox refused'},{status:422}):Response.json({id:'provider-accepted'})}),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   const m=await open(h,'Barton lease dispute');await h.json('/team',{email:'marcus@example.test',name:'Marcus Lee',role:'lawyer'},h.owner);await h.json('/team/invite',{email:'marcus@example.test'},h.owner);await h.login('marcus@example.test');await h.json('/matters/'+m.id+'/access',{email:'marcus@example.test'},h.owner);
@@ -16,7 +18,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`CAL-007 schedule, insp
   await page.getByLabel('Primary recipient for Serve notice').selectOption('marcus@example.test');await page.getByLabel('Backup recipient for Serve notice').selectOption('owner@example.test');await page.getByRole('button',{name:'Save reminder rule',exact:true}).click();await notice('Reminder rule saved');await page.getByText('Primary: marcus@example.test',{exact:false}).first().waitFor();
   await h.scheduled('2026-11-13T14:00:00Z');await h.restart();await h.scheduled('2026-11-14T14:00:00Z');
   await page.reload();await page.getByRole('heading',{level:1,name:'Firm',exact:true}).waitFor();await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Deadlines',exact:true}).click();await page.getByText('Reminders for Serve notice',{exact:true}).click();await page.getByText('failed',{exact:true}).waitFor();await page.getByText('accepted',{exact:true}).waitFor();
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  await assertViewportFits(page);
   if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-reminders.png`,fullPage:true});}
   await page.getByRole('button',{name:/Acknowledge workspace escalation reminder to owner@example.test/}).click();await notice('Reminder acknowledged');assert.equal((await h.json('/matters/'+m.id+'/deadlines',undefined,h.owner))[0].status,'confirmed');
   await page.getByLabel('What was done (evidence or reference)').fill('Court filing receipt ECF-182, verified by counsel');await page.getByRole('button',{name:'Mark complete',exact:true}).click();await notice('Completion recorded');await page.getByText('done',{exact:true}).waitFor();

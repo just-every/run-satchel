@@ -46,6 +46,7 @@ company's name and details is right.
 This is a runnable package-mode seed. The checkout pins RER in package.json.
 README.md covers a real owner installation, development, backup and deployment.
 Run `rer dev --stop` before builds or verification. `rer reset --yes` is destructive.
+For company adaptations, start with [the adaptation guide](docs/adapt-satchel.md).
 
 Keep product scope in ACCEPTANCE.md. Private handlers must check the native
 session, firm role and matter access themselves. Agents prepare only; people
@@ -58,7 +59,11 @@ no pin tests or mock application implementations. Build and deploy do not run
 tests. CI is the full wall. Never change package, project, Worker or D1 IDs.
 Do not commit private settings, local state, credentials, research or screenshots.
 Before public pushes, use Base's publication scan on the exact tree with zero
-findings and no added exclusions. Do not alter sibling repositories.
+findings and no added exclusions. Run the pinned scanner with
+`node node_modules/@runeditrun/rer/scripts/publish-check.mjs --repo CHECKOUT --ref HEAD`
+from the working checkout, passing a clean checkout of the commit to publish as
+`CHECKOUT`. The scanner needs Gitleaks 8.30.1 and uses the GitHub CLI to verify
+repository-link visibility. Do not alter sibling repositories.
 
 ## Contract projections and source lock
 

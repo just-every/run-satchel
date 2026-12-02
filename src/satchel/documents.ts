@@ -95,7 +95,7 @@ function duplicateIndex(documents:Data[],versions:Data[]) {
  return result;
 }
 
-export async function saveDocument(db: D1Database, actor: Actor, matterId: string, body: Data, resolving?: string) {
+export async function documentSaveWrites(db: D1Database, actor: Actor, matterId: string, body: Data, resolving?: string) {
  await matter(db, actor, matterId);
  const name = text(body.name, 'Filename', 240);
  insist(!/[\x00-\x1f\x7f/\\]/.test(name), 'Filename cannot contain paths or control characters');
@@ -132,6 +132,11 @@ export async function saveDocument(db: D1Database, actor: Actor, matterId: strin
  writes.push(audit(db, actor, existing ? 'document.save_received' : 'document.upload', documentId, JSON.stringify({ matterId, attemptId, baseRevision:baseRevision??null, sha256, size: bytes.length, source: 'original-upload', channel: actor.channel, resolving:resolving??null })));
  const integrityGuard = id();
  writes.push(stmt(db, `INSERT INTO s_guard(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM s_document_versions WHERE document_id=? AND sha256=? AND size=? AND content_base64=?) OR EXISTS(SELECT 1 FROM s_document_conflicts WHERE id=? AND sha256=? AND size=? AND content_base64=?) THEN 1 ELSE 0 END`, integrityGuard, documentId, sha256, bytes.length, body.contentBase64,attemptId,sha256,bytes.length,body.contentBase64), stmt(db, 'DELETE FROM s_guard WHERE id=?', integrityGuard));
+ return {documentId,attemptId,writes};
+}
+
+export async function saveDocument(db: D1Database, actor: Actor, matterId: string, body: Data, resolving?: string) {
+ const {documentId,attemptId,writes}=await documentSaveWrites(db,actor,matterId,body,resolving);
  await atomic(db, actor, writes);
  const document=(await listDocuments(db, actor, matterId)).find(d => d.id === documentId)!;
  const conflict=await stmt(db,'SELECT id FROM s_document_conflicts WHERE id=?',attemptId).first();

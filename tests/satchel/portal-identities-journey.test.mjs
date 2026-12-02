@@ -41,15 +41,43 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`CLIENT-001 the princip
   const invoiceLink=await coclient.getByLabel('Invoices').getByRole('link',{name:/^Download invoice /}).getAttribute('href');
   const invoicePdf=await coclient.request.get(h.origin+invoiceLink);assert.equal(invoicePdf.status(),200);assert.equal(invoicePdf.headers()['content-type'],'application/pdf','The co-client follows the issued-invoice link in their own session');
   if(process.env.SATCHEL_SCREENSHOTS)await coclient.getByLabel('Invoices').screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/portal-coclient-invoices-${width}.png`});
-  const second=await portal('second@example.test');await second.getByText('You are a co-client on this matter.').waitFor();await second.getByRole('link',{name:'Download Settlement release.txt'}).waitFor();assert.equal((await second.request.get(h.origin+url)).status(),200);await second.getByLabel('Invoices').getByRole('link',{name:/^Download invoice /}).waitFor();
+  const downloadLink=page=>page.getByRole('link',{name:'Download Settlement release.txt'}).getAttribute('href');
+  const second=await portal('second@example.test');await second.getByText('You are a co-client on this matter.').waitFor();assert.equal((await second.request.get(h.origin+await downloadLink(second))).status(),200);await second.getByLabel('Invoices').getByRole('link',{name:/^Download invoice /}).waitFor();
   const payer=await portal('payer@example.test');await payer.getByText('You can see this matter’s invoices.').waitFor();await payer.getByText('Issued invoices',{exact:true}).waitFor();assert.ok(!(await payer.locator('body').innerText()).includes(m.title),'The payer screen reveals no matter title');await payer.getByLabel('Invoices').getByRole('link',{name:/^Download invoice /}).waitFor();assert.equal(await payer.getByLabel('Shared updates').count(),0);assert.equal(await payer.getByLabel('Tasks and events').count(),0);assert.equal((await payer.request.get(h.origin+url)).status(),404,'The payer’s direct URL to the release is refused');
-  const delegate=await portal('deleg@example.test');await delegate.getByText('You are acting for a client on this matter.').waitFor();await delegate.getByRole('link',{name:'Download Settlement release.txt'}).waitFor();assert.equal((await delegate.request.get(h.origin+url)).status(),200);
+  const delegate=await portal('deleg@example.test');await delegate.getByText('You are acting for a client on this matter.').waitFor();
+  const oldDelegateUrl=await downloadLink(delegate);
+  assert.equal(await (await delegate.request.get(h.origin+oldDelegateUrl)).text(),'Release of all claims, v1.');
   for(const page of [coclient,second,payer,delegate]){assert.deepEqual(await iconOnly(page),[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);}
   if(process.env.SATCHEL_SCREENSHOTS){await payer.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/portal-payer-${width}.png`});await coclient.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/portal-coclient-${width}.png`});}
-  // Withdrawing the delegate closes the delegate's URL at once.
+  // The principal records and reviews the replacement before changing the delegate's access.
   await owner.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Team & safety',exact:true}).click();await sharing.getByLabel('Matter to share').selectOption(m.id);
-  await sharing.getByRole('article').filter({hasText:'deleg@example.test · Delegate'}).getByLabel('Reason for withdrawing from deleg@example.test').fill('Delegate no longer acts for the client');await sharing.getByRole('article').filter({hasText:'deleg@example.test · Delegate'}).getByRole('button',{name:'Withdraw',exact:true}).click();await owner.getByRole('status').getByText('Portal sharing withdrawn').waitFor();
-  assert.equal((await delegate.request.get(h.origin+url)).status(),404);assert.equal((await coclient.request.get(h.origin+url)).status(),200);
+  const delegateGrant=sharing.getByRole('article').filter({hasText:'deleg@example.test · Delegate'});
+  await delegateGrant.getByText('Replace delegate access',{exact:true}).click();
+  await delegateGrant.getByLabel('Client the delegate will act for').selectOption('cocl@example.test');
+  await delegateGrant.getByLabel('Reason for replacing access').fill('Confirmed authority to act for the co-client');
+  await delegateGrant.getByRole('button',{name:'Record for review'}).click();
+  const review=sharing.getByRole('region',{name:'Review replacement for deleg@example.test'});
+  await review.getByText('deleg@example.test will act for cocl@example.test.',{exact:true}).waitFor();
+  await review.getByText('Recorded reason Confirmed authority to act for the co-client',{exact:true}).waitFor();
+  await review.getByText(/immediately withdraws the current grant and invalidates its document links/).waitFor();
+  assert.equal((await delegate.request.get(h.origin+oldDelegateUrl)).status(),200);
+  assert.deepEqual(await iconOnly(owner),[]);
+  assert.equal(await owner.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  await review.getByRole('button',{name:'Grant replacement'}).click();
+  await owner.getByRole('status').getByText('Delegate access replaced').waitFor();
+  assert.equal((await delegate.request.get(h.origin+oldDelegateUrl)).status(),404);
+  await delegate.reload();
+  const successorUrl=await downloadLink(delegate);
+  assert.notEqual(successorUrl,oldDelegateUrl);
+  assert.equal(await (await delegate.request.get(h.origin+successorUrl)).text(),'Release of all claims, v1.');
+  assert.equal((await coclient.request.get(h.origin+url)).status(),200);
+
+  // Withdrawing the successor also closes its own link.
+  const successor=delegateGrant.filter({hasText:'Acts for cocl@example.test.'});
+  await successor.getByLabel('Reason for withdrawing from deleg@example.test').fill('Delegate no longer acts for the client');
+  await successor.getByRole('button',{name:'Withdraw',exact:true}).click();
+  await owner.getByRole('status').getByText('Portal sharing withdrawn').waitFor();
+  assert.equal((await delegate.request.get(h.origin+successorUrl)).status(),404);
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await h.close();}
 });

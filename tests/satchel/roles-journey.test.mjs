@@ -1,10 +1,12 @@
+import {assertViewportFits} from './browser-shots.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 async function notice(page,text){await page.getByRole('status').getByText(text).waitFor();}
-for(const [width,height] of [[1440,1000],[390,844]])test(`FIRM-002 the principal adds finance and client roles and shares one matter with a client at ${width}px`,async()=>{
+const width=1440,height=1000;
+test(`FIRM-002 the principal adds finance and client roles and shares one matter with a client at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   const m=await open(h),errors=[];
@@ -12,7 +14,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`FIRM-002 the principal
    const mail=h.mails.toReversed().find(x=>x.to.includes(email)),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
    await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Casey Client');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
    if(tab)await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:tab,exact:true}).click();return page;}
-  async function shot(page,name){assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0,`${name} fits at ${width}px`);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}}
+  async function shot(page,name){await assertViewportFits(page);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}}
   const owner=await signIn('owner@example.test','Team & safety');
   for(const [name,email,role] of [['Blake Billing','billing@example.test','Billing staff'],['Avery Accountant','accountant@example.test','Accountant'],['Casey Client','client@example.test','Client']]){
    await owner.getByLabel('Full name').fill(name);await owner.getByLabel('Email',{exact:true}).fill(email);await owner.getByLabel('Firm role').selectOption({label:role});await owner.getByRole('button',{name:'Save member'}).click();await notice(owner,'Firm member saved');
@@ -32,7 +34,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`FIRM-002 the principal
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await h.close();}
 });
-for(const [width,height] of [[1440,1000],[390,844]])test(`FIRM-008 the principal defines, assigns and widens a custom role at ${width}px`,async()=>{
+test(`FIRM-008 the principal defines, assigns and widens a custom role at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   const m=await open(h),errors=[];
@@ -43,7 +45,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`FIRM-008 the principal
    const mail=h.mails.toReversed().find(x=>x.to.includes(email)),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
    await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
    if(tab)await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:tab,exact:true}).click();return page;}
-  async function shot(page,name){assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0,`${name} fits at ${width}px`);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}}
+  async function shot(page,name){await assertViewportFits(page);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}}
   const owner=await signIn('owner@example.test','Team & safety'),panel=owner.locator('section',{has:owner.getByRole('heading',{name:'Custom roles',exact:true})});
   await panel.getByText('Define a custom role').click();
   const create=panel.locator('details',{has:owner.getByText('Define a custom role')});

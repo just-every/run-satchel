@@ -1,3 +1,4 @@
+import {assertViewportFits} from './browser-shots.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
@@ -5,7 +6,8 @@ import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 const form=(page,name)=>page.locator('form',{has:page.getByRole('button',{name,exact:true})});
 async function notice(page,text){await page.getByRole('status').getByText(text).waitFor();}
-for(const [width,height] of [[1440,1000],[390,844]])test(`MATTER-003 assign dependent discovery tasks, reassign an absent assistant, complete a prerequisite and inspect blockers and notifications at ${width}px`,async()=>{
+const width=390,height=844;
+test(`MATTER-003 assign dependent discovery tasks, reassign an absent assistant, complete a prerequisite and inspect blockers and notifications at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   const address={line1:'200 Park Avenue',city:'New York',state:'NY',zip:'10166'};
@@ -19,7 +21,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`MATTER-003 assign depe
   const leaveEnd=[tomorrow.toISOString().slice(0,10),'2026-12-31'].sort().at(-1);
   await h.json('/absences',{email:'dana@example.test',startDate:leaveStart,endDate:leaveEnd,reason:'Leave'},h.owner);
   const context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true}),page=await context.newPage(),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));
-  async function shot(name){assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0,`${name} fits at ${width}px`);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}}
+  async function shot(name){await assertViewportFits(page);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}}
   await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
   await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}

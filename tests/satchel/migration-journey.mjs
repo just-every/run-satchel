@@ -1,11 +1,45 @@
 import {smokeballFixture} from './smokeball-migration-flow.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {setupMove,csvRows} from './migration-fixture.mjs';
+import {setupMove,csvRows,clioTrustControls} from './migration-fixture.mjs';
 import {designate} from './trust-fixture.mjs';
 import {invoiceTemplate,setupInvoicePayers} from './invoice-delivery-fixture.mjs';
 const form=(scope,name)=>scope.locator('form',{has:(typeof scope.page==='function'?scope.page():scope).getByRole('button',{name,exact:true})});
 const tab=async(page,name)=>{await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{level:1,name,exact:true}).waitFor();};
+
+export async function provePracticePantherMoveInUi(h, page, shot) {
+  await tab(page, 'Move in');
+  const source = page.getByRole('combobox', { name: 'Matter CSV source', exact: true });
+  await source.selectOption('practicepanther');
+  const panel = page.locator('section.panel').filter({ has: page.getByRole('heading', { name: 'PracticePanther matters', exact: true }) });
+  const fixture = await readFile(new URL('../../fixtures/practicepanther-matters.csv', import.meta.url));
+  await panel.getByLabel('Matters CSV', { exact: true }).setInputFiles({ name: 'practicepanther-matters.csv', mimeType: 'text/csv', buffer: fixture });
+  await panel.getByRole('button', { name: 'Preview matters', exact: true }).click();
+  await panel.getByText('0 already imported · 12 pending · 18 source rows', { exact: true }).waitFor();
+  await panel.getByText('Columns retained in provenance only: Closed Date, Matter Tags', { exact: true }).waitFor();
+  await panel.getByText(/Source close date 2025-01-14 \(retained in provenance\)/).waitFor();
+  await panel.getByRole('alert').filter({ hasText: 'Close' }).first().waitFor();
+  assert.equal(await panel.getByRole('button', { name: 'Search conflicts for PP-0056', exact: true }).count(), 0);
+  await shot('practicepanther-preview');
+  await panel.getByLabel('Adverse party for PP-0041', { exact: true }).fill('Bell Orchard Holdings');
+  await panel.getByRole('button', { name: 'Search conflicts for PP-0041', exact: true }).click();
+  const review = form(panel, 'Import reviewed matter PP-0041');
+  await review.getByLabel('Conflict conclusion and any clearance', { exact: true }).fill('Principal reviewed the source and completed the conflict review.');
+  await review.getByRole('checkbox').check();
+  await review.getByRole('button', { name: 'Import reviewed matter PP-0041', exact: true }).click();
+  await panel.getByText('1 already imported · 11 pending · 18 source rows', { exact: true }).waitFor();
+  await source.selectOption('clio');
+  const item = page.locator('article.record').filter({ has: page.getByText('practicepanther-matters.csv', { exact: true }) });
+  await item.getByRole('button', { name: 'Resume from original CSV', exact: true }).click();
+  await page.getByRole('status').getByText('Original CSV loaded.', { exact: false }).waitFor();
+  assert.equal(await source.inputValue(), 'practicepanther');
+  await panel.getByRole('button', { name: 'Verify existing import', exact: true }).click();
+  await page.getByRole('status').getByText('Existing matter retained', { exact: false }).waitFor();
+  const imported = (await h.json('/state', undefined, h.owner)).matters.filter(matter => matter.matter_number === 'PP-0041');
+  assert.equal(imported.length, 1);
+  assert.equal(imported[0].client, 'Mélo & Sons, LLC');
+}
+
 export async function proveWholeFirmMoveInUi(h,page,shot){
  const p=await setupMove(h),original=structuredClone(p.files.find(f=>f.id==='original-2'));p.files=p.files.filter(f=>f.id!=='original-2');await designate(h);
  await tab(page,'Move in');
@@ -35,10 +69,29 @@ export async function proveWholeFirmMoveInUi(h,page,shot){
  const job=(await h.json('/migration',undefined,h.owner)).jobs.find(j=>j.account===p.account);
  const delta=structuredClone(repaired);delta.phase='delta';delta.previousFingerprint=job.fingerprint;delta.files=[];delta.counts.notes=2;
  for(const kind of Object.keys(delta.datasets))delta.datasets[kind]=delta.datasets[kind].split('\r\n')[0]+'\r\n';
+ delta.trustControls=clioTrustControls(p.trustAccountId,1250);
  delta.datasets.notes=csvRows(['id','matter_id','title','body','occurred_at','visibility','staff_id'],[['note-2','matter-2','Final delta note','Last source change','2020-04-03T12:00:00.000Z','team','staff-1']]);
- await panel.getByLabel('Package contents',{exact:true}).fill(JSON.stringify(delta));await preview();await panel.getByRole('button',{name:'Commit reviewed package',exact:true}).click();await panel.getByText('applying · 0 of 1 records',{exact:true}).waitFor();await apply(1);
+ await panel.getByLabel('Package contents',{exact:true}).fill(JSON.stringify(delta));await preview();
+ await panel.getByText('Uploaded Clio trust controls (2)',{exact:true}).click();
+ const uploaded=panel.getByRole('table',{name:'Uploaded Clio trust controls'});
+ await uploaded.getByRole('row',{name:/client-1.*matter-1.*Final Clio trust report page 1/}).getByRole('cell',{name:'$1,512.51',exact:true}).waitFor();
+ await panel.getByRole('button',{name:'Commit reviewed package',exact:true}).click();await panel.getByText('applying · 0 of 1 records',{exact:true}).waitFor();await apply(1);
  await panel.getByRole('button',{name:'Reconcile whole firm move',exact:true}).click();
  const reconciliation=panel.getByRole('region',{name:'Move reconciliation'});await reconciliation.getByRole('cell',{name:'$4,500.04',exact:true}).first().waitFor();
+ const trust=reconciliation.getByRole('table',{name:'Clio trust by client, matter and bank account'});
+ await trust.getByRole('row',{name:/client-1.*2020-C1.*Final Clio trust report page 1/}).getByRole('cell',{name:'-$12.50',exact:true}).waitFor();
+ await trust.getByRole('row',{name:/client-2.*2020-C2.*Final Clio trust report page 2/}).getByRole('cell',{name:'+$12.50',exact:true}).waitFor();
+ assert.equal(await reconciliation.getByRole('alert').count(),2);
+ assert.equal(await panel.getByRole('button',{name:'Sign reconciled cutover',exact:true}).count(),0);
+ await shot('migration-trust-differences');
+ const mismatched=(await h.json('/migration',undefined,h.owner)).jobs.find(j=>j.account===p.account);
+ delta.previousFingerprint=mismatched.fingerprint;
+ delta.datasets.notes=delta.datasets.notes.split('\r\n')[0]+'\r\n';
+ delta.trustControls=clioTrustControls(p.trustAccountId,0,'Corrected Clio trust report');
+ await panel.getByLabel('Prepared migration package',{exact:true}).setInputFiles({name:'synthetic-satchel-corrected.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(delta))});
+ await preview();await panel.getByRole('button',{name:'Commit reviewed package',exact:true}).click();await panel.getByText('completed · 0 of 0 records',{exact:true}).waitFor();
+ await panel.getByRole('button',{name:'Reconcile whole firm move',exact:true}).click();
+ await trust.getByRole('cell',{name:/^Corrected Clio trust report page 1\s+CSV line 2$/}).waitFor();
  assert.equal(await reconciliation.getByRole('alert').count(),0);
  const sign=form(panel,'Sign reconciled cutover');await sign.getByLabel('Signed reconciliation declaration',{exact:true}).fill('Principal signs the reviewed final source inventory, originals and cent balances.');await sign.getByLabel('Source counts, originals and balances match after the final delta.',{exact:true}).check();await sign.getByRole('button',{name:'Sign reconciled cutover',exact:true}).click();await panel.getByText(/^Cutover signed ·/).waitFor();await shot('migration-cutover');
  await tab(page,'Matters');await page.getByLabel('Find a matter').fill('2020-C1');await page.getByRole('button',{name:/2020-C1 · Source active advice/}).click();

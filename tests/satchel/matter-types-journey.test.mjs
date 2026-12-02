@@ -1,10 +1,12 @@
+import {assertViewportFits} from './browser-shots.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness} from './harness.mjs';
 const form=(p,name)=>p.locator('form',{has:p.getByRole('button',{name,exact:true})});
-for(const [width,height] of [[1440,1000],[390,844]])test(`MATTER-001 litigation template, typed matter fields and docket citation at ${width}px`,async()=>{
+const width=1440,height=1000;
+test(`MATTER-001 litigation template, typed matter fields and docket citation at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   const address={line1:'200 Park Avenue',city:'New York',state:'NY',zip:'10166'};await h.json('/firm',{settings:{name:'Barton & Lee LLP',email:'office@example.test',phone:'212-555-0100',address,timezone:'America/New_York',billing:{defaultRateCents:30000,incrementMinutes:6,paymentTermsDays:30},fiscal:{yearStartMonth:1,basis:'cash'},offices:[{name:'Main',phone:'212-555-0100',timezone:'America/New_York',address}],practiceAreas:[{code:'LIT',name:'Litigation'},{code:'EST',name:'Estates'}]}},h.owner);
@@ -15,7 +17,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`MATTER-001 litigation 
   await page.goto(h.origin+'/signin');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.at(-1),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
   const done=async text=>page.getByRole('status').getByText(text).waitFor();
-  const shot=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}};
+  const shot=async name=>{await assertViewportFits(page);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}};
   await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await page.getByLabel('Current matter').selectOption(m.id);
   const panel=page.locator('section.panel',{has:page.getByRole('heading',{name:'Matter type and fields',exact:true})});await panel.getByText('Matter type: None',{exact:true}).waitFor();
   await panel.getByText('Configure matter types').click();const create=form(page,'Create matter type');

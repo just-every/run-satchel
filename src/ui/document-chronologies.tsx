@@ -35,7 +35,7 @@ export function DocumentChronologies({matterId,actor,run,tick}:{matterId:string;
     <Field label="Flag record intervals longer than (days)" name="gapDays" type="number" value={30}/>
    </Form></details>
   </>}
-  {(state?.chronologies??[]).map((c:Row)=><article className="record" key={c.id}><h3>Chronology · {c.status}</h3><p className="document-hash">Source snapshot SHA-256 {c.sha256}</p>
+  {(state?.chronologies??[]).map((c:Row)=><article className="record" key={c.id} id={'chronology-'+c.id} tabIndex={-1}><h3>Chronology · {c.status}</h3><p className="document-hash">Source snapshot SHA-256 {c.sha256}</p>
    <p>{c.snapshot.notice}</p><p>Gross bills: {dollars(c.snapshot.grossTotalCents)} · Packet reported total: {dollars(c.snapshot.reportedTotalCents)} · Unreviewed difference: {dollars(c.snapshot.unreviewedDifferenceCents)}</p>
    {c.snapshot.entries.toSorted((a:Row,b:Row)=>a.date.localeCompare(b.date)||a.provider.localeCompare(b.provider)||a.index-b.index).map((entry:Row)=><div key={entry.index}><strong>Record {entry.index+1}: {entry.provider} · {entry.date}</strong><p>{entry.treatment}{entry.kind==='bill'?' · '+dollars(entry.chargeCents):''}</p><a href={'/api/satchel/documents/'+entry.documentId+'/file?version='+entry.version+'#page='+entry.page}>Source {entry.sourceName}, version {entry.version}, page {entry.page}</a></div>)}
    {c.snapshot.extraction?.sources?.flatMap((source:Row)=>source.reportedTotals.map((total:Row,index:number)=><p key={source.documentId+':'+source.version+':'+index}>Source total: {dollars(total.amountCents)} · {source.sourceName}, page {total.page}</p>))}

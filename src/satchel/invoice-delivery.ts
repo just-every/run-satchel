@@ -1,10 +1,30 @@
 import {atomic,audit,digest,human,id,insist,matter,need,now,rows,stmt,text,type Actor,type Data} from './model';
 import {accessGuard,guard} from './trust-guards';
-import {invoicePdf} from './invoice-pdf';
+import {invoicePdf,type InvoiceBranding} from './invoice-pdf';
 import {buildInvoiceBranding,priorInvoiceBalance} from './invoice-templates';
-import {auditDeliveryRead,deliveryAccess,deliveryFences,invoiceRecipient,invoiceStaff,invoiceReaders} from './invoice-delivery-access';
+import {auditDeliveryRead,deliveryAccess,deliveryFences,invoiceRecipient,invoiceStaff,invoiceReaders,invoicePayerSql} from './invoice-delivery-access';
 import {matterScope} from './matter-scope';
 import {portalAccess} from './portal';
+import {invoiceSplit,type PayerShare} from './invoice-splits';
+
+async function deliveryWrites(db:D1Database,actor:Actor,bill:Data,d:Data,snapshot:Data,branding:InvoiceBranding,pdf:Uint8Array,at:string){
+ const hash=await digest(pdf);
+ return {hash,writes:[
+  stmt(db,'INSERT INTO s_invoice_deliveries VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',d.id,bill.id,branding.templateId,d.recipient,branding.payerName,branding.dueDate,JSON.stringify({number:bill.number,invoice:snapshot,branding}),bill.issue_digest,encodePdf(pdf),hash,actor.email,at),
+  audit(db,actor,'invoice.portal_delivered',d.id,JSON.stringify({billId:bill.id,templateId:branding.templateId,pdfDigest:hash,recipient:d.recipient,reviewedIssueDigest:bill.issue_digest}),{matterId:bill.matter_id}),
+ ]};
+}
+async function payerDelivery(db:D1Database,actor:Actor,bill:Data,d:Data,share:PayerShare,branding:InvoiceBranding,at:string){
+ const invoice={totalCents:share.cents,lines:[],payerShare:true};
+ const payerBranding={...branding,payerName:share.name,priorBalanceCents:null,trustBalanceCents:null};
+ return deliveryWrites(db,actor,bill,d,invoice,payerBranding,await invoicePdf({...bill,snapshot:invoice},bill.number,bill.issued_at,payerBranding),at);
+}
+export async function issuePayerDelivery(db:D1Database,actor:Actor,bill:Data,share:PayerShare,branding:InvoiceBranding){
+ const d={id:id(),bill_id:bill.id,matter_id:bill.matter_id,recipient:share.recipient,issue_digest:bill.issue_digest};
+ const revision=await invoiceRecipient(db,actor,d);
+ const {writes}=await payerDelivery(db,actor,bill,d,share,branding,bill.issued_at);
+ return [...deliveryFences(db,actor,d,revision),...writes];
+}
 
 export const encodePdf=(bytes:Uint8Array)=>{let binary='';for(const b of bytes)binary+=String.fromCharCode(b);return btoa(binary);};
 export async function pdfResponse(base64:string,expected:string,filename:string){
@@ -17,12 +37,20 @@ export async function prepareInvoiceDelivery(db:D1Database,actor:Actor,billId:st
  const recipient=text(b.recipient,'Payer portal email',254).toLowerCase(),payerName=text(b.payerName,'Payer name',300),templateId=text(b.templateId,'Approved invoice template',100);
  const d:Data={id:id(),bill_id:bill.id,matter_id:bill.matter_id,recipient,issue_digest:bill.issue_digest};const revision=await invoiceRecipient(db,actor,d);
  const snapshot=JSON.parse(bill.tax_snapshot??bill.snapshot);insist(await digest(JSON.stringify(snapshot))===bill.issue_snapshot_digest&&await digest(bill.artifact)===bill.issue_approved_digest,'Reviewed invoice no longer matches the immutable issue',409);
- const prior=await priorInvoiceBalance(db,bill,templateId);
+ const split=await invoiceSplit(db,billId),share=split?.shares.find(p=>p.recipient===recipient),at=now();
+ const prior=share?{cents:null,guards:[]}:await priorInvoiceBalance(db,bill,templateId);
+ if(share){
+  const branding=(await buildInvoiceBranding(db,{...bill,snapshot},origin,templateId,share.name,actor,null,true))!;
+  const {hash,writes}=await payerDelivery(db,actor,bill,d,share,branding,at);
+  await atomic(db,actor,[guard(db,'NOT EXISTS(SELECT 1 FROM s_invoice_template_retirements WHERE template_id=?)',templateId),...deliveryFences(db,actor,d,revision),...writes]);
+  return {id:d.id,billId:bill.id,pdfDigest:hash,paymentUrl:branding.paymentUrl,dueDate:branding.dueDate};
+ }
  const branding=(await buildInvoiceBranding(db,{...bill,snapshot},origin,templateId,payerName,actor,prior.cents))!;
- const pdf=snapshot.imported?Uint8Array.from(atob(bill.issue_pdf_base64),c=>c.charCodeAt(0)):await invoicePdf({...bill,snapshot},bill.number,bill.issued_at,branding),hash=await digest(pdf),at=now();
+ const pdf=snapshot.imported?Uint8Array.from(atob(bill.issue_pdf_base64),c=>c.charCodeAt(0)):await invoicePdf({...bill,snapshot},bill.number,bill.issued_at,branding);
+ const {hash,writes}=await deliveryWrites(db,actor,bill,d,snapshot,branding,pdf,at);
  if(snapshot.imported)insist(hash===bill.issue_digest,'Historic invoice original failed its integrity check',503);
  // Delivery freezes the exact issue's reviewed data under an approved template. The issued original is untouched.
- await atomic(db,actor,[...prior.guards,guard(db,'NOT EXISTS(SELECT 1 FROM s_invoice_template_retirements WHERE template_id=?)',templateId),...deliveryFences(db,actor,d,revision),stmt(db,'INSERT INTO s_invoice_deliveries VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',d.id,bill.id,templateId,recipient,payerName,branding.dueDate,JSON.stringify({number:bill.number,invoice:snapshot,branding}),bill.issue_digest,encodePdf(pdf),hash,actor.email,at),audit(db,actor,'invoice.portal_delivered',d.id,JSON.stringify({billId:bill.id,templateId,pdfDigest:hash,recipient,reviewedIssueDigest:bill.issue_digest}),{matterId:bill.matter_id})]);
+ await atomic(db,actor,[...prior.guards,guard(db,'NOT EXISTS(SELECT 1 FROM s_invoice_template_retirements WHERE template_id=?)',templateId),...deliveryFences(db,actor,d,revision),...writes]);
  return {id:d.id,billId:bill.id,pdfDigest:hash,paymentUrl:branding.paymentUrl,dueDate:branding.dueDate};
 }
 async function deliveryJson(db:D1Database,d:Data){
@@ -37,7 +65,7 @@ export async function invoiceDeliveryState(db:D1Database,actor:Actor,matterId:st
 }
 export async function deliveredInvoice(db:D1Database,billId:string,actor:Actor){
  human(actor);const bill=await stmt(db,'SELECT matter_id FROM s_bills WHERE id=?',billId).first<Data>();insist(bill,'Invoice not found',404);
- if(actor.role==='client')insist((await stmt(db,`SELECT ${portalAccess('?',invoiceReaders)} ok`,actor.email,bill.matter_id).first<Data>())?.ok,'Invoice not found',404);else{invoiceStaff(actor);await matter(db,actor,bill.matter_id);}
+ if(actor.role==='client')insist((await stmt(db,`SELECT 1 WHERE ${portalAccess('?',invoiceReaders)} AND ${invoicePayerSql('?')}`,actor.email,bill.matter_id,billId,billId,actor.email).first()),'Invoice not found',404);else{invoiceStaff(actor);await matter(db,actor,bill.matter_id);}
  const d=await stmt(db,`SELECT * FROM s_invoice_deliveries WHERE bill_id=? ${actor.role==='client'?'AND recipient=?':''} ORDER BY created_at DESC,id DESC LIMIT 1`,billId,...(actor.role==='client'?[actor.email]:[])).first<Data>();
  return d?{id:d.id,pdfUrl:'/api/satchel/invoice-deliveries/'+d.id+'/pdf',pdfDigest:d.pdf_digest,payerName:d.payer_name,dueDate:d.due_date}:null;
 }

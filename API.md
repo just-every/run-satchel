@@ -22,7 +22,7 @@ empty aggregate context and cannot prepare work.
 | `POST /api/satchel/agent/prepare-deadline` | `{matterId,title,date,timezone,source,documentId?,version?}` |
 | `POST /api/satchel/agent/jobs` | `{action,requestKey,dueAt,payload}` reserves one scheduled preparation; the same identity and request returns the same job |
 
-`action` is an explicitly delegated `prepare-matter`, `prepare-bill` or
+`action` for scheduled work is an explicitly delegated `prepare-matter`, `prepare-bill` or
 `prepare-deadline`. `dueAt` is an ISO instant before delegation expiry. A
 document-bound preparation uses its selected version; another version is
 refused. Uploaded text and caller-supplied authority fields never expand scope.
@@ -50,11 +50,21 @@ Recipients are restricted to the key sponsor, and escalations are retained for
 the approving principal. Agreement, delegation, source and outcome provenance
 is retained in the append-only action audit. Keys are excluded from archives.
 
-A preparation returns `{id,kind,status:'pending',payload}`. It does not open a
+A matter, bill or deadline preparation returns `{id,kind,status:'pending',payload}`. It does not open a
 matter, reserve bill sources or activate a deadline. The person opens
 **Preparations**, reviews it and approves or declines. The server records their
 identity, decision time and result ID in the same transaction as acceptance.
 Agent credentials cannot reach human approval, export, import, backup or erasure.
+
+Settlement demands use `/mcp` and the `prepare-demand` delegation action.
+`satchel.demand.read_source` takes `{delegationId,matterId,source:{documentId,version,page}}`
+and returns the exact delegated page text, marked untrusted. `satchel.demand.prepare`
+takes `{delegationId,idempotency_key,payload:{matterId,amountCents,claims:[{text,source?}]}}`
+and returns the draft ID, revision ID, revision hash and review flags. Satchel
+flags uncited text and text absent from a cited page. A lawyer or principal can
+revise the draft in **Documents → Settlement demands**, then approve the current
+exact revision after resolving unsupported claims and acknowledging missing legal
+authority. Approval records an internal decision in Satchel.
 
 Human routes are under `/api/satchel`: `state`, `conflicts`, `matters`,
 `matters/:id/access`, `matters/:id/entries`, `matters/:id/bills`,
@@ -64,6 +74,12 @@ Human routes are under `/api/satchel`: `state`, `conflicts`, `matters`,
 `proposals/:id/decide`, `team`, `team/invite`, `keys`, `keys/:id/revoke`,
 `import`, `import/:op`, `backup`, `restore`, `documents/:id/erase`.
 GET reads; POST mutates except bill exports, whose GET records export history.
+`POST /matters` accepts `practiceCode` from the current firm settings. The code is
+required when the matter number pattern uses `{practice}`. The matter in
+`GET /state` includes `practice_code`. `GET /search?q=…` matches visible matters
+by practice code or name. `GET /reports/export?dashboard=status&practice=CODE`
+exports permitted Case status rows as CSV with a `practiceCode` column and records
+the export in the audit history.
 `POST /matters/:id/entries` takes `kind`, `date`, `description` and either `minutes` (with an optional
 `rateCents`, `utbmsTask`, `utbmsActivity` and `billable`) or `amountCents`. An explicit `rateCents` is
 recorded exactly as entered; without one the TIME-003 fee agreement prices the work and the entry
@@ -356,12 +372,34 @@ with actor and time; merged identities keep their separate instructions. This
 records communication instructions without granting consent, representative
 authority, automatic translation or a new recipient.
 
+### USD invoice payer shares
+
+In Billing, open **Split invoice between client and insurer** on an approved
+invoice. Use a client and an insurer linked to the matter with current portal
+access. Review their agreement, approve the shares, then issue using an approved
+invoice template. Issue retains the original for staff and publishes a PDF for
+each payer under the same invoice number. Payers can see their own amount, paid
+amount and balance in the portal. Billing staff can record each payer’s receipt
+from **Approved payer shares** and open its retained history to record a return.
+
+`GET /api/satchel/bills/:id/payer-split` returns the approved split and current
+payer balances to authorized staff. `POST` requires the exact approved
+`revision`, `clientEmail`, `insurerEmail`, `mode`, `clientShare`,
+`insurerShare`, an agreement `reference`, and `approve: true`. Fixed shares
+are positive integer cents that sum to the tax-reviewed invoice total.
+Percentage shares are positive integer basis points that sum to 10,000.
+The Billing form accepts percentages with up to two decimal places. Satchel
+rounds the client’s amount half up and gives the insurer the remaining
+cents. Both amounts must be positive. The approval is immutable. Split
+invoices use payer-specific offline operating receipts.
+
 ### Offline operating receipts
 
 These native commands record received funds; they move no money and initiate no
 provider call. Active human principals and billing staff need current billing
 write permission, full bank transaction permission and access to every included matter.
-Payer identity is the exact native client name. A hidden allocation suppresses
+Use the exact native client name for ordinary invoices and the approved payer’s
+portal email for split invoices. A hidden allocation suppresses
 the entire receipt, its history and residual credit. Agents cannot post receipts.
 
 `POST /api/satchel/offline-payments` accepts `requestKey`, `payer`, `method`
@@ -370,8 +408,10 @@ the entire receipt, its history and residual credit. Agents cannot post receipts
 cannot precede receipt. Select `oldestFirst: true` or explicit `allocations`
 containing `billId` and integer `cents`. Oldest first uses invoice work date,
 creation time and ID. Only live approved original invoices qualify. Allocations
-cannot exceed the unreserved invoice balance; excess receipt becomes unapplied
-credit. Trust account selection and trust purpose are refused: use TRUST-002.
+cannot exceed the unreserved invoice balance or the selected payer’s share.
+Excess receipt becomes unapplied credit for that payer. If a client name matches
+a split payer’s email, choose explicit allocations for one payer. Trust account
+selection and trust purpose are refused: use TRUST-002.
 No bank statement clearance or trust tax split is inferred from this record.
 
 `GET /api/satchel/offline-payments/:id` returns receipt, retained actions,

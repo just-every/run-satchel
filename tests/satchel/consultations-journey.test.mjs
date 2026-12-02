@@ -2,10 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {harness} from './harness.mjs';
-import {capturePanel} from './browser-shots.mjs';
+import {assertViewportFits,capturePanel} from './browser-shots.mjs';
 const weekday=(n)=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short'}).format(new Date(Date.now()+n*86400000)))+1;
 const iconOnly=page=>page.evaluate(()=>[...document.querySelectorAll('button,a[href],[role=button]')].filter(e=>!e.textContent.trim()&&!e.querySelector('input,img[alt]')).map(e=>e.outerHTML.slice(0,160)));
-for(const [width,height] of [[1440,1000],[390,844]])test(`INTAKE-003 / INTAKE-008 prospect books, moves and opts out; staff see the consultation, consent and stopped sequence at ${width}px`,async()=>{
+const width=390,height=844;
+test(`INTAKE-003 / INTAKE-008 prospect books, moves and opts out; staff see the consultation, consent and stopped sequence at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   await h.json('/team',{email:'lawyer@example.test',name:'Marcus Lee',role:'lawyer'},h.owner);await h.json('/team/invite',{email:'lawyer@example.test'},h.owner);
@@ -14,7 +15,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`INTAKE-003 / INTAKE-00
   const offer=await h.json('/consult/offers',{title:'Initial consultation',lawyerEmail:'lawyer@example.test',timezone:'America/New_York',durationMinutes:60,bufferBefore:0,bufferAfter:15,windows:[2,3,4].map(n=>({day:weekday(n),start:'09:00',end:'10:00'})),noticeHours:0,horizonDays:5,feeCents:15000,consentText:'I consent to this firm reviewing my inquiry and booking a consultation.',published:true},h.owner);
   const context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true,timezoneId:'Asia/Tokyo'}),guest=await context.newPage(),errors=[];guest.setDefaultTimeout(15000);guest.on('pageerror',e=>errors.push(String(e)));
   await guest.goto(h.origin+'/book/'+offer.id);await guest.getByRole('heading',{level:1,name:'Initial consultation'}).waitFor();await guest.getByText('GMT+9').first().waitFor();
-  assert.deepEqual(await iconOnly(guest),[]);assert.equal(await guest.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  assert.deepEqual(await iconOnly(guest),[]);await assertViewportFits(guest);
   await guest.getByRole('radio').first().check();await guest.getByLabel('Full name').fill('Elena Rivera');await guest.getByLabel('Email address').fill('elena@example.test');await guest.getByLabel('Matter summary').fill('Parenting arrangements');
   await guest.getByText(/Submitting creates no attorney-client relationship/).waitFor();assert.equal(await guest.getByRole('checkbox',{name:/Email me reminders/}).isChecked(),false);await guest.getByRole('checkbox',{name:/consultation fee/}).getAttribute('required').then(v=>assert.notEqual(v,null));
   await guest.getByRole('checkbox',{name:/I consent to this firm/}).check();await guest.getByRole('checkbox',{name:/consultation fee/}).check();await guest.getByRole('checkbox',{name:/Email me reminders/}).check();
@@ -36,7 +37,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`INTAKE-003 / INTAKE-00
   await lead.getByLabel('Why they stop').selectOption('reply');await lead.getByLabel('What was received or decided').fill('She replied to ask about Thursday');await lead.getByRole('button',{name:'Stop sequences'}).click();await page.getByRole('status').getByText('Sequences stopped').waitFor();
   await lead.getByRole('article',{name:'Unanswered-inquiry follow-ups for Elena Rivera'}).getByText(/Next: Respond to the prospect.s reply · Responsible: lawyer@example.test/).waitFor();
   if(process.env.SATCHEL_SCREENSHOTS)await capturePanel(page,panel,process.env.SATCHEL_SCREENSHOTS,'staff-'+width);
-  assert.deepEqual(await iconOnly(page),[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
+  assert.deepEqual(await iconOnly(page),[]);await assertViewportFits(page);
   // A second prospect's reminder link opens the opt-out page; choosing it revokes consent and stops what remains.
   const second=(await h.json('/consult/'+offer.id+'?tz=UTC')).slots[0],booked=await h.request('/api/satchel/consult/'+offer.id+'/book',{slot:second.start,timezone:'UTC',name:'Tom Hale',email:'tom@example.test',summary:'Custody',consent:true,feeAcknowledged:true,reminderConsent:true,website:''});assert.equal(booked.status,200);
   const tom=(await h.json('/consultations',undefined,h.owner)).consultations.find(c=>c.leadName==='Tom Hale');

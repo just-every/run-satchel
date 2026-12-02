@@ -104,4 +104,7 @@ export async function publishChronology(db:D1Database,actor:Actor,chronologyId:s
   audit(db,actor,'chronology.published',row.id,JSON.stringify({sha256:row.sha256,reconciledTotalCents,differenceCents:review.differenceCents}),{matterId:row.matter_id})]);
  return {id:row.id,status:'published',review};
 }
-export function eraseChronologies(db:D1Database,documentId:string){return [stmt(db,"UPDATE s_document_chronologies SET snapshot=NULL,review=NULL,status='erased' WHERE id IN (SELECT chronology_id FROM s_chronology_sources WHERE document_id=?)",documentId)];}
+export function eraseChronologies(db:D1Database,documentId:string){return [
+ stmt(db,"DELETE FROM s_overnight_recommendations WHERE kind IN ('treatment','billing','bill-total') AND source_id IN (SELECT chronology_id FROM s_chronology_sources WHERE document_id=?)",documentId),
+ stmt(db,"UPDATE s_document_chronologies SET snapshot=NULL,review=NULL,status='erased' WHERE id IN (SELECT chronology_id FROM s_chronology_sources WHERE document_id=?)",documentId),
+];}

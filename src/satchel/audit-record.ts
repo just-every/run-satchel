@@ -19,6 +19,7 @@ const contexts=[
  record('s_contingency_terms',['id','version','created_by','created_at'],'x.matter_id','CAST(x.version AS TEXT)',"i.action='settlement.terms_reviewed' AND x.id=i.object_id"),
  record('s_settlement_statements',['id','version','terms_id','created_by','created_at'],'x.matter_id','CAST(x.version AS TEXT)',"i.action LIKE 'settlement.%' AND x.id=i.object_id",{approvals:"(SELECT json_group_array(json_object('capacity',p.capacity,'actor',p.actor,'at',p.at,'policyVersion',p.policy_version)) FROM s_settlement_approvals p WHERE p.statement_id=x.id)"}),
  record('s_staff_cost_revisions',['id','email','effective_from','hourly_cents','reason','supersedes_id','created_by','created_at'],'NULL','x.id',"i.action LIKE 'report.staff_cost_%' AND x.id=i.object_id",{approval:"(SELECT json_object('approvedBy',a.approved_by,'approvedAt',a.approved_at) FROM s_staff_cost_approvals a WHERE a.revision_id=x.id)"}),
+ record('s_matter_evidence_items',['id','matter_id','accepted_by','accepted_at'],'x.matter_id','x.revision',"i.action LIKE 'matter_evidence.%' AND x.id=i.object_id"),
  record('s_matter_updates',['id','matter_id','deadline_id','previous_deadline_id','source_document_id','source_version','source_digest','source_revision','source_citation','previous_date','new_date','title','status','approved_by','approved_at','due_at'],'x.matter_id','x.revision',"i.action LIKE 'matter_update.%' AND x.id=i.object_id"),
  record('s_matter_update_promises',['id','update_id','text','responsible_email','status','fulfilled_document_id','fulfilled_version','fulfilled_digest','fulfilled_evidence'],'(SELECT matter_id FROM s_matter_updates WHERE id=x.update_id)','x.id',"i.action='matter_update.promise_fulfilled' AND x.id=i.object_id"),
  record('s_matter_update_jobs',['id','update_id','matter_id','recipient','due_at','status','correspondence_id','attempt_id','portal_published_at'],'x.matter_id','x.update_id',"i.action LIKE 'matter_update.%' AND x.id=i.object_id"),
@@ -52,6 +53,7 @@ const contexts=[
  record('s_document_conflicts',['id','document_id','base_revision','sha256','size','created_by','created_at','resolved_version','resolved_by','resolved_at'],'(SELECT matter_id FROM s_documents WHERE id=x.document_id)','x.base_revision',"x.id=i.object_id AND i.action LIKE 'document.conflict_%'"),
  record('s_invoice_schemes',['id','version','terms','created_by','created_at'],'NULL','CAST(x.version AS TEXT)',"i.action='invoice.scheme_saved' AND x.id=i.object_id"),
  record('s_invoice_issues',['bill_id','number','approved_revision','approved_digest','snapshot_digest','pdf_digest','issued_by','issued_at','scheme_id'],'(SELECT matter_id FROM s_bills WHERE id=x.bill_id)','x.approved_revision',"i.action IN('invoice.issued','invoice.pdf_downloaded') AND x.bill_id=i.object_id"),
+ record('s_invoice_splits',['bill_id','artifact_digest','mode','reference','approved_by','approved_at'],'(SELECT matter_id FROM s_bills WHERE id=x.bill_id)','x.revision',"i.action='invoice.payer_split_approved' AND x.bill_id=i.object_id",{shares:'json(x.shares)'}),
  record('s_tax_rules',['id','terms','reviewed_by','reviewed_at'],'x.matter_id','x.id',"i.action='tax.rule_reviewed' AND x.id=i.object_id"),
  record('s_tax_calculations',['id','bill_id','bill_revision','snapshot','created_by','created_at'],'x.matter_id','x.bill_revision',"i.action='tax.calculation_reviewed' AND x.id=i.object_id"),
  record('s_fee_plans',['id','terms','created_by','created_at'],'x.matter_id','x.id',"i.action='fee.terms_reviewed' AND x.id=i.object_id"),
@@ -131,6 +133,7 @@ export type AuditActor={id:string;email:string;role:string;channel:string;approv
 export function auditQuery(actor:AuditActor,action:string,objectId:string,detail='',evidence:Record<string,unknown>={}){
  const selected=contexts.filter(context=>{
   const table=context.match(/'recordType','([^']+)'/)![1];
+  if(table==='s_invoice_splits')return action==='invoice.payer_split_approved';
   if(context.includes('settlementRestricted'))return /^(fee|bill|invoice|trust|tax)\./.test(action);
   if(['s_contingency_terms','s_settlement_statements'].includes(table))return action.startsWith('settlement.');
   return true;

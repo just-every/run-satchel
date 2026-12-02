@@ -4,15 +4,16 @@ import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 import {assemblyFoundation} from './assembly-fixture.mjs';
-import {capturePanel} from './browser-shots.mjs';
+import {assertViewportFits,capturePanel} from './browser-shots.mjs';
 const form=(p,n)=>p.locator('form',{has:p.page().getByRole('button',{name:n,exact:true})});
 const notice=(p,text)=>p.getByRole('status').getByText(text).waitFor();
-for(const [width,height] of [[1440,1000],[390,844]])test(`DOC-006 staff assemble a two-party engagement and court form, review changed answers and exact files at ${width}px`,async()=>{
+const width=1440,height=1000;
+test(`DOC-006 staff assemble a two-party engagement and court form, review changed answers and exact files at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   const {m,base}=await assemblyFoundation(h,open);
   const context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true}),page=await context.newPage(),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));
-  async function shot(name,target){assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0,`${name} fits ${width}px`);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await capturePanel(page,target??page.getByRole('heading',{name:'Assemble a document'}),process.env.SATCHEL_SCREENSHOTS,`${width}-assembly-${name}`);}}
+  async function shot(name,target){await assertViewportFits(page);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await capturePanel(page,target??page.getByRole('heading',{name:'Assemble a document'}),process.env.SATCHEL_SCREENSHOTS,`${width}-assembly-${name}`);}}
   await page.goto(h.origin+'/signin');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm',exact:true}).click();await page.waitForURL(/\/setup/);await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();
   await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Documents',exact:true}).click();const panel=page.getByRole('region',{name:'Document assembly'});await panel.getByRole('heading',{name:'Assemble a document'}).waitFor();

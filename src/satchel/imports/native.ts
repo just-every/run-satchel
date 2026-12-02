@@ -7,6 +7,7 @@ import {importedMatterProfile} from '../matter-fields';
 import {guard} from '../trust-guards';
 import {migrationFeePlan} from '../fee-plans';
 import {migrationWork} from '../bulk-work';
+import {localInstant} from '../reminder-time';
 import {type MoveRow,type MovePackage,type MoveFile,money} from './package';
 export const targetId=(account:string,kind:string,sourceId:string)=>'move:'+sha256(canonicalJson([account,kind,sourceId]));
 export const targetTables:Record<string,string>={contacts:'s_parties',matters:'s_matters',relationships:'s_matter_parties',documents:'s_documents',notes:'s_matter_notes',calls:'s_matter_notes',emails:'s_matter_notes',calendar:'s_appointments',tasks:'s_tasks',time:'s_entries',expenses:'s_entries',invoices:'s_bills',trust:'s_move_trust',grow:'s_leads',fees:'s_move_fee_lines',financial:'s_move_financial_activity',portal:'s_matter_notes',sms:'s_matter_notes'};
@@ -21,8 +22,9 @@ export async function applyNative(db:D1Database,actor:Actor,job:Data,p:MovePacka
  const v=r.value,at=now(),target=targetId(p.account,r.kind,r.id);let table=targetTables[r.kind];
  const mid=v.matter_id?targetId(p.account,'matters',v.matter_id):'',staff=v.staff_id?p.staff[v.staff_id]:actor.email;
  const writes:D1PreparedStatement[]=[];
+ let openedAt=v.opened_at;
  if(v.staff_id)writes.push(guard(db,"EXISTS(SELECT 1 FROM s_members WHERE email=? AND active=1 AND role<>'client') OR EXISTS(SELECT 1 FROM oa_operators WHERE email=? AND role='owner' AND status='active')",staff,staff));
- if(r.kind==='contacts')writes.push(stmt(db,'INSERT INTO s_parties(id,name,aliases,email,source,revision) VALUES(?,?,?,?,?,?)',target,v.name,v.aliases??'',v.email??'',p.mycase?'mycase':p.schema==='satchel-smokeball-v1'?'smokeball':'clio',id()));
+ if(r.kind==='contacts')writes.push(stmt(db,'INSERT INTO s_parties(id,name,aliases,email,source,revision) VALUES(?,?,?,?,?,?)',target,v.name,v.aliases??'',v.email??'',p.filevine?'filevine':p.mycase?'mycase':p.schema==='satchel-smokeball-v1'?'smokeball':'clio',id()));
  if(r.kind==='contacts'&&v.profile){const profile=contactProfile(JSON.parse(v.profile));writes.push(stmt(db,'INSERT INTO s_contact_profiles VALUES(?,?,?,?,?,?,?,?,?,?,?)',target,profile.kind,profile.name,JSON.stringify(profile.aliases),JSON.stringify(profile.formerNames),JSON.stringify(profile.emails),JSON.stringify(profile.phones),JSON.stringify(profile.addresses),id(),actor.email,at));}
  if(r.kind==='relationships'){
   if(v.other_contact_id){table='s_contact_relationships';writes.push(stmt(db,'INSERT INTO s_contact_relationships VALUES(?,?,?,?,?,?)',target,targetId(p.account,'contacts',v.contact_id),targetId(p.account,'contacts',v.other_contact_id),v.relation,actor.email,at));}
@@ -32,8 +34,18 @@ export async function applyNative(db:D1Database,actor:Actor,job:Data,p:MovePacka
  if(r.kind==='matters'){
   const clientId=p.clientRepairs[v.client_id]??v.client_id,client=await stmt(db,"SELECT p.name FROM s_parties p JOIN s_move_sources s ON s.target_id=p.id WHERE s.account=? AND s.kind='contacts' AND s.source_id=? AND s.disposition='imported'",p.account,clientId).first<Data>();
   insist(client,'Repair the unmatched client before importing this matter',409);
-  const conflict=await stmt(db,'SELECT client,adverse FROM s_conflicts WHERE id=? AND actor=?',review.conflictId??'',actor.email).first<Data>();
-  insist(conflict&&conflict.client===client.name&&conflict.adverse===v.adverse_party,'Run and review a fresh conflict search for this matter',409);
+  const conflictId=p.filevine?text(review.conflictId,'Conflict search'):review.conflictId??'';
+  const conflict=await stmt(db,'SELECT client,adverse FROM s_conflicts WHERE id=? AND actor=?',conflictId,actor.email).first<Data>();
+  if(p.filevine)insist(review.sourceId===r.id,'Review the current Filevine project before importing',409);
+  insist(conflict&&conflict.client===client.name&&(p.filevine||conflict.adverse===v.adverse_party),'Run and review a fresh conflict search for this matter',409);
+  if(p.filevine){
+   const timezone=await stmt(db,'SELECT timezone FROM s_firm WHERE id=1').first<string>('timezone')??'UTC';
+   const sourceDay=v.opened_at.slice(0,10);
+   // Filevine provides a calendar date. Store it at noon in the firm timezone
+   // so firm reports show the source date, while its original cells stay intact.
+   openedAt=new Date(localInstant(sourceDay,'12:00',timezone,`Filevine CSV line ${r.line}: Create Date does not exist in the firm timezone`)).toISOString();
+   writes.push(guard(db,"COALESCE((SELECT timezone FROM s_firm WHERE id=1),'UTC')=?",timezone));
+  }
   const fields=v.fields?JSON.parse(v.fields):{caseNumber:v.case_number??undefined};
   writes.push(...await importedMatterProfile(db,actor,target,v.practice_code??'',fields,{account:p.account,sourceId:r.id,job:job.id,sourceHash:r.hash}));
   writes.push(stmt(db,'UPDATE s_matters SET lifecycle_status=?,practice_code=? WHERE id=?',v.status,v.practice_code??'',target));
@@ -99,7 +111,7 @@ export async function applyNative(db:D1Database,actor:Actor,job:Data,p:MovePacka
  writes.push(stmt(db,'INSERT INTO s_move_sources(identity,account,kind,source_id,source_hash,source_json,job_id,target_table,target_id,native_json) VALUES(?,?,?,?,?,?,?,?,?,COALESCE(('+snapshotSql+"),'{}'))",r.identity,p.account,r.kind,r.id,r.hash,JSON.stringify(v),job.id,table,nativeId,nativeId),
   guard(db,"EXISTS(SELECT 1 FROM s_move_jobs WHERE id=? AND state='applying' AND checkpoint=?)",job.id,job.checkpoint),
   stmt(db,'UPDATE s_move_jobs SET checkpoint=checkpoint+1 WHERE id=?',job.id),audit(db,actor,'move.row_applied',r.identity,JSON.stringify({kind:r.kind,sourceId:r.id,target}),{matterId:r.kind==='matters'?target:v.matter_id?mid:undefined}));
- if(r.kind==='matters')return openMatter(db,actor,{title:v.description,conflictId:review.conflictId,confirmed:review.confirmed,reviewNote:review.reviewNote,practiceCode:v.practice_code,restrictionsAcknowledged:review.restrictionsAcknowledged},target,{number:v.display_number,statements:writes,openedAt:v.opened_at,clientPartyId:targetId(p.account,'contacts',p.clientRepairs[v.client_id]??v.client_id)});
+ if(r.kind==='matters')return openMatter(db,actor,{title:v.description,conflictId:review.conflictId,confirmed:review.confirmed,reviewNote:review.reviewNote,practiceCode:v.practice_code,restrictionsAcknowledged:review.restrictionsAcknowledged},target,{number:v.display_number,statements:writes,openedAt,clientPartyId:targetId(p.account,'contacts',p.clientRepairs[v.client_id]??v.client_id),move:p.filevine?{jobId:job.id,sourceId:r.id}:undefined});
  await atomic(db,actor,writes);
  return {id:target};
 }

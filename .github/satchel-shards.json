@@ -11,12 +11,14 @@
     "reminders.test.mjs",
     "report-schedules.test.mjs",
     "roles.test.mjs",
+    "staff-reminders.test.mjs",
     "tasks.test.mjs",
     "trust.test.mjs",
     "workflows-journey.test.mjs",
     "workload-journey.test.mjs"
   ],
   [
+    "matter-evidence.test.mjs",
     "providers.test.mjs"
   ],
   [
@@ -30,6 +32,7 @@
     "intake.test.mjs",
     "journey.test.mjs",
     "matter-types.test.mjs",
+    "overnight-review-journey.test.mjs",
     "reminder-journey.test.mjs",
     "timesheets.test.mjs",
     "trust-checks-journey.test.mjs",
@@ -76,9 +79,12 @@
     "client-shares-journey.test.mjs",
     "client-shares.test.mjs",
     "contacts-journey.test.mjs",
+    "demand-journey.test.mjs",
     "document-preview.test.mjs",
     "document-sets-journey.test.mjs",
     "fee-plans-journey.test.mjs",
+    "filevine-import.test.mjs",
+    "invoice-payer-split.test.mjs",
     "leads-journey.test.mjs",
     "portal-identities.test.mjs",
     "portal-threads-journey.test.mjs",
@@ -90,6 +96,7 @@
     "assembly-journey.test.mjs",
     "client-requests.test.mjs",
     "contacts.test.mjs",
+    "demand-milestone.test.mjs",
     "expenses-journey.test.mjs",
     "integrations-journey.test.mjs",
     "invoice-numbering.test.mjs",

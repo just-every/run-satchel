@@ -11,7 +11,11 @@ export type PdfSearchPage=PdfTextPage&{images:PdfScanImage[]};
 // Keep protocol adaptation here, separate from chronology interpretation.
 export async function nativePdfText(bytes:Uint8Array):Promise<PdfTextPage[]>{return (await pdfPages(bytes,false)).map(({page,lines})=>({page,lines}));}
 export async function nativePdfSearchPages(bytes:Uint8Array):Promise<PdfSearchPage[]>{return pdfPages(bytes,true);}
-async function pdfPages(bytes:Uint8Array,scans:boolean):Promise<PdfSearchPage[]>{
+export async function nativePdfPageText(bytes:Uint8Array,page:number):Promise<PdfTextPage>{
+ const [result]=await pdfPages(bytes,false,page);
+ return {page:result.page,lines:result.lines};
+}
+async function pdfPages(bytes:Uint8Array,scans:boolean,selectedPage?:number):Promise<PdfSearchPage[]>{
  const [{WorkerMessageHandler},metadata]=await Promise.all([
   // @ts-expect-error PDF.js publishes the worker entry without a declaration.
   import('pdfjs-dist/build/pdf.worker.mjs'),import('pdfjs-dist/package.json')
@@ -60,9 +64,10 @@ async function pdfPages(bytes:Uint8Array,scans:boolean):Promise<PdfSearchPage[]>
   send({action:'Ready',data:null});
   const info=await timed(ready);
   insist(info.numPages>0,'Native PDF extraction requires at least one page',422);
-  if(!scans)insist(info.numPages<=200,'Native chronology extraction supports 1 to 200 pages per original',422);
+  if(selectedPage!==undefined)insist(selectedPage>=1&&selectedPage<=info.numPages,'Source page not found',404);
+  else if(!scans)insist(info.numPages<=200,'Native chronology extraction supports 1 to 200 pages per original',422);
   const pages:PdfSearchPage[]=[];
-  for(let pageIndex=0;pageIndex<info.numPages;pageIndex++){
+  for(let pageIndex=(selectedPage??1)-1;pageIndex<(selectedPage??info.numPages);pageIndex++){
    await timed(call('GetPage',{pageIndex}));
    const items=await timed(new Promise<PdfTextItem[]>((resolve,reject)=>{const streamId=++sequence;streams.set(streamId,{items:[],resolve,reject});send({action:'GetTextContent',streamId,desiredSize:Infinity,data:{pageId:pageIndex,pageIndex,includeMarkedContent:false,disableNormalization:false}});}));
    const lines=pageLines(items);
@@ -75,7 +80,7 @@ async function pdfPages(bytes:Uint8Array,scans:boolean):Promise<PdfSearchPage[]>
      else if(op===86&&args[0]?.data)images.push(args[0]);
     }
    }
-   if(!scans)insist(lines.join(' ').replace(/\s/g,'').length>=16,'Page '+(pageIndex+1)+' has insufficient readable embedded text. Scanned or unreadable pages require a readable original; no chronology was saved.',422);
+   if(!scans&&selectedPage===undefined)insist(lines.join(' ').replace(/\s/g,'').length>=16,'Page '+(pageIndex+1)+' has insufficient readable embedded text. Scanned or unreadable pages require a readable original; no chronology was saved.',422);
    pages.push({page:pageIndex+1,lines,images});
   }
   return pages;

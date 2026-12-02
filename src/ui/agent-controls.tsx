@@ -18,6 +18,7 @@ function DelegationForm({state,controls,keys,run}:{state:Row;controls:Row;keys:R
  <Field label="Processing agreement" name="agreementId"><select aria-label="Processing agreement" name="agreementId" required>{controls.agreements.filter((a:Row)=>!a.withdrawn_at).map((a:Row)=><option key={a.id} value={a.id}>{a.processor} · {a.model_revision} · {a.approved_at}</option>)}</select></Field>
  <label>Delegated matter<select value={matterId} onChange={e=>setMatterId(e.target.value)} required><option value="">Choose a matter</option>{state.matters.map((m:Row)=><option key={m.id} value={m.id}>{m.title}</option>)}</select></label>
  <Field label="Permitted preparation actions (comma separated)" name="actions" value="context,prepare-deadline"/>
+ <p>Add <code>prepare-demand</code> to authorize a factual settlement draft from selected originals.</p>
  <Field label="Preparation recipient" name="recipient" value={state.actor.email}/><Field label="Maximum executions" name="maxJobs" type="number" value={1}/>
  <p>Spend limit: $0.00. Preparations require human review. Sends, transfers and provider execution are refused.</p>
  <Field label="Delegation expiry (ISO instant)" name="expiresAt"/><Field label="Stop and escalation rule" name="stopRule"/>

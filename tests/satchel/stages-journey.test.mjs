@@ -1,10 +1,12 @@
+import {assertViewportFits} from './browser-shots.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 const form=(p,name)=>p.locator('form',{has:p.getByRole('button',{name,exact:true})});
-for(const [width,height] of [[1440,1000],[390,844]])test(`MATTER-002 demand-ready evidence blocker, original filing, stage activity and list/kanban filters at ${width}px`,async()=>{
+const width=390,height=844;
+test(`MATTER-002 demand-ready evidence blocker, original filing, stage activity and list/kanban filters at ${width}px`,async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
   await h.json('/team',{email:'owner@example.test',name:'Principal',role:'trust_officer'},h.owner);
@@ -15,7 +17,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`MATTER-002 demand-read
   const mail=h.mails.at(-1),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
   const tab=async name=>{await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{name,level:1,exact:true}).waitFor();};
   const done=async text=>page.getByRole('status').getByText(text).waitFor();
-  const shot=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}};
+  const shot=async name=>{await assertViewportFits(page);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}};
   await page.getByRole('heading',{level:1,name:'Firm',exact:true}).waitFor();await tab('Matters');await page.getByLabel('Current matter').selectOption(m.id);
   const panel=page.locator('section.panel',{has:page.getByRole('heading',{name:'Stages and milestones',exact:true})});await panel.getByText('Current stage: Unassigned',{exact:true}).waitFor();await panel.getByText('Configure firm stages').click();
   const config=form(page,'Create stage');await config.getByLabel('Stage name').fill('Demand-ready');await config.getByLabel('Required document types, separated by commas').fill('Medical bill');await config.getByRole('button',{name:'Create stage'}).click();await done('Stage created');

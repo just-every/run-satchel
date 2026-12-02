@@ -5,6 +5,7 @@ import {matterScope,wallAllows} from './matter-scope';
 import { atomic, audit, human, id, insist, matter, need, now, rows, stmt, text, type Actor, type Data } from './model';
 import { calendarDate, visibleDeadline, visibility } from './deadlines';
 import { firmCalendar } from './appointments';
+import {overnightRecommendations} from './overnight-review';
 
 const activeStaff = `SELECT o.email,o.display_name name,o.role FROM oa_operators o LEFT JOIN s_members m ON m.email=o.email WHERE o.email=? AND o.status='active' AND (o.role='owner' OR m.active=1)`;
 const sees = `SELECT 1 FROM oa_operators o WHERE o.email=? AND o.status='active' AND EXISTS(SELECT 1 FROM s_matters scope_matter WHERE scope_matter.id=? AND ${wallAllows('scope_matter.id','o.email')} AND (o.role='owner' OR EXISTS(SELECT 1 FROM s_members m JOIN s_matter_access a ON a.email=m.email WHERE m.email=o.email AND m.active=1 AND a.matter_id=scope_matter.id)))`;
@@ -54,7 +55,7 @@ export async function assignCoverage(db: D1Database, actor: Actor, absenceId: st
 
 // One agenda row per deadline and per uncancelled appointment occurrence. Next action precedence:
 // unconfirmed, no owner, uncovered absence, coverer without access, time conflict, then prepare.
-export async function agenda(db: D1Database, actor: Actor, query: { from?: string; to?: string; matterId?: string }) {
+export async function agenda(db: D1Database, actor: Actor, query: { from?: string; to?: string; matterId?: string }, includeRecommendations=true) {
  if (query.matterId) await matter(db, actor, query.matterId);
  const calendar = await firmCalendar(db, actor, query), out = await absences(db, 'a.end_date>=? AND a.start_date<=?', calendar.from, calendar.to);
  const names = new Map((await rows(db, 'SELECT email,display_name name FROM oa_operators')).map(o => [o.email, o.name]));
@@ -73,12 +74,13 @@ export async function agenda(db: D1Database, actor: Actor, query: { from?: strin
  scoped.sort((x, y) => (x.date + (x.time || '00:00')).localeCompare(y.date + (y.time || '00:00')) || x.title.localeCompare(y.title));
  const access = visibility(actor);
  const limitations = await rows(db, `SELECT t.id,t.title,t.date,t.timezone,t.status,t.owner_email owner,m.matter_number matterNumber,m.id matterId FROM s_deadlines t JOIN s_matters m ON m.id=t.matter_id WHERE t.kind='limitation' AND t.status IN ('proposed','confirmed') AND t.date>=? AND (${matterScope('t.matter_id', actor.channel === 'agent' ? "'agent'" : "'person'")}) AND ${access.sql} ${query.matterId ? 'AND t.matter_id=?' : ''} ORDER BY t.date,t.id`, calendar.from, actor.role, actor.email, ...access.params, ...(query.matterId ? [query.matterId] : []));
- return { from: calendar.from, to: calendar.to, items: scoped, limitations: limitations.map(l => ({ ...l, confirmation: l.status === 'proposed' ? 'unconfirmed' : 'confirmed' })), absences: out.map(a => absenceJson(a, actor)) };
+ const recommendations=includeRecommendations?await overnightRecommendations(db,actor,query.matterId):[];
+ return { from: calendar.from, to: calendar.to, items: scoped, recommendations, limitations: limitations.map(l => ({ ...l, confirmation: l.status === 'proposed' ? 'unconfirmed' : 'confirmed' })), absences: out.map(a => absenceJson(a, actor)) };
 }
 
 const cell = (v: unknown) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s; };
 export async function exportAgenda(db: D1Database, actor: Actor, query: { from?: string; to?: string; matterId?: string }) {
- human(actor); const a = await agenda(db, actor, query);
+ human(actor); const a = await agenda(db, actor, query, false);
  const header = ['Date', 'Time', 'Timezone', 'Kind', 'Matter', 'Title', 'Source', 'Owner', 'Confirmation', 'Coverage', 'Conflicts', 'Next action'];
  const lines = a.items.map(i => [i.date, i.time, i.timezone, i.kind, i.matterNumber, i.title, i.source, i.owner ?? 'unassigned', i.confirmation, i.coverage ? `${i.coverage.absent} absent; ${i.coverage.coveredBy ? 'covered by ' + i.coverage.coveredBy : 'uncovered'}` : '', i.conflicts.map((c: Data) => c.title).join('; '), i.nextAction].map(cell).join(','));
  await atomic(db, actor, [audit(db, actor, 'agenda.exported', 'agenda', JSON.stringify({ from: a.from, to: a.to, matterId: query.matterId ?? null, rows: lines.length }))]);

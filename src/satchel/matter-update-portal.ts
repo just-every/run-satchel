@@ -6,9 +6,13 @@ function client(actor:Actor){human(actor);need(actor,'client');}
 const published=`u.status='approved' AND EXISTS(SELECT 1 FROM s_matter_update_jobs j WHERE j.update_id=u.id AND j.recipient=? AND j.portal_published_at IS NOT NULL) AND ${portalAccess('u.matter_id',readerKinds)}`;
 export async function listPortalMatterUpdates(db:D1Database,actor:Actor,matterId:string){
  client(actor);insist((await stmt(db,`SELECT ${portalAccess('?',readerKinds)} ok`,actor.email,matterId).first<Data>())?.ok,'Matter not found',404);
- const updates=await rows(db,`SELECT u.id,u.title,u.body,u.source_citation,u.previous_date,u.new_date,(SELECT portal_published_at FROM s_matter_update_jobs j WHERE j.update_id=u.id AND j.recipient=?) published_at FROM s_matter_updates u WHERE u.matter_id=? AND ${published} ORDER BY u.approved_at,u.id`,actor.email,matterId,actor.email,actor.email);
+ const updates=await rows(db,`SELECT u.id,u.title,u.body,u.source_citation,
+  CASE WHEN u.cited_deadline_revision IS NULL THEN u.previous_date END previous_date,
+  CASE WHEN u.cited_deadline_revision IS NULL THEN u.new_date END new_date,
+  (SELECT portal_published_at FROM s_matter_update_jobs j WHERE j.update_id=u.id AND j.recipient=?) published_at
+  FROM s_matter_updates u WHERE u.matter_id=? AND ${published} ORDER BY u.approved_at,u.id`,actor.email,matterId,actor.email,actor.email);
  const items=[];
- for(const u of updates){const [promises,replies]=await Promise.all([rows(db,'SELECT text,status FROM s_matter_update_promises WHERE update_id=? ORDER BY id',u.id),rows(db,'SELECT id,body,created_at,completed_at FROM s_matter_update_replies WHERE update_id=? AND recipient=? ORDER BY created_at,id',u.id,actor.email)]);items.push({id:u.id,title:u.title,body:u.body,sourceCitation:u.source_citation,previousDate:u.previous_date,newDate:u.new_date,publishedAt:u.published_at,promises,replies:replies.map(r=>({id:r.id,body:r.body,createdAt:r.created_at,completedAt:r.completed_at}))});}
+ for(const u of updates){const [promises,replies]=await Promise.all([rows(db,'SELECT text,status,due_date AS dueDate FROM s_matter_update_promises WHERE update_id=? ORDER BY id',u.id),rows(db,'SELECT id,body,created_at,completed_at FROM s_matter_update_replies WHERE update_id=? AND recipient=? ORDER BY created_at,id',u.id,actor.email)]);items.push({id:u.id,title:u.title,body:u.body,sourceCitation:u.source_citation,previousDate:u.previous_date,newDate:u.new_date,publishedAt:u.published_at,promises,replies:replies.map(r=>({id:r.id,body:r.body,createdAt:r.created_at,completedAt:r.completed_at}))});}
  return {updates:items};
 }
 export async function replyToMatterUpdate(db:D1Database,actor:Actor,updateId:string,b:Data){

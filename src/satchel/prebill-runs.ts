@@ -19,9 +19,14 @@ export async function prebillRuns(db:D1Database,actor:Actor){
  return {runs:await Promise.all(runs.map(r=>prebillRun(db,actor,r.id)))};
 }
 export async function preparePrebillRun(db:D1Database,actor:Actor,body:Data){
+ const {runId,writes}=await stagePrebillRun(db,actor,body);
+ await atomic(db,actor,writes);
+ return prebillRun(db,actor,runId);
+}
+export async function stagePrebillRun(db:D1Database,actor:Actor,body:Data){
  human(actor);need(actor,'owner','lawyer','billing');
  insist(Array.isArray(body.items)&&body.items.length>0&&body.items.length<=50,'Select 1–50 matters for a prebill run');
- const runId=id(),at=now(),title=text(body.title,'Run title',200),billDate=date(body.date),writes:D1PreparedStatement[]=[stmt(db,'INSERT INTO s_prebill_runs VALUES(?,?,?,?)',runId,title,actor.email,at)];
+ const runId=id(),at=now(),title=text(body.title,'Run title',200),billDate=date(body.date),writes:D1PreparedStatement[]=[stmt(db,'INSERT INTO s_prebill_runs VALUES(?,?,?,?)',runId,title,actor.email,at)],billIds:string[]=[];
  insist(new Set(body.items.map((i:Data)=>i.matterId)).size===body.items.length,'Select each matter only once in a run');
  // All reads and validation finish before one transaction reserves any source.
  for(const [position,item] of body.items.entries()){
@@ -35,7 +40,8 @@ export async function preparePrebillRun(db:D1Database,actor:Actor,body:Data){
   const kind=prepared.snapshot.feePlan?.kind??'hourly';
   insist(arrangement===kind,'Select the matter’s current reviewed arrangement: '+kind,422);
   writes.push(accessGuard(db,actor,matterId),stmt(db,'INSERT INTO s_prebill_run_items VALUES(?,?,?)',runId,stage.billId,position));
+  billIds.push(stage.billId);
  }
- writes.push(audit(db,actor,'prebill.run_prepared',runId,title));await atomic(db,actor,writes);
- return prebillRun(db,actor,runId);
+ writes.push(audit(db,actor,'prebill.run_prepared',runId,title));
+ return {runId,writes,billIds};
 }

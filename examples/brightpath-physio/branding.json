@@ -1,0 +1,10 @@
+{
+  "name": "Brightpath Physio",
+  "primaryColor": "#245A47",
+  "purpose": "{deployment} offers physiotherapy across four Leeds clinics.",
+  "workspaceLabel": "Clinic coordination",
+  "practiceAreaLabel": "Clinic site",
+  "inquiryIntro": "Tell our bookings team how to contact you about a first appointment.",
+  "inquirySummaryLabel": "What can we help you book?",
+  "inquiryReceipt": "Our bookings team will review your enquiry. No appointment has been booked and no confirmation email was sent."
+}

@@ -21,12 +21,44 @@ rer dev just-every/run-satchel
 
 The first line installs `rer` for you alone, with its own Node if you have no Node 22 or later; if it prints an `export PATH=…` line, run that line before the second. The second clones Satchel into `run-satchel`, installs everything and starts it. With Node 22 or later, `npx -y @runeditrun/rer dev just-every/run-satchel` does both in one line. These are the same two lines as https://run-satchel.com/run. To start it again later, run `cd run-satchel && rer dev`.
 
+Already have a checkout? From its root, run `rer dev` without a repository
+argument. Install the launcher with `npx -y @runeditrun/rer cli install` if
+needed and add `$HOME/.local/bin` to the current shell's PATH. If automatic
+runtime acquisition fails in a managed container, use the
+[pinned npm fallback](RUN-LOCALLY.md#when-runtime-downloads-fail).
+
 `rer dev` installs the locked dependencies, selects pinned Node 22.20.0 and
 pnpm 10.12.4, prepares local D1, and claims a local review owner on a free port.
 Allow several minutes for the first launch. If interrupted, repeat the same
 command. Open the `RER_OPEN` link printed in your terminal, confirm the owner on
 **Finish setup**, then enter the workspace. The link is a local credential;
-keep it private. Local mail stays in the development outbox and sends no email.
+keep it private. The default local launch sends no email.
+
+If you already cloned the repository, run `rer dev` from the checkout root.
+Use the installed launcher on your PATH when working across fresh shells.
+If RER cannot download its pinned Node or pnpm but your npm registry works,
+use the following commands in the same shell to install the exact project
+versions and retry.
+
+```sh
+npm install --prefix "$HOME/.rer/satchel-toolchain" --no-save node@22.20.0 pnpm@10.12.4
+export PATH="$HOME/.rer/satchel-toolchain/node_modules/.bin:$HOME/.local/bin:$PATH"
+rer dev
+```
+
+Use that PATH for later commands in a fresh shell too. The startup command
+can resume a partial installation. Wait for `RER_READY` before opening the app.
+If startup repeatedly reports **Your application is running locally failed**
+after claiming the owner, the checkout's pinned command shows the managed-server
+and browser provisioning output in the foreground.
+
+```sh
+node node_modules/@runeditrun/rer/bin/rer.mjs dev
+```
+
+Use the pinned command after the dependencies are installed and the owner is
+claimed. Once it reports readiness, `rer dev` can reattach to the server.
+Press Ctrl+C in the foreground command's terminal to stop it.
 
 For a real local owner installation, run `npx -y @runeditrun/rer install just-every/run-satchel` and then, from the checkout, before first launch:
 
@@ -35,9 +67,19 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-For ordinary email-link sign-in use `rer dev --login`, open its printed outbox
-link, request a sign-in at `/signin`, and follow the newest confirmation link.
+For local sign-in as another active member, use `rer dev --as member@example.com`.
+The legacy `rer dev --login` flag uses the same automatic entry as `rer dev`.
+For a local test of ordinary email-link sign-in, use `pnpm run test:email-link`
+after building. A hosted installation sends sign-in links through its configured
+mail provider.
 `rer dev --stop` stops this checkout's server. Stop it before build or verify.
+
+## Adapt a checkout
+
+Use the [adaptation guide](docs/adapting-satchel.md) to set the installation
+brand, configure a matter category and require it on new openings. Follow the
+[Atlas Robotics example](examples/atlas-robotics/README.md) to try the changes
+with a local installation.
 
 ## Guides and run site
 
@@ -62,8 +104,9 @@ the Lobby. Start with [the getting-started guide](docs/getting-started.md).
    **Deadlines:** record the date, IANA timezone and citation; link an uploaded
    source if available. A lawyer confirms it and records completion evidence.
    A new source version supersedes earlier pending or confirmed deadlines.
-4. **Team & safety:** save a lawyer or assistant and send an invitation. Locally,
-   it arrives in the printed development outbox. Grant the person access from
+4. **Team & safety:** save a lawyer or assistant. Send an invitation on an
+   installation with mail configured, or use `rer dev --as EMAIL` for local
+   review. Grant the person access from
    the matter's **Matter access** section. Deactivation removes firm access
    immediately. The principal sees every matter; others see only assigned ones.
 5. **Preparations:** create an agent key in **Team & safety**, keep it private,
@@ -144,7 +187,11 @@ rer verify
 
 Verify builds, typechecks, runs the public Worker journeys and ordinary email-link
 sign-in, then Base checks hosted assets and hydration. Tests use fresh local D1
-through real HTTP routes; no provider account is needed. One GitHub **Verify**
+through real HTTP routes. The LEDES XML test requires `xmllint`
+(`libxml2-utils` on Debian and Ubuntu). One GitHub **Verify**
 workflow runs per push. [SOURCES.md](SOURCES.md) records Base and sibling reuse.
 
-Company agents: see [native preparation jobs and authority](docs/agents.md) and the declared registry in `agent-surface.json`.
+Company agents adapting the seed can follow [the adaptation guide](docs/adapt-satchel.md)
+and run the [Brightpath Physio example](examples/brightpath-physio/README.md).
+For agents operating an installation, see [native preparation jobs and authority](docs/agents.md)
+and the declared registry in `agent-surface.json`.

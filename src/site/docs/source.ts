@@ -11,6 +11,8 @@ type Section = { title: string; pages: [slug: string, title: string, summary: st
 const SECTIONS: Section[] = [
   { title: 'Start here', pages: [
     ['getting-started', 'Get started', 'Start Satchel on your computer and work one matter through to its first bill.', 'docs/getting-started.md'],
+    ['adapt-satchel', 'Adapt Satchel', 'Set company branding, classify records and configure a reviewed workflow.', 'docs/adapt-satchel.md'],
+    ['adapting-satchel', 'Branding and matter numbering', 'Set an installation brand, a matter category and a numbering rule.', 'docs/adapting-satchel.md'],
   ] },
   { title: 'Run your practice', pages: [
     ['matters', 'Matters and conflict review', 'Search the firm’s records, record your conclusion and open a reviewed matter.', 'docs/matters.md'],
@@ -19,8 +21,9 @@ const SECTIONS: Section[] = [
     ['team-and-preparations', 'Team and preparations', 'Invite lawyers and assistants, grant matters and review agent preparations.', 'docs/team-and-preparations.md'],
   ] },
   { title: 'Move in and keep it safe', pages: [
-    ['move-in', 'Move in from Clio', 'Preview, commit and undo a Clio contacts import.', 'docs/move-in.md'],
+    ['move-in', 'Move data into Satchel', 'Bring in Clio contacts or PracticePanther matters.', 'docs/move-in.md'],
     ['client-portal', 'Client portal, timeline and summaries', 'Share exact records with clients, keep their messages, search the firm and schedule report summaries.', 'docs/client-portal.md'],
+    ['filevine-move-in', 'Import Filevine projects', 'Review and import a Filevine project register and keep the original report.', 'docs/filevine-move-in.md'],
     ['free-and-providers', 'Free software and provider charges', 'Satchel is free and MIT licensed; the providers you connect bill your firm directly.', 'docs/free-and-providers.md'],
     ['backup-and-restore', 'Backup and restore', 'Download the firm archive and restore it into a new installation.', 'docs/backup-and-restore.md'],
   ] },

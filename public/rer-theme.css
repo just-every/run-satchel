@@ -3,7 +3,7 @@
    page, the Lobby and Base's Run, contract and not-found pages wear these tokens. Satchel's own tokens, Base's other
    --rer-* names and the rules that dress Base's pages are in /fonts/fonts.css, which every page that links this file
    links too. The grammar takes no var(), so each token below is a literal copy of the Satchel token it stands for
-   (fonts/fonts.css): change both. */
+   (fonts/fonts.css). Set the installation accent with scripts/brand.mjs. */
 /* Figtree (headings, the wordmark and body text) and JetBrains Mono (code and the terminal), both under the
    SIL Open Font License 1.1 and self-hosted from public/fonts/. No page makes a third-party font request. */
 @font-face {
@@ -38,7 +38,7 @@
  --rer-font-body:'Figtree', 'Helvetica Neue', Arial, sans-serif; --rer-font-heading:'Figtree', 'Helvetica Neue', Arial, sans-serif;
  --rer-page:#f4f7f6; --rer-surface:#ffffff; --rer-text:#0e333c;
  --rer-muted:#5a6670; --rer-border:#8c9798; --rer-focus:#0e7c76;
- --rer-link:#0f5c66; --rer-accent:#0f5c66; --rer-accent-text:#fff;
+ --rer-link:#0f5c66;
  --rer-radius:14px;
  --rer-logo:url('/brand/mark.svg');
  /* Base's /contract page: done in green, partial in brass, missing in quiet slate (not built yet, not an alarm). */

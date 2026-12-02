@@ -91,6 +91,34 @@
       ]
     },
     {
+      "name": "satchel.demand.read_source",
+      "scope": "satchel:context",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "SAT-009",
+        "AGENT-010",
+        "AGENT-004"
+      ]
+    },
+    {
+      "name": "satchel.demand.prepare",
+      "scope": "satchel:prepare",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "SAT-009",
+        "AGENT-010",
+        "AGENT-004"
+      ]
+    },
+    {
       "name": "satchel.events.list",
       "scope": "events:read",
       "readOnly": true,
@@ -465,6 +493,91 @@
       }
     },
     {
+      "id": "read-demand-source",
+      "tool": "satchel.demand.read_source",
+      "args": {
+        "delegationId": {
+          "$from": "context",
+          "pointer": "/delegations/1/id"
+        },
+        "matterId": {
+          "$from": "context",
+          "pointer": "/delegations/1/matterId"
+        },
+        "source": {
+          "documentId": {
+            "$from": "read-matter1",
+            "pointer": "/sources/0/documentId"
+          },
+          "version": 1,
+          "page": 1
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "health"
+          }
+        }
+      ]
+    },
+    {
+      "id": "prepare-demand",
+      "tool": "satchel.demand.prepare",
+      "args": {
+        "delegationId": {
+          "$from": "context",
+          "pointer": "/delegations/1/id"
+        },
+        "payload": {
+          "matterId": {
+            "$from": "context",
+            "pointer": "/delegations/1/matterId"
+          },
+          "amountCents": 75000,
+          "claims": [
+            {
+              "text": "Synthetic health evidence.",
+              "source": {
+                "documentId": {
+                  "$from": "read-matter1",
+                  "pointer": "/sources/0/documentId"
+                },
+                "version": 1,
+                "page": 1
+              }
+            },
+            {
+              "text": "A statement that needs evidence."
+            }
+          ]
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "health"
+          }
+        }
+      ]
+    },
+    {
       "id": "events",
       "tool": "satchel.events.list",
       "args": {
@@ -502,13 +615,13 @@
       },
       {
         "label": "inactive",
-        "email": "synthetic-satchel-inactive\u0040example.invalid",
+        "email": "synthetic-satchel-inactive@example.invalid",
         "initializer": "tests/agent-door/sponsor-fixtures.mjs",
         "negativeOnly": true
       },
       {
         "label": "excluded",
-        "email": "synthetic-satchel-excluded\u0040example.invalid",
+        "email": "synthetic-satchel-excluded@example.invalid",
         "initializer": "tests/agent-door/sponsor-fixtures.mjs",
         "negativeOnly": true
       }
@@ -516,12 +629,12 @@
     "reviewers": [
       {
         "label": "inactive",
-        "email": "synthetic-satchel-inactive\u0040example.invalid",
+        "email": "synthetic-satchel-inactive@example.invalid",
         "initializer": "tests/agent-door/sponsor-fixtures.mjs"
       },
       {
         "label": "excluded",
-        "email": "synthetic-satchel-excluded\u0040example.invalid",
+        "email": "synthetic-satchel-excluded@example.invalid",
         "initializer": "tests/agent-door/sponsor-fixtures.mjs"
       }
     ],
