@@ -4012,7 +4012,7 @@
       "executable": false
     },
     "src/satchel/door/events.ts": {
-      "sha256": "42b21256cf3fe98808d7983468d42823b371939caa7b6cd1320ebf0388f75d2f",
+      "sha256": "4d764352a312cb28a7039581068aee2656ff202b4600652ce1e4777fbf938565",
       "executable": false
     },
     "src/satchel/door/index.ts": {
@@ -5376,7 +5376,7 @@
       "executable": false
     },
     "tests/satchel/agent-events-flow.mjs": {
-      "sha256": "237cf15ab256eb613a623d63e01b960a5c29e08303c3746e0550bb3192afa856",
+      "sha256": "82e85dbfe00fadab5e008fe1b666e67609e1d73e804e708288465d3d802d01ff",
       "executable": false
     },
     "tests/satchel/agent-execution-browser.mjs": {
