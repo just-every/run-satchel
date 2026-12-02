@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.2 — 2026-12-02
+
+- **Setup finishes inside an agent sandbox that refuses `ps`.** The pinned platform moves from rer 0.2.143 to 0.2.163: `install`, `build`, `setup` and `dev` no longer stop with "Could not read process identities" when the host will not show the process table (an outside Codex agent in workspace-write hit this after the dependencies downloaded).
+- **Agent door copy at Base 729ab12a.** A Business token is refused until a signed policy envelope binds the Business, a missing Business settings row reads as a stopped Business, and a relay pull passes rows whose audit row is gone. rer 0.2.163's agent-door conformance passes 1412/1412.
+- **AGENTS.md runs rer from the project folder.** The launch block uses `npx -y --cache .rer-home/npm @runeditrun/rer@VERSION`, with no global install or PATH change, and points company set-up to the agent harness.
+- **No migrations.**
+
+## 0.1.1 — 2026-12-02
+
+- **Long company names wrap on a phone.** The workspace, client portal and sign-in wordmark lets the company name shrink within its flex item and break inside an unusually long word, so "Marlow & Pike Advisory" and "Northern Rivers Community Legal Centre" no longer scroll the page sideways at 390 px. The logo keeps its size and the name is never truncated.
+- **Platform and migrations unchanged.** It stays on rer 0.2.143 and adds no migrations.
+
 ## 0.1.0 — 2026-11-27
 
 The first release. Satchel is practice management for a 1–10 lawyer US firm, and it runs in your own Cloudflare account.
