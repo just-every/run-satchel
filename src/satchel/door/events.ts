@@ -1,6 +1,6 @@
 import type { AgentEvent, ResourceContext } from '../../modules/agent-door/index.ts'
 import { authorizedDelegation } from '../agent-authority.ts'
-import { gateGrants } from '../role-areas.ts'
+import { gateGrants, requireArea } from '../role-areas.ts'
 import { stmt } from '../model.ts'
 import { actor } from './native.ts'
 import { matterResource, proposalResource } from './tools.ts'
@@ -28,12 +28,16 @@ export async function allowEvent(event:AgentEvent,ctx:ResourceContext){
   }
   const preparePrefix='satchel.proposal.prepare_'
   const preparing=saved.tool.startsWith(preparePrefix)
-  if(saved.tool!=='satchel.matter.context' && !preparing)return true
-  const action=preparing?'prepare-'+saved.tool.slice(preparePrefix.length):'context'
-  if(!ctx.scopes.includes(preparing?'satchel:prepare':'satchel:context'))return false
+  // Settlement demands are delegation-bound too: re-check the delegation and the documents area as the tool does.
+  const demand=saved.tool==='satchel.demand.prepare'?'write':saved.tool==='satchel.demand.read_source'?'read':null
+  // Any other Satchel tool fails closed; Base's own tools keep Base's checks.
+  if(saved.tool!=='satchel.matter.context' && !preparing && !demand)return !saved.tool.startsWith('satchel.')
+  const action=demand?'prepare-demand':preparing?'prepare-'+saved.tool.slice(preparePrefix.length):'context'
+  if(!ctx.scopes.includes(demand==='write'||preparing?'satchel:prepare':'satchel:context'))return false
   const id=saved.summary?.nativeTarget?.id ?? saved.args?.delegationId ?? saved.summary?.arguments?.delegationId
   if(!id)return false
   const grant=await authorizedDelegation(ctx.db,who,id,action)
+  if(demand)requireArea(who,'documents',demand)
   gateGrants(who,'GET','/api/satchel/agent/matters/'+grant.matter_id)
   return true
  }catch(error){

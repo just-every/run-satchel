@@ -152,7 +152,7 @@ export async function followApprovalDecisions(){
   const doc=await h.json('/matters/'+m.id+'/documents',{name:'Private-source.txt',mime:'text/plain',visibility:'matter',
    contentBase64:Buffer.from('Private source content').toString('base64')},h.owner);
   const {delegation}=await authorizeAgent(h,key,m.id,{healthReference:'Reviewed processing terms',
-   delegation:{sources:[{documentId:doc.id,version:1,kind:'health'}]}});
+   delegation:{actions:['context','prepare-matter','prepare-bill','prepare-deadline','prepare-demand'],sources:[{documentId:doc.id,version:1,kind:'health'}]}});
   const other=await h.json('/keys',{label:'Other coordinator'},h.owner);
   await authorizeAgent(h,other,m.id);
   await policy(h,heldPolicy());
@@ -173,8 +173,20 @@ export async function followApprovalDecisions(){
   assert.deepEqual(await changes(other),[]);
   await h.json('/integrations/'+integration.id+'/dispatch',{},h.owner);
   assert.deepEqual(delivered.map(e=>e.id),events.map(e=>e.id));
+  // A held settlement demand on the same delegation follows the same delegation fence.
+  const demandResp=await h.request('/mcp',rpc('tools/call',{name:'satchel.demand.prepare',arguments:{
+   delegationId:delegation.id,payload:{matterId:m.id,amountCents:100000,claims:[{text:'Private source content',source:{documentId:doc.id,version:1,page:1}}]},idempotency_key:'demand-follow'
+  }}),'',{authorization:'Bearer '+key.key});
+  const demandPending=(await demandResp.json()).result._meta['com.runeditrun/error'].approval;
+  const demandEvents=async k=>(await tool(h,k,'satchel.events.list',{})).structuredContent.events.filter(e=>e.uri===demandPending.url);
+  assert.deepEqual((await demandEvents(key)).map(e=>e.type),['approval.pending']);
   await h.json('/agent-delegations/'+delegation.id+'/revoke',{reason:'End the reviewed work'},h.owner);
   assert.deepEqual(await changes(key),[]);
+  assert.deepEqual(await demandEvents(key),[]);
+  const {approval:demandApproval}=await (await h.request('/agents/api/approvals/'+demandPending.id,undefined,h.owner)).json();
+  await h.request('/agents/api/approvals/'+demandPending.id+'/reject',{revision:demandApproval.revision,summary_sha256:demandApproval.summary_sha256},h.owner);
+  assert.deepEqual(await demandEvents(key),[],'a decision after revocation stays hidden');
+  await h.json('/integrations/'+integration.id+'/dispatch',{},h.owner);
   await h.json('/integrations/'+integration.id+'/dispatch',{eventId:events[0].id},h.owner);
   assert.equal(delivered.length,2);
  }finally{await h.close();}
