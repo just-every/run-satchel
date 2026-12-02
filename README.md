@@ -35,6 +35,16 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
+A company setup can pass a private JSON file to `rer setup --answers FILE`
+with `OWNER_EMAIL` and a `company` object. With the company name and optional
+`offers` (a list of objects with a `name`), Satchel publishes an editable
+**New client inquiry** form when the firm has no intake form. It opens from
+`/` and shows up to 29 distinct offer names plus **Other**. Inquiries become
+private leads assigned to the principal. Signed-in staff can find the form and
+lead pipeline under **Matters**. The principal can edit or unpublish the form
+under **Intake forms**. Enter operating and billing defaults separately under
+**Firm**.
+
 For ordinary email-link sign-in use `rer dev --login`, open its printed outbox
 link, request a sign-in at `/signin`, and follow the newest confirmation link.
 `rer dev --stop` stops this checkout's server. Stop it before build or verify.
@@ -45,8 +55,7 @@ The public site is at https://run-satchel.com.
 
 The public run site has **Run Satchel** instructions at `/run` and owner guides
 at `/docs`. Its pages are built from the Markdown in `docs/`, `README.md`,
-`API.md` and `IMPORTING.md` with `rer build --site`. The installed `/` remains
-the Lobby. Start with [the getting-started guide](docs/getting-started.md).
+`API.md` and `IMPORTING.md` with `rer build --site`. The installed `/` opens the starter inquiry while it is published and has an active assignee. Otherwise it serves the Lobby. Start with [the getting-started guide](docs/getting-started.md).
 
 ## Do the first jobs
 

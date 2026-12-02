@@ -832,7 +832,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "804ba2fc5f48627285fecf709ae91437868d33638a56f51f9e3a4daa7b75dec0",
+      "sha256": "8edc8649bb6a2683a8c1cd54bfdbb8dfa50ac98500f9dec8859dfdead02bcbc4",
       "executable": false
     },
     "packaging.json": {
@@ -840,7 +840,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "1ba12faf43379c86b64c86818bb93637e1c07b24bd854bc581372ff878430a7e",
+      "sha256": "2dbdca49a1cc4a99d2cc62e43cc04e158a2ddd45762a24fd058910739b9f6c36",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1080,7 +1080,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "3f0e86261c877c7381b908857d28017943fb0910de38de119304a399cb06cd1e",
+      "sha256": "1fdde1e2d6b5a8bef9e466b33b4a999c5b329e501c887f582ec297d9c85d1157",
       "executable": false
     },
     "RELEASE.json": {
@@ -1441,6 +1441,10 @@
     },
     "src/family/legal/README.md": {
       "sha256": "84abac66e4a87409fe44223296a73279af8284cc6921e072ad751f1b8927e4c8",
+      "executable": false
+    },
+    "src/first-run.json": {
+      "sha256": "5bbb155d6fec6b668c3e80607b1ca5682a72358f49f073d14cf0aeaa9b361e33",
       "executable": false
     },
     "src/foundation/runtime/icon-head.ts": {
@@ -3907,6 +3911,10 @@
       "sha256": "c12f9d68f9c6395434e3e28d3534806d39fa1df48ad44cf0779c333b8d692034",
       "executable": false
     },
+    "src/satchel/first-run.ts": {
+      "sha256": "edc487b5fb369b44eab8d524f77362ca4919f44e3a381121140bb2cda3e11a86",
+      "executable": false
+    },
     "src/satchel/followup-links.ts": {
       "sha256": "d408b5a11a80add2f36c65d72dac3d781ca66090a2ccee310d5e28068b8c7192",
       "executable": false
@@ -3969,6 +3977,10 @@
     },
     "src/satchel/intake-forms.ts": {
       "sha256": "3878f9a9793fd936104515018fedf2e542363d918f423ad5a10dcd24df41c25f",
+      "executable": false
+    },
+    "src/satchel/intake-link.ts": {
+      "sha256": "da0479c5b904ff3b0c892d60d8d561c3bc92e5d647c0cadb7253eb84c1e1c053",
       "executable": false
     },
     "src/satchel/intake-submissions.ts": {
@@ -4136,7 +4148,7 @@
       "executable": false
     },
     "src/satchel/matters.ts": {
-      "sha256": "03ec834dad8370dbbf455c65f75a0fd0b2cb525fcc765457327a1d64311810ad",
+      "sha256": "9daf566fce2060c1dcbc957a4d35c71dc4f86d983e960e60c1ad70e9ec43065f",
       "executable": false
     },
     "src/satchel/microsoft-authority.ts": {
@@ -4556,7 +4568,7 @@
       "executable": false
     },
     "src/server.ts": {
-      "sha256": "677899974c11d62bc3747600b47cc1cb5e5269a23f3f8a64b10a1199591eea2f",
+      "sha256": "d1c31fa172d228b457f5964c2f3d4a0f73ce14f819fef44881e80737cfdd295b",
       "executable": false
     },
     "src/site/docs/DocsArticle.tsx": {
@@ -4856,7 +4868,7 @@
       "executable": false
     },
     "src/ui/intake-public.tsx": {
-      "sha256": "135827bdf0ac483ef632d3a08034e4e3658de9c6c2bcd1426e70463f408b78fd",
+      "sha256": "6b0c13044fe4261b356197408d9da623e6801d5ce24b944f54a78f79a5457970",
       "executable": false
     },
     "src/ui/integrations.tsx": {
@@ -4884,7 +4896,7 @@
       "executable": false
     },
     "src/ui/leads.tsx": {
-      "sha256": "100ddc383e0c4bce286a0582d8808568f65043c4b2aef36a598dae68194074b9",
+      "sha256": "180e05610bb11518ace474aa206e98220740caacedb78f2b7fd6f225c3c38507",
       "executable": false
     },
     "src/ui/ledes-xml.tsx": {
@@ -4924,7 +4936,7 @@
       "executable": false
     },
     "src/ui/matters.tsx": {
-      "sha256": "80040fad106d84ac9f437a194696fb13a62c47775f2c874d8b17dc0be31461c4",
+      "sha256": "9232e38be528df160f479b92f8ceaf1aa487d4beca3fca32ade1d8fdec33a478",
       "executable": false
     },
     "src/ui/migration.tsx": {
@@ -5132,7 +5144,7 @@
       "executable": false
     },
     "src/ui/workspace.tsx": {
-      "sha256": "273a95d8175daa7f0407818c0d15b4661b7be0972bcd871875baa53d6305a900",
+      "sha256": "a001fc07681caba7d4df7ee33f5d9082e17189e3fcdd604aef29d028f4727b4c",
       "executable": false
     },
     "src/ui/writeoff-corrections.tsx": {

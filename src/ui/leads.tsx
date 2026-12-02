@@ -29,7 +29,7 @@ export function Leads({state,run,tick}:{state:Row;run:Run;tick:number}){
  useEffect(()=>{let active=true;if(role==='trust_officer')return;Promise.all([api('/leads'),api('/leads/report')]).then(([d,r])=>{if(active){setData(d);setReport(r);}}).catch(e=>{if(active)void run(async()=>{throw e;});});return()=>{active=false;};},[tick,role]);
  if(role==='trust_officer')return null;
  if(!data||!report)return <section className="panel" aria-busy="true"><h2>Lead pipeline</h2><p>Opening leads…</p></section>;
- return <section className="panel"><h2>Lead pipeline</h2>
+ return <section className="panel" id="lead-pipeline"><h2>Lead pipeline</h2>
   <h3>Your due follow-ups</h3>{!data.dueQueue.length?<p>Nothing due today.</p>:<ul aria-label="Your due follow-ups">{data.dueQueue.map((l:Row)=><li key={l.id}>{l.name}: {l.nextAction} · {l.nextActionDate}{l.overdue?' · overdue':' · due today'}</li>)}</ul>}
   <h3>Open leads</h3>{!data.leads.length&&<Empty>No open leads.</Empty>}{data.leads.map((l:Row)=><Lead key={l.id} l={l} state={state} data={data} counsel={counsel} run={run} tick={tick}/>)}
   {data.closed.length>0&&<details><summary>Closed leads</summary>{data.closed.map((l:Row)=><article className="record" key={l.id}><strong>{l.name} · {l.status}</strong><p>{l.summary}</p><IntakeHistory leadId={l.id} revision={l.revision}/></article>)}</details>}

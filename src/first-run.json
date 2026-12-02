@@ -1,0 +1,6 @@
+{
+  "opens": "the public new-client inquiry form from / and its lead pipeline in the Matters workspace",
+  "takes": {
+    "offers": { "label": "inquiry practice choices" }
+  }
+}

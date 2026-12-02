@@ -2,6 +2,7 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {api,type Row} from './common';
 import type {IntakeQuestion} from '../satchel/intake-forms';
+import {starterIntakeId} from '../satchel/intake-link';
 function shownQuestions(questions:IntakeQuestion[],answers:Record<string,string>){
  const active=new Set<string>();return questions.filter(q=>{const shown=!q.when||(active.has(q.when.key)&&answers[q.when.key]===q.when.equals);if(shown)active.add(q.key);return shown;});
 }
@@ -33,5 +34,6 @@ export function PublicIntake({formId}:{formId:string}){
     <button type="submit" disabled={busy}>{busy?'Receiving inquiry…':'Send inquiry'}</button>
    </fieldset>
   </form>}
+  {formId===starterIntakeId&&<p><a href="/signin">Staff and client portal sign in</a></p>}
  </main></div>;
 }
