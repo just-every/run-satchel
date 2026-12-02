@@ -148,7 +148,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "552c31787d796d863747de6ec9534cd2a1650d1a1cf41031c8f256209ecc064b",
+      "sha256": "57a6819129432031a06bcf628e7b60d71e40a8b192cd3874ce3e8f1c11f9f6d0",
       "executable": false
     },
     "AGENTS.md": {
@@ -160,7 +160,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "6df972277716ff00c905e79f87d94c4f5d8fce86c3be0305e3ced07787641fdb",
+      "sha256": "d2ecd5d72f656e89e698cfa17e666d1cde51c31477272439f2202cd911887a17",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -252,7 +252,7 @@
       "executable": false
     },
     "docs/integrations.md": {
-      "sha256": "65a833c514f09bbb5b0ada26a63ac2299c004fe789069a4186943828bfb5d4f2",
+      "sha256": "7dc5c137680138760e4d4b87cd5af43f0a73fb3475124fcaa2a5010cf7e48247",
       "executable": false
     },
     "docs/invoice-payments.md": {
@@ -865,6 +865,10 @@
     },
     "migrations/core/0134_business_retired.sql": {
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
+    "migrations/core/0135_agent_matter_events.sql": {
+      "sha256": "71ace3cbcc46de0b430347c6a8721cd0feddcfbe5f638ca9f17892e85141f762",
       "executable": false
     },
     "migrations/core/0135_invoice_payer_splits.sql": {
@@ -1804,7 +1808,7 @@
       "executable": false
     },
     "src/modules/agent-door/events.ts": {
-      "sha256": "0618fd09fdb05ba490b5623c59f7afceb6ddc45a16eff9283b6bc0563efb93e4",
+      "sha256": "2fdf831eee896bb9759539c3cb4907a16535d3e38b154610365d193a8f9983d5",
       "executable": false
     },
     "src/modules/agent-door/execution.ts": {
@@ -1812,7 +1816,7 @@
       "executable": false
     },
     "src/modules/agent-door/index.ts": {
-      "sha256": "18a5a6210a6f8fd0ff70cfd071f4dda65fa4123086fb92426dffcce96894c840",
+      "sha256": "440294b0f45212403ba6fade46615ea16cda5bbd1cf42e3e09bfbbf854aa1a49",
       "executable": false
     },
     "src/modules/agent-door/json-schema.ts": {
@@ -1924,7 +1928,7 @@
       "executable": false
     },
     "src/modules/agent-door/subscriptions.ts": {
-      "sha256": "e13e70bd1b1cad93c47457b33f17e05562ebfd65be6c69009157a815b52b4a05",
+      "sha256": "ec0e7580573541949b6bfc3064cfd8e38146724f47e5ded9e92562005885a1b3",
       "executable": false
     },
     "src/modules/agent-door/target.ts": {
@@ -1936,7 +1940,7 @@
       "executable": false
     },
     "src/modules/agent-door/types.ts": {
-      "sha256": "afc04d042cf0f2b9ce7d6109be50def9c83ddf17666d806f60ee70b548775a83",
+      "sha256": "f9370495b931d3ae14c31a5c89de1ad7e5e2e1a0fbc191af3a1ede0f7e16daa0",
       "executable": false
     },
     "src/modules/agent-door/wire.ts": {
@@ -3784,7 +3788,7 @@
       "executable": false
     },
     "src/satchel/agent-authority.ts": {
-      "sha256": "5a0ecd0e59cf2da90f3954c366998659d926abab32f3ae57381a85aa1dc400fe",
+      "sha256": "703f8b493ea21e035ffbfadfdda4cf75f8bdedfcdd071578ce9398f37bc050fb",
       "executable": false
     },
     "src/satchel/agent-context.ts": {
@@ -3800,7 +3804,7 @@
       "executable": false
     },
     "src/satchel/api.ts": {
-      "sha256": "a4a06e5a76c23a7b95990896151a4206062be09b43fb8c5d1ed08a662012a71e",
+      "sha256": "770c8109fdbb523c5c4da43bcd30d6b87aebbc6fc556e91c1477df941b2b127c",
       "executable": false
     },
     "src/satchel/appointments.ts": {
@@ -3812,7 +3816,7 @@
       "executable": false
     },
     "src/satchel/archive-policy.mjs": {
-      "sha256": "dad60e01fe8259fdd8eaaaddad957e30e5539d16019161d3c49a78cd58fb5a36",
+      "sha256": "a073a0fd027069deb946aba388187d87b7c72cde16b7bfc31f9058dcb42cf9b5",
       "executable": false
     },
     "src/satchel/archive-transport.ts": {
@@ -4007,8 +4011,12 @@
       "sha256": "50364241f1e0aa0d3e74f9e10278ca36ef219e081e65589a64fb6b067930965b",
       "executable": false
     },
+    "src/satchel/door/events.ts": {
+      "sha256": "42b21256cf3fe98808d7983468d42823b371939caa7b6cd1320ebf0388f75d2f",
+      "executable": false
+    },
     "src/satchel/door/index.ts": {
-      "sha256": "3da7d1b53a0919560bfdcd4a254f867259ae84714a6abdf9c778886e71e58fe7",
+      "sha256": "b661c76592a51f50d35337e2a8c035ad9d2e05dfb9632b663558d78f80375bfb",
       "executable": false
     },
     "src/satchel/door/native.ts": {
@@ -4024,7 +4032,7 @@
       "executable": false
     },
     "src/satchel/door/tools.ts": {
-      "sha256": "615f2cd49c1d4db929abb0112cd78de2cfab1f914805026788258fe02e5b862a",
+      "sha256": "262dbe130aa7dd570489ae9e1c8a1b976ff80d261cf57bb4d3d1b94a9deab5b4",
       "executable": false
     },
     "src/satchel/economics.ts": {
@@ -4136,7 +4144,7 @@
       "executable": false
     },
     "src/satchel/integrations.ts": {
-      "sha256": "da333e94c4a142ec535dc1de801387bb0e026f3d66d9ed415fd4cc5911fed283",
+      "sha256": "0507a79f835d54e28264455a6269e3b9a9382cf847ae54e537bf05e04311e3f0",
       "executable": false
     },
     "src/satchel/invoice-delivery-access.ts": {
@@ -4320,7 +4328,7 @@
       "executable": false
     },
     "src/satchel/model.ts": {
-      "sha256": "2b65421308c777d75daf829fc0d402fbea85f87721a4e998ce3d98e6e4a91705",
+      "sha256": "6da571c1a80114d74bd7c3295e70bff991d5b0a8d417684c3408ac99e8acb8c0",
       "executable": false
     },
     "src/satchel/numbering.ts": {
@@ -4708,7 +4716,7 @@
       "executable": false
     },
     "src/satchel/webhooks.ts": {
-      "sha256": "4321e727f930a958448528438fd889b8629b3c66c084fa101ac36080ee134220",
+      "sha256": "dd269d9cdbd2f980554b754cb678d4abb7ed8dfe49484776f8834321f8ec9449",
       "executable": false
     },
     "src/satchel/workflow-runs.ts": {
@@ -5367,6 +5375,10 @@
       "sha256": "7af416c8827295da2c133e1d53f370c041d281ad42edaf5cf9b064a92bface5a",
       "executable": false
     },
+    "tests/satchel/agent-events-flow.mjs": {
+      "sha256": "237cf15ab256eb613a623d63e01b960a5c29e08303c3746e0550bb3192afa856",
+      "executable": false
+    },
     "tests/satchel/agent-execution-browser.mjs": {
       "sha256": "26d11fa33c37040ea48e409f9a136a44b8d6b75c4fa138bc45cba36949a74fb2",
       "executable": false
@@ -5452,7 +5464,7 @@
       "executable": false
     },
     "tests/satchel/connector-journal.test.mjs": {
-      "sha256": "c7680031d0a254021dece9414c0c152494fc7fd1d4fd94847eb039a62117c497",
+      "sha256": "5d8344207b8d7e125bbf9c9ea9f24e3e5141a3d43d56141ea0c56a7f8331cffb",
       "executable": false
     },
     "tests/satchel/consolidated-statement-fixture.mjs": {
@@ -5580,7 +5592,7 @@
       "executable": false
     },
     "tests/satchel/integrations.test.mjs": {
-      "sha256": "bc004698a43c686b3fb9d94b01b4d365f0d1f3072b85ed91ed1e8af9a0628f55",
+      "sha256": "1119861041a5ee83b59c1d2b7d06ef3d4a24187a975bfe65b12f270bfe1ca468",
       "executable": false
     },
     "tests/satchel/invoice-delivery-fixture.mjs": {
