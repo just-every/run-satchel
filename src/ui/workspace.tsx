@@ -41,7 +41,7 @@ export function Workspace(){
    const query=new URLSearchParams(window.location.search),matter=query.get('matter')??'';
    const source=query.get('source')??'',record=query.get('record')??'';
    if(data.actor.role==='billing')setTab('Time & bills');
-   if(!data.firm&&data.actor.role==='owner')setTab('Firm');
+   if(!data.firm&&!data.starterIntake&&data.actor.role==='owner')setTab('Firm');
    if(remindersLink)setTab('Reminders');
    if(['owner','lawyer','assistant'].includes(data.actor.role)&&Object.hasOwn(sourceTabs,source)&&record&&permittedMatter(matter)){
     setTab(sourceTabs[source]);setSelected(matter);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 — 2026-12-04
+
+- **Company setup opens with first content.** Satchel uses the company name and optional public practice choices to create an editable inquiry form linked to the private lead pipeline.
+- **Runs on rer 0.2.190.** The refreshed agent door uses Base's standalone policy defaults for authenticated agents and the signed company policy when paired.
+- **Instructions for coding agents.** Base's setup, adaptation, deployment and update instructions now lead into Satchel's legal data safeguards.
+- **Upgrade from 0.1.2.** The 21 migrations in `RELEASE.json` add firm, matter, portal, billing and agent workflow data. Back up the installation and rehearse the upgrade on a restored copy.
+
 ## 0.1.2 — 2026-12-02
 
 - **Setup finishes inside an agent sandbox that refuses `ps`.** The pinned platform moves from rer 0.2.143 to 0.2.163: `install`, `build`, `setup` and `dev` no longer stop with "Could not read process identities" when the host will not show the process table (an outside Codex agent in workspace-write hit this after the dependencies downloaded).

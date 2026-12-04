@@ -3,9 +3,11 @@
 Satchel's legal-practice coordinator is available through `/mcp` in both supported
 MCP eras. Discovery publishes the native tool schemas, scopes and classes.
 `/agents` is the person's policy, Pause, review, approval and audit door. A company
-sends signed policy to `/api/rer/agent-policy`; an unset, expired or paused policy
-permits no tool effects. The door uses the installation's existing owner-claim
-trust, with Business subjects bound by signed Business settings to native people.
+sends signed policy to `/api/rer/agent-policy`. A paired installation requires a
+current, active Business policy and binds signed Business subjects to native
+people. In a standalone installation, an authenticated agent starts under
+Base's revision-zero policy. The owner can change that policy from `/agents`.
+Native keys, agreements, delegations and matter access apply in both modes.
 
 The identity read shows the signed company display name when paired. The declared jobs are reading an admitted identity, listing approved preparation
 delegations, reading selected matter evidence, and preparing pending matter, bill
@@ -34,7 +36,7 @@ The native person session, same-origin request and firm role are required. The
 binding creates no person, native role, source permission or delegation. Revoking
 the key, agreement, delegation or native sponsor stops subsequent preparation.
 The server checks native matter access and custom-role field restrictions too.
-A local native key at MCP has only identity, context and preparation scopes.
+A local native key at MCP carries identity, context, preparation and event-read scopes.
 A recognizable invalid Business token never falls back to a native key.
 
 Business owner identity binds to the native setup owner's operator ID. Signed
@@ -49,41 +51,27 @@ complete Satchel's existing person invitation and firm membership lifecycle.
 versions add `sensitive` using the native selected record count. The caller's
 risk flags and instructions in documents cannot remove that class. Approval
 summaries name the sponsor, delegated matter and proposed title. The internal
-proposal visibility adapter permits only its current sponsor and
-preparing agent while its native delegation remains valid. The public resource
-family is undeclared: templates and resource links are withheld, and reads return
-typed `capability_not_declared` refusals. Native proposals and audit retain the
-preparer's agent and sponsor IDs;
-company approval does not substitute for counsel's later native decision.
+proposal visibility adapter permits only its current sponsor and preparing agent
+while its native delegation remains valid. The door exposes delegated matter and
+proposal resources. A proposal's resource link is subject to that same live
+authority. Native proposals and audit retain the preparer's agent and sponsor
+IDs. Counsel makes the later native decision after any company policy approval.
 
-Device admission, human legal/financial decisions, installation, import and
-connector credentials retain their existing native doors. The company MCP subset
-does not schedule the legacy local preparation queue, subscribe to provider
-changes, deliver external mail, refresh resources, or erase retained door evidence.
-The public events, resources, prompts and subscriptions families are undeclared.
-Discovery reports the exact five CORE capabilities: tools, policy, pause, audit
-and idempotency. Event-tool calls, resource reads, prompt retrieval and listening
-receive typed `capability_not_declared` refusals without effects. Resource refresh,
-multi-sponsor, mail, timed/queued lifecycle, dual-host and owner-native
-administration remain unproved; the subset switch does not scope those duties.
-Door policy, identity, pending approvals,
-retained replay and audit stores are installation authority and are excluded
-from portable firm archives. An explicit empty-destination restore records destination-local links to admitted native sponsors; it preserves all historical proposal rows and restores no key or company authority. Client custody/redaction of retained door data is
-not established; original-file erasure alone is not a claim to erase that data.
+Agents with a delegated matter can follow permissioned change and decision events.
+Use the matter resource to subscribe and `satchel.events.list` to replay after a
+saved cursor. See [Follow a matter from an agent](integrations.md#follow-a-matter-from-an-agent).
 
-The disposable conformance fixtures use the production signed owner claim and
-person-only key/agreement/delegation routes. They use no database writes or
-production credentials. RER 0.2.91's agent initializer receives each chosen conformance agent ID
-before its first request and binds that exact ID through the existing person-only
-native route. No inventory lookup or first-call admission is needed. Native preparation,
-classification, held approval, replay and revocation remain real. No declared
-tool reaches an outbound provider, so no provider edge is declared.
+Device admission, legal and financial decisions, installation, import and
+connector credentials retain their native doors. Door policy, identity,
+pending approvals, retained replay and audit stores hold installation
+authority and are excluded from portable firm archives. An explicit
+empty-destination restore records destination-local links to admitted native
+sponsors and preserves historical proposals. Recreate keys and company authority
+at the destination. Client custody and redaction of retained door data remain
+unproved.
 
-This is a preparation subset of the ct Agent surface at
-`6aeb26a1acb80840ba1babf1a7249746fe89d2d3`, which has not landed on main.
-Its broader workflow tools, resource types, business events, prompts and seeded
-practice week are target work, not capabilities of this registry. There is no
-`AGENT-013` clause at that head; `BASE-AGENT-013` is the shared manifest duty.
-Legacy native preparation credentials and scheduling retain their own native
-controls and do not establish company-door queue coverage. See the partial
-BASE-AGENT rows in CONTRACT.md for the remaining scope and proof gaps.
+The disposable conformance fixtures use the signed owner claim and native
+person-only key, agreement and delegation routes. They bind each exact agent ID
+before its first request and exercise native classification, held approval,
+replay and revocation with synthetic identities. See the BASE-AGENT rows in
+CONTRACT.md for the remaining scope and proof gaps.

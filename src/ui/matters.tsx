@@ -9,6 +9,7 @@ import {ConflictReview} from './conflict-review';
 import {MatterLifecycle} from './matter-lifecycle';
 import {Workflows} from './workflows';
 import {IntakeAdmin} from './intake-admin';
+import {starterIntakePath} from '../satchel/intake-link';
 import {Consultations} from './consultations';
 import {MatterTimeline} from './timeline';
 import {ClientShares} from './client-shares';
@@ -29,7 +30,9 @@ export function Matters({state,selected,choose,run,tick,go,sourceAnchor}:{source
  const needle=query.trim().toLowerCase();
  const matchingMatters=state.matters.filter((m:Row)=>[m.title,m.matter_number,m.client,m.practice_code,practiceNames.get(m.practice_code)].join(' ').toLowerCase().includes(needle));
  useEffect(()=>{let active=true;setDetail(undefined);if(selected)api('/matters/'+selected).then(d=>{if(active)setDetail(d);}).catch(()=>{});return()=>{active=false;};},[selected,tick]);
- return <div className="grid"><section className="panel"><h2>Matter register</h2><label>Find a matter<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={`Name, matter number or ${practiceAreaLabel.toLowerCase()}`}/></label>
+ return <div className="grid">
+  {state.starterIntake&&<section className="panel"><h2>New client inquiries</h2><p><a href={starterIntakePath}>Open public inquiry form</a> · <a href="#lead-pipeline">Review leads</a></p></section>}
+  <section className="panel"><h2>Matter register</h2><label>Find a matter<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={`Name, matter number or ${practiceAreaLabel.toLowerCase()}`}/></label>
   {matchingMatters.map((m:Row)=><button key={m.id} className={'record '+(selected===m.id?'current':'')} onClick={()=>choose(m.id)}>
    <strong>{m.matter_number} · {m.title}</strong>
    <span>{m.client} · {m.adverse}</span>

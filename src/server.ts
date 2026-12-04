@@ -25,6 +25,9 @@ import { lobbyResponse } from './base/lobby'
 import { setupStateResponse } from './base/setup-state'
 import { authResponse, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
+import { withFirstRun, type FirstRunContent } from '@runeditrun/rer/modules/first-run'
+import firstRun from './first-run.json'
+import { applyFirstRun, starterIntakeHome } from './satchel/first-run'
 
 // Start documents keep their own cache policy and add no-transform, so no proxy
 // rewrites the HTML React hydrates (Cloudflare's email address obfuscation
@@ -35,7 +38,7 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo({
+const worker: ExportedHandler<Bindings> = {
   async scheduled(controller,env) {
     const bindings=runtimeBindings(env), at=controller.scheduledTime, iso=new Date(at).toISOString()
     await Promise.all([
@@ -55,14 +58,21 @@ export default withDemo({
     if (door) return door
     const auth = await authResponse(request, env)
     if (auth) return auth
-    // The installed variant: the Lobby at / and the public claim state it reads.
+    // The installed home serves the starter intake when available, or the Lobby.
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
     const state = await setupStateResponse(request, runtimeBindings(env))
     if (state) return state
+    const intake = await starterIntakeHome(request, runtimeBindings(env))
+    if (intake) return intake
     const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
     if (lobby) return lobby
     const response=await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request)))
     if(/^\/(intake|book|consultation|followup)\//.test(new URL(request.url).pathname)){response.headers.set('referrer-policy','strict-origin');response.headers.set('cache-control','no-store, no-transform');response.headers.set('x-content-type-options','nosniff');}
     return rejectedResponse(request,response)
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+}
+
+export default withDemo(withFirstRun(worker, {
+  content: (firstRun as { content?: FirstRunContent }).content,
+  apply: applyFirstRun,
+}), { seed: seedDemo })
