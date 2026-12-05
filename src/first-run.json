@@ -1,0 +1,26 @@
+{
+  "opens": "Open matter deadlines in Reports → Saved reports",
+  "starter": {
+    "bootstrap": [
+      { "table": "s_meta", "values": { "id": 1, "party_revision": 0 } },
+      { "table": "s_number_settings", "values": { "id": 1, "pattern": "{year}-{sequence}", "start": 1, "padding": 4, "per_client": 0, "revision": "initial" } },
+      { "table": "s_trust_transfer_policy", "values": { "id": 1, "dual_authorization": 0, "revision": "initial" } },
+      { "table": "s_settlement_authority", "values": { "id": 1 }, "generated": ["epoch"] }
+    ],
+    "rows": [
+      {
+        "table": "s_saved_reports",
+        "values": {
+          "id": "starter-open-matter-deadlines",
+          "name": "Open matter deadlines",
+          "dashboard": "deadlines",
+          "filters": "{\"status\":\"open\"}",
+          "revision": "initial",
+          "created_by": "system:first-run",
+          "created_at": "1970-01-01T00:00:00.000Z",
+          "updated_at": "1970-01-01T00:00:00.000Z"
+        }
+      }
+    ]
+  }
+}

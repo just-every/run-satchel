@@ -20,11 +20,12 @@ import start from '@tanstack/react-start/server-entry'
 import { api } from './satchel/api'
 import { dispatch } from './base/dispatch'
 import { staticAssetResponse } from './base/static-assets'
-import { deploymentHealth } from './base/deployment-health'
 import { lobbyResponse } from './base/lobby'
 import { setupStateResponse } from './base/setup-state'
 import { authResponse, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import firstRun from './first-run.json'
 
 // Start documents keep their own cache policy and add no-transform, so no proxy
 // rewrites the HTML React hydrates (Cloudflare's email address obfuscation
@@ -35,7 +36,7 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo({
+const worker = withDemo({
   async scheduled(controller,env) {
     const bindings=runtimeBindings(env), at=controller.scheduledTime, iso=new Date(at).toISOString()
     await Promise.all([
@@ -66,3 +67,5 @@ export default withDemo({
     return rejectedResponse(request,response)
   },
 } satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+
+export default withFirstRun<Bindings, typeof worker>(worker, { starter: firstRun.starter })

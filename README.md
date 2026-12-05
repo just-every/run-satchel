@@ -34,6 +34,11 @@ command. Open the `RER_OPEN` link printed in your terminal, confirm the owner on
 **Finish setup**, then enter the workspace. The link is a local credential;
 keep it private. The default local launch sends no email.
 
+On a fresh installation, open **Reports → Saved reports** to find **Open matter
+deadlines**. Export it as CSV as you add matters. This report is private to the
+owner and has no delivery schedule. Company answers supplied to setup still
+configure the installation's branding and business details.
+
 If you already cloned the repository, run `rer dev` from the checkout root.
 Use the installed launcher on your PATH when working across fresh shells.
 If RER cannot download its pinned Node or pnpm but your npm registry works,

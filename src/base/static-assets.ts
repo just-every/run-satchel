@@ -16,6 +16,7 @@ export async function staticAssetResponse(request: Request, env: AssetBindings):
   try { path = decodeURIComponent(new URL(request.url).pathname) } catch { return null }
   const segments = path.split('/').slice(1)
   const name = segments.at(-1) ?? ''
+  if (path.toLowerCase() === '/src/first-run.json') return new Response(null, { status: 404 })
   if (!/.\.[A-Za-z0-9]+$/.test(name) || path.includes('\\') || path.includes('\0')) return null
   if (segments.some(segment => segment.startsWith('.')) || ['exports', '__dev'].includes(segments[0]) || name.endsWith('.rer')) return null
   let response = await env.ASSETS.fetch(request)

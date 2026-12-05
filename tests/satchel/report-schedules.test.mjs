@@ -50,12 +50,12 @@ test('REPORT-003 a weekly overdue-work report reaches current permitted recipien
 test('Saved report definitions preserve filters in CSV and archive without creating a schedule',async()=>{
  const h=await harness();try{
   const m=await open(h,'synthetic-satchel-1');await h.json('/matters/'+m.id+'/tasks',{title:'synthetic-satchel-work',priority:'high',dueDate:'2026-09-01'},h.owner);
-  const saved=await h.json('/saved-reports',{name:'synthetic-satchel-open',dashboard:'workload',filters:{status:'open',from:'2020-01-01',to:'2099-01-01'}},h.owner),d=saved.definitions[0];assert.deepEqual(d.filters,{status:'open',from:'2020-01-01',to:'2099-01-01'});
+  const saved=await h.json('/saved-reports',{name:'synthetic-satchel-open',dashboard:'workload',filters:{status:'open',from:'2020-01-01',to:'2099-01-01'}},h.owner),d=saved.definitions.find(report=>report.name==='synthetic-satchel-open');assert.deepEqual(d.filters,{status:'open',from:'2020-01-01',to:'2099-01-01'});
   assert.equal((await h.json('/report-schedules',undefined,h.owner)).schedules.length,0);
   assert.match(await(await h.request('/api/satchel/saved-reports/'+d.id+'/export',undefined,h.owner)).text(),/synthetic-satchel-work/);
   await h.json('/saved-reports',{id:d.id,revision:d.revision,name:d.name,dashboard:d.dashboard,filters:{status:'closed'}},h.owner);
   assert.doesNotMatch(await(await h.request('/api/satchel/saved-reports/'+d.id+'/export?status=open',undefined,h.owner)).text(),/synthetic-satchel-work/,'Request parameters cannot override the saved definition');
-  await h.restart();assert.deepEqual((await h.json('/saved-reports',undefined,h.owner)).definitions[0].filters,{status:'closed'});
+  await h.restart();assert.deepEqual((await h.json('/saved-reports',undefined,h.owner)).definitions.find(report=>report.id===d.id).filters,{status:'closed'});
   const archive=await(await h.request('/api/satchel/backup',undefined,h.owner)).text();assert.ok(archive.includes('s_saved_reports')&&archive.includes('synthetic-satchel-open'));
  }finally{await h.close();}
 });
@@ -70,5 +70,31 @@ test('Portal report recipients receive shared counts only and revoked readers re
   const mine=await h.json('/report-summaries',undefined,client);assert.equal(mine.summaries[0].summary.count,1);assert.equal(mine.summaries[0].summary.overdue,1);assert.doesNotMatch(JSON.stringify(mine),/synthetic-satchel|matterId|filters/);await h.json('/report-summaries',undefined,payer,403);
   await h.json('/portal-grants/'+grant.id+'/revoke',{reason:'Authority ended'},h.owner);await h.json('/report-summaries',undefined,client,403);const before=h.mails.length;await h.scheduled(nextMonday(1)+60000);await h.scheduled(nextMonday(1)+120000);assert.equal(h.mails.length,before);
   const state=await h.json('/report-schedules',undefined,h.owner);assert.equal(state.deliveries.find(d=>d.recipient==='client@example.test'&&d.status==='skipped')?.status,'skipped');assert.equal(state.exceptions.length,1);assert.doesNotMatch(JSON.stringify(state.exceptions),/synthetic-satchel/);
+ }finally{await h.close();}
+});
+
+
+test('The fresh saved report is private and an anonymous visitor cannot complete owner setup',async()=>{
+ const h=await harness();
+ try{
+  const setup=await h.request('/setup');
+  assert.equal(setup.status,303);
+  assert.equal(setup.headers.get('location'),'/signin?returnTo=%2Fsetup');
+  assert.doesNotMatch(await setup.text(),/owner@example\.test/);
+  assert.equal((await h.raw('/setup',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'confirm=yes&displayName=Unauthorized'})).status,401);
+  assert.equal((await h.request('/setup',undefined,h.owner)).status,200);
+  assert.equal((await h.request('/src/first-run.json')).status,404);
+  const reports='/saved-reports', name='Open matter deadlines';
+  const {definitions}=await h.json(reports,undefined,h.owner);
+  assert.equal(definitions.length,1);
+  const [report]=definitions;
+  assert.equal(report.name,name);
+  assert.equal(report.dashboard,'deadlines');
+  assert.deepEqual(report.filters,{status:'open'});
+  await h.json(reports,undefined,'',401);
+  await h.json(reports,{...report,name:'Unauthorized'},'',401);
+  assert.equal((await h.request('/api/satchel'+reports+'/'+report.id+'/export')).status,401);
+  assert.equal((await h.request('/api/satchel'+reports+'/'+report.id+'/export',undefined,h.owner)).status,200);
+  assert.deepEqual((await h.json(reports,undefined,h.owner)).definitions,definitions);
  }finally{await h.close();}
 });

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 — 2026-12-05
+
+- Fresh installations include **Open matter deadlines** under **Reports → Saved reports**. It is an owner-only report with a CSV export and no delivery schedule.
+- Pin rer 0.2.200 and refresh the Base agent door. The new installer-grants table adds schema only. Satchel leaves installer grants disabled.
+- Includes the work already on main since 0.1.2. See RELEASE.json for the full migration list.
+
 ## 0.1.2 — 2026-12-02
 
 - **Setup finishes inside an agent sandbox that refuses `ps`.** The pinned platform moves from rer 0.2.143 to 0.2.163: `install`, `build`, `setup` and `dev` no longer stop with "Could not read process identities" when the host will not show the process table (an outside Codex agent in workspace-write hit this after the dependencies downloaded).
