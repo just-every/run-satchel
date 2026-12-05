@@ -22,6 +22,8 @@ const lifecycle = operatorInstaller({
 export const adapter = lifecycle;
 export const { install } = lifecycle;
 export const commandAdapter = createCommandAdapter(lifecycle, {
+ // Hosted setup posts the setup token here. The signed claim has its own manifest route.
+ hooks: { ...lifecycle.hooks, owner: { path: '/auth/bootstrap', returnTo: '/', existingOwnerViaSignIn: true } },
  dev: developmentTarget, preview: previewTarget, verify: ['pnpm', ['run', 'verify:app']], deploy: ownerDeploy('deploy.json', lifecycle),
  mailOffSignIn: 'rer signin',
  portability: localPortability({ database: 'foundation', policyModule: 'src/satchel/archive-policy.mjs', buckets: { originals: 'ORIGINALS' }, transient: ['local runtime caches and logs'] }),
