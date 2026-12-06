@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4 — 2026-12-06
+
+- **Isolated application preparation completes.** The command adapter declares the hosted setup-token owner bootstrap: it posts the private setup token to `/auth/bootstrap`, returns to `/` and keeps an existing owner. rer's isolated build guest admits this declaration, where 0.1.3's function-valued owner name was refused before deployment. Local installs keep their own lifecycle, and the signed `/auth/owner-claim` route in `rer-setup.json` is unchanged.
+- **No migrations.** It stays on rer 0.2.200.
+
 ## 0.1.3 — 2026-12-05
 
 - Fresh installations include **Open matter deadlines** under **Reports → Saved reports**. It is an owner-only report with a CSV export and no delivery schedule.
