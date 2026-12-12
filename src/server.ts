@@ -22,7 +22,7 @@ import { dispatch } from './base/dispatch'
 import { staticAssetResponse } from './base/static-assets'
 import { lobbyResponse } from './base/lobby'
 import { setupStateResponse } from './base/setup-state'
-import { authResponse, runtimeBindings, type Bindings } from './auth.server'
+import { authResponse, operatorAuth, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
 import { withFirstRun } from '@runeditrun/rer/modules/first-run'
 import firstRun from './first-run.json'
@@ -60,7 +60,8 @@ const worker = withDemo({
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
     const state = await setupStateResponse(request, runtimeBindings(env))
     if (state) return state
-    const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
+    const bindings = runtimeBindings(env)
+    const lobby = await lobbyResponse(request, bindings, identity, undefined, req => operatorAuth(bindings).getSession(req))
     if (lobby) return lobby
     const response=await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request)))
     if(/^\/(intake|book|consultation|followup)\//.test(new URL(request.url).pathname)){response.headers.set('referrer-policy','strict-origin');response.headers.set('cache-control','no-store, no-transform');response.headers.set('x-content-type-options','nosniff');}

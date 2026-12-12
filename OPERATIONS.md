@@ -81,3 +81,13 @@ API key, plus the relay URL for RER or the account ID for Cloudflare.
 Resend and SendGrid connect directly to the selected provider. Provider
 configuration does not grant authority for firm reminders or scheduled sends.
 The principal must still record the existing provider review.
+
+## Recovering Business access
+
+Back up the installation before upgrading. Rehearse the migration on a restored
+copy. Installer grants stay with the installation and never travel in archives.
+Same-installation backups retain Business token denials. If an older backup
+lacks any active denials, carry them forward or keep Business bearer access
+closed until those tokens expire. Keep revocation enforcement in place through
+the last such expiry before returning to an older Worker. Leave applied migrations,
+current settings and live data intact.

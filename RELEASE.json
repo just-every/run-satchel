@@ -1,8 +1,10 @@
 {
-  "version": "0.1.4",
-  "previousVersion": "0.1.3",
-  "publicReleaseNotes": "Isolated application preparation now completes for Satchel: the command adapter declares the hosted setup-token owner bootstrap at /auth/bootstrap, returning to /, and keeps an existing owner. Local installs and the signed owner-claim route are unchanged. No migrations; it stays on rer 0.2.200.",
-  "migrations": [],
+  "version": "0.1.5",
+  "previousVersion": "0.1.4",
+  "publicReleaseNotes": "Business can now verify the active owner of this Satchel installation. When you’re signed in, Open app takes you straight to the practice workspace. Revoking one Business access token leaves other tokens working.",
+  "migrations": [
+    "0139_agent_access_revocations.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Read CONTRACT.md and OPERATIONS.md before configuring the installation. Preserve the existing archive identity and keep applied migration bytes unchanged."
+  "agentUpdateInstructions": "Back up the installation and rehearse the new migrations on a restored copy before updating the Worker. Preserve local settings and all unexpired access denials. See OPERATIONS.md for recovery."
 }

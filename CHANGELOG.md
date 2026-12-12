@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5 — 2026-12-12
+
+Business can now verify the active owner of this Satchel installation. When you’re signed in, Open app takes you straight to the practice workspace. Revoking one Business access token leaves other tokens working.
+
+Uses rer 0.2.239. Apply `0139_agent_access_revocations.sql` before updating the Worker.
+
 ## 0.1.4 — 2026-12-06
 
 - **Isolated application preparation completes.** The command adapter declares the hosted setup-token owner bootstrap: it posts the private setup token to `/auth/bootstrap`, returns to `/` and keeps an existing owner. rer's isolated build guest admits this declaration, where 0.1.3's function-valued owner name was refused before deployment. Local installs keep their own lifecycle, and the signed `/auth/owner-claim` route in `rer-setup.json` is unchanged.

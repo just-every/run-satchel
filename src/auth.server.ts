@@ -22,6 +22,7 @@ export interface Bindings {
  ASSETS?: Fetcher
  RER_DEMO?: string
  RER_OWNER_CLAIM_PUBLIC_KEYS?: string
+ RER_OWNER_CLAIM_APP_ORIGIN?: string
  RER_OWNER_CLAIM_ISSUER?: string
  RER_OWNER_CLAIM_INSTALLATION_ID?: string
  RER_DEPLOY_SOURCE?: string
