@@ -1,6 +1,5 @@
-import {BulkWork} from './bulk-work';
-import {useEffect,useState} from 'react';
-import {api,dollars,Empty,Field,Form,today,type Row,type Run} from './common';
+import {useEffect,useRef,useState} from 'react';
+import {api,dollars,Empty,Field,Form,type Row,type Run} from './common';
 const hours=(m:number)=>`${Math.floor(m/60)} h ${m%60} min`;
 const time=(iso:string,timeZone:string)=>new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone,timeZoneName:'short'});
 const sourceLabels:Record<string,string>={email:'Filed email',document:'Document',appointment:'Appointment'};
@@ -83,23 +82,61 @@ export function Timesheet({matterId,actor,run,tick}:{matterId:string;actor:Row;r
  useEffect(()=>{let active=true;api('/time'+(week?'?week='+week:'')).then(s=>{if(active){setSheet(s);setLoaded(week+':'+tick);}}).catch(e=>{if(active)void run(async()=>{throw e;});});return()=>{active=false;};},[week,tick]);
  const timerRun=(path:string,body:Row,message:string)=>run(async()=>{const r=await api(path,body);setSwitched(r.paused);},message);
  const ready=loaded===week+':'+tick;
- return <><BulkWork matterId={matterId} actor={actor} run={run} tick={tick}/><div className="grid"><section className="panel"><h2>Timers</h2><fieldset className="content" disabled={!ready} aria-busy={!ready}>
-  {switched&&<p className="notice">Paused {switched.matterNumber} · {switched.description} so timers never overlap.</p>}
-  {!sheet?.timers.length?<p>No timers running or paused.</p>:sheet.timers.map((t:Row)=><article className="record" key={t.id} aria-label={'Timer '+t.matterNumber}><strong>{t.matterNumber} · {t.description}</strong><p>{t.status==='running'?`Running since ${time(t.runningSince,sheet.timezone)}`:'Paused'} · {t.billable?'billable':'nonbillable'}</p>
-   <div className="inline">{t.status==='running'?<button type="button" onClick={()=>timerRun('/timers/'+t.id+'/pause',{revision:t.revision},'Timer paused; interval drafted')}>Pause</button>:<button type="button" onClick={()=>timerRun('/timers/'+t.id+'/resume',{revision:t.revision},'Timer resumed')}>Resume</button>}<button type="button" className="quiet" onClick={()=>timerRun('/timers/'+t.id+'/stop',{revision:t.revision},'Timer stopped')}>Stop</button></div></article>)}
-  {matterId?<Form label="Start timer" submit={d=>timerRun('/timers',{matterId,description:d.description,billable:d.billable==='on'},'Timer started')}><Field label="What you are working on" name="description"/><label className="check"><input type="checkbox" name="billable" defaultChecked/>Billable work</label></Form>:<Empty>Choose a matter to start a timer.</Empty>}
- </fieldset></section>
+ const editor=useRef<HTMLDetailsElement>(null);
+ const addTime=(date:string)=>{
+  const form=editor.current;
+  if(!form)return;
+  form.open=true;
+  form.querySelector<HTMLInputElement>('[name=date]')!.value=date;
+  form.querySelector<HTMLInputElement>('[name=minutes]')?.focus();
+ };
+ const localDay=sheet?new Intl.DateTimeFormat('sv-SE',{timeZone:sheet.timezone}).format(new Date()):'';
+ const defaultDay=sheet?.days.some((day:Row)=>day.date===localDay)?localDay:sheet?.week.start;
+ return <div className="time-desk">
  <section className="panel"><h2>Weekly timesheet</h2><fieldset className="content" disabled={!ready} aria-busy={!ready}>{!sheet?<p>Opening your timesheet…</p>:<>
-  <label>Week of<input type="date" value={week||sheet.week.start} onChange={e=>setWeek(e.target.value)}/></label>
-  <p>Week {sheet.week.start} to {sheet.week.end} · {hours(sheet.week.totals.minutes)} · {dollars(sheet.week.totals.billableCents)} billable · times in {sheet.timezone}</p>
-  <ActivityQueue sheet={sheet} run={run} setSheet={setSheet}/>
-  {sheet.days.map((day:Row)=><div key={day.date} role="group" aria-label={'Day '+day.date}><h3>{day.date} · {hours(day.totals.minutes)} · {dollars(day.totals.billableCents)} billable</h3>
+
+  <div className="week-tools">
+   <label>Week of<input type="date" value={week||sheet.week.start} onChange={e=>setWeek(e.target.value)}/></label>
+   <small>{sheet.week.start} – {sheet.week.end}<br/>{sheet.timezone}</small>
+  </div>
+  <div className="totals">
+   <div>Total time<strong>{hours(sheet.week.totals.minutes)}</strong></div>
+   <div>Billable<strong>{dollars(sheet.week.totals.billableCents)}</strong></div>
+   <div>Posted<strong>{hours(sheet.week.totals.postedMinutes)}</strong></div>
+  </div>
+  <div className="week-strip">
+   {sheet.days.map((day:Row)=>{
+    const label=<><span>{new Date(day.date+'T12:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})}</span>
+     <strong>{Number(day.date.slice(-2))}</strong>
+     <small>{day.totals.minutes?day.totals.minutes+'m':'—'}</small></>;
+    return matterId?<button key={day.date} aria-current={localDay===day.date?'date':undefined}
+     aria-label={'Add time on '+day.date+' · '+hours(day.totals.minutes)} onClick={()=>addTime(day.date)}>{label}</button>:<div key={day.date}>{label}</div>;
+   })}
+  </div>
+  {matterId&&<details ref={editor} className="time-entry"><summary>Add time to the timesheet</summary><Form label="Add to timesheet" submit={d=>run(async()=>setSheet(await api('/time/drafts',{matterId,date:d.date,minutes:Number(d.minutes),description:d.description,billable:d.billable==='on',utbmsTask:d.utbmsTask,utbmsActivity:d.utbmsActivity})),'Time added to the timesheet')}><Field label="Day worked" name="date" type="date" value={defaultDay}/><Field label="Time spent (min)" name="minutes" type="number"/><Field label="Work performed" name="description"/><Field label="UTBMS task code" name="utbmsTask" required={false}/><Field label="UTBMS activity code" name="utbmsActivity" required={false}/><label className="check"><input type="checkbox" name="billable" defaultChecked/>Billable entry</label></Form></details>}
+  {!sheet.days.some((day:Row)=>day.drafts.length>0)&&<p className="no-time">No time entries this week.{matterId?' Select a day to add time.':''}</p>}
+  {sheet.days.filter((day:Row)=>day.drafts.length).map((day:Row)=><div key={day.date} role="group" aria-label={'Day '+day.date}><h3>{day.date} · {hours(day.totals.minutes)} · {dollars(day.totals.billableCents)} billable</h3>
    {day.drafts.map((d:Row)=><article className="record" key={d.id} aria-label={`Draft ${d.matterNumber} ${d.description}`}><strong>{d.matterNumber} · {d.description}</strong><p>{d.minutes} min{d.billedMinutes!==d.minutes?` (billed ${d.billedMinutes})`:''} · {d.billable?'billable':'nonbillable'} · {d.source} · {d.status}{d.utbmsTask?` · ${d.utbmsTask}`:''}{d.utbmsActivity?` · ${d.utbmsActivity}`:''} · {dollars(d.amountCents)}</p>
     {d.sources&&<ActivitySources sources={d.sources} matterId={d.matterId}/>}
     {d.status==='draft'&&<><Form key={d.revision} label="Save draft" submit={b=>run(async()=>setSheet(await api('/time/drafts/'+d.id,{revision:d.revision,minutes:Number(b.minutes),utbmsTask:b.utbmsTask,utbmsActivity:b.utbmsActivity,billable:b.billable==='on'})),'Draft saved')}><div className="inline"><Field label="Time spent (min)" name="minutes" type="number" value={d.minutes}/><Field label="UTBMS task" name="utbmsTask" value={d.utbmsTask??''} required={false}/><Field label="UTBMS activity" name="utbmsActivity" value={d.utbmsActivity??''} required={false}/></div><label className="check"><input type="checkbox" name="billable" defaultChecked={d.billable}/>Billable work</label></Form><button type="button" className="quiet" onClick={()=>run(async()=>setSheet(await api('/time/drafts/'+d.id,{revision:d.revision,reject:true})),'Draft rejected')}>Reject draft</button></>}
     {d.status==='rejected'&&<button type="button" className="quiet" onClick={()=>run(async()=>setSheet(await api('/time/drafts/'+d.id,{revision:d.revision,restore:true})),'Draft restored')}>Restore draft</button>}</article>)}
    {day.drafts.some((d:Row)=>d.status==='draft')&&<button type="button" onClick={()=>run(async()=>setSheet(await api('/time/post',{from:day.date,to:day.date})),'Day posted')}>Post day {day.date}</button>}</div>)}
-  <button type="button" onClick={()=>run(async()=>setSheet(await api('/time/post',{from:sheet.week.start,to:sheet.week.end})),'Week submitted')}>Submit week</button>
-  {matterId&&<details><summary>Add time to the timesheet</summary><Form label="Add to timesheet" submit={d=>run(async()=>setSheet(await api('/time/drafts',{matterId,date:d.date,minutes:Number(d.minutes),description:d.description,billable:d.billable==='on',utbmsTask:d.utbmsTask,utbmsActivity:d.utbmsActivity})),'Time added to the timesheet')}><Field label="Day worked" name="date" type="date" value={today()}/><Field label="Time spent (min)" name="minutes" type="number"/><Field label="Work performed" name="description"/><Field label="UTBMS task code" name="utbmsTask" required={false}/><Field label="UTBMS activity code" name="utbmsActivity" required={false}/><label className="check"><input type="checkbox" name="billable" defaultChecked/>Billable entry</label></Form></details>}
- </>}</fieldset></section></div></>;
+
+  <button className="quiet" type="button" onClick={()=>run(async()=>setSheet(await api('/time/post',{from:sheet.week.start,to:sheet.week.end})),'Week submitted')}>Submit week</button>
+
+ </>}</fieldset></section>
+ <div>
+ <section className="panel"><h2>Timers</h2><fieldset className="content" disabled={!ready} aria-busy={!ready}>
+  {switched&&<p className="notice">Paused {switched.matterNumber} · {switched.description} so timers never overlap.</p>}
+  {!sheet?.timers.length?<p>No timers running or paused.</p>:sheet.timers.map((t:Row)=><article className="record" key={t.id} aria-label={'Timer '+t.matterNumber}><strong>{t.matterNumber} · {t.description}</strong><p>{t.status==='running'?`Running since ${time(t.runningSince,sheet.timezone)}`:'Paused'} · {t.billable?'billable':'nonbillable'}</p>
+   <div className="inline">{t.status==='running'?<button type="button" onClick={()=>timerRun('/timers/'+t.id+'/pause',{revision:t.revision},'Timer paused; interval drafted')}>Pause</button>:<button type="button" onClick={()=>timerRun('/timers/'+t.id+'/resume',{revision:t.revision},'Timer resumed')}>Resume</button>}<button type="button" className="quiet" onClick={()=>timerRun('/timers/'+t.id+'/stop',{revision:t.revision},'Timer stopped')}>Stop</button></div></article>)}
+  {matterId?<Form label="Start timer" submit={d=>timerRun('/timers',{matterId,description:d.description,billable:d.billable==='on'},'Timer started')}><Field label="What you are working on" name="description"/><label className="check"><input type="checkbox" name="billable" defaultChecked/>Billable work</label></Form>:<Empty>Choose a matter to start a timer.</Empty>}
+ </fieldset></section>
+
+ {sheet&&<details className="panel suggestions">
+  <summary>Activity suggestions{sheet.activity.pending.length?' · '+sheet.activity.pending.length:''}</summary>
+  <fieldset className="content" disabled={!ready}><ActivityQueue sheet={sheet} run={run} setSheet={setSheet}/></fieldset>
+ </details>}
+ </div>
+ </div>;
 }

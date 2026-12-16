@@ -1080,7 +1080,7 @@
       "executable": false
     },
     "public/satchel.css": {
-      "sha256": "20c2f59c24e7a250f54de33fbad216d6bde37f154253973f9f6897e5b48cf527",
+      "sha256": "222c6f58b723c2783ad7cd15e68497e617f1803fa01802d10f5a5653232a9dd2",
       "executable": false
     },
     "public/site/closing-1152.avif": {
@@ -5012,7 +5012,7 @@
       "executable": false
     },
     "src/ui/billing.tsx": {
-      "sha256": "5318ac0f0cee0c6d456ac7e1685d2e31dde7e0f33760e68b24b349acca66540d",
+      "sha256": "4c7515eda7cbcb61b138f243bb9b0711c2b633c4c0751acaf4d2c0baf74858c8",
       "executable": false
     },
     "src/ui/booking-public.tsx": {
@@ -5240,7 +5240,7 @@
       "executable": false
     },
     "src/ui/matters.tsx": {
-      "sha256": "0535327cd658f0c872f4febcd59ef0006e38596633e318e7b7f6fb3a8028bff8",
+      "sha256": "40a07a2ca72ecea6ee9963e0011ef5ded5c0bc12fb49fbc6a6f8e048a647fd4d",
       "executable": false
     },
     "src/ui/migration.tsx": {
@@ -5404,7 +5404,7 @@
       "executable": false
     },
     "src/ui/timesheet.tsx": {
-      "sha256": "6fde4c3d7f36ecbc1ed6dcd554e2fe2552c5d3013450e178a86bcd23c28347e2",
+      "sha256": "7d2311b10acffde52453a03731f37d04029cd81fc4206b2723ff0bed4a725c80",
       "executable": false
     },
     "src/ui/trust-check-operating.tsx": {
@@ -5460,7 +5460,7 @@
       "executable": false
     },
     "src/ui/workspace.tsx": {
-      "sha256": "dcb129d87bcd68c6ef031ab410d9e31a5ac50712f871fb8967b87ce9acc4ab1d",
+      "sha256": "1774c8c5d9bd020be14cf5214aab350afc7620291c62270325f0fb1cd0b0ea78",
       "executable": false
     },
     "src/ui/writeoff-corrections.tsx": {

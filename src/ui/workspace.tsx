@@ -1,5 +1,6 @@
 import {identity,workspaceLabel} from '../identity';
 import {PrebillRuns} from './prebill-runs';
+import {BulkWork} from './bulk-work';
 import {Timesheet} from './timesheet';
 import {Trust} from './trust';
 import { useEffect,useState,useRef } from 'react';
@@ -23,10 +24,17 @@ import { ClientPortal } from './client-portal';
 import { FirmSearch } from './search';
 import { ReportSchedules } from './report-schedules';
 const sourceTabs:Record<string,string>={request:'Matters',task:'Tasks',deadline:'Deadlines',chronology:'Documents'};
-const tabs=['Matters','Time & bills','Documents','Deadlines','Tasks','Calendar','Reminders','Preparations','Move in','Firm','Team & safety','Trust'];
+const groups=[
+ ['Practice','Matters','Time & bills','Documents'],
+ ['Schedule','Tasks','Deadlines','Calendar','Reminders'],
+ ['Oversight','Preparations','Trust','Reports'],
+ ['Administration','Firm','Team & safety','Move in'],
+];
+const tabs=groups.flatMap(([, ...items])=>items).filter(item=>item!=='Reports');
 export function Workspace(){
  const [state,setState]=useState<Row>(),[tab,setTab]=useState('Matters'),[selected,setSelected]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[tick,setTick]=useState(0);
  const [searchCitation,setSearchCitation]=useState<Row>(),[sourceAnchor,setSourceAnchor]=useState('');
+ const [matterView,setMatterView]=useState('Register'),[billingView,setBillingView]=useState('');
  const first=useRef(true),[client,setClient]=useState<Row>();
  const search=useLocation({select:location=>location.searchStr});
  const remindersLink=new URLSearchParams(search).get('reminders')==='1';
@@ -44,6 +52,7 @@ export function Workspace(){
    if(!data.firm&&data.actor.role==='owner')setTab('Firm');
    if(remindersLink)setTab('Reminders');
    if(['owner','lawyer','assistant'].includes(data.actor.role)&&Object.hasOwn(sourceTabs,source)&&record&&permittedMatter(matter)){
+    if(source==='request')setMatterView('Client work');
     setTab(sourceTabs[source]);setSelected(matter);
     const reveal=()=>{
      const target=document.getElementById(source+'-'+record);
@@ -66,8 +75,49 @@ export function Workspace(){
  const navigation=useRef<HTMLElement>(null);
  useEffect(()=>{if(window.matchMedia('(max-width:700px)').matches)navigation.current?.querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'nearest'});},[tab]);
  const openPromiseFollowup=(matterId:string,draftId:string)=>{
-  setSelected(matterId);setSourceAnchor('matter-update-'+draftId);setTab('Matters');
+  setMatterView('Client work');setSelected(matterId);setSourceAnchor('matter-update-'+draftId);setTab('Matters');
  };
+ const heading=useRef<HTMLHeadingElement>(null);
+ const openSection=(section:string)=>{
+  setTab(section);
+  requestAnimationFrame(()=>heading.current?.focus());
+ };
+ const openBills=(id:string)=>{
+  setSelected(id);
+  setBillingView('Bills');
+  openSection('Time & bills');
+ };
+ const billingOnly=actor?.role==='billing';
+ const billingPage=billingView||(billingOnly?'Bills':'Time');
+ const billingPages=[
+  ...(!billingOnly?['Time']:[]),'Bills','Entries & expenses',
+  ...(['owner','lawyer','billing'].includes(actor?.role)?['Prebill runs']:[]),
+  'Rates & rules',...(['owner','lawyer','trust_officer'].includes(actor?.role)?['Settlements']:[]),
+  ...(!billingOnly?['Import']:[])
+ ];
  if(client)return <ClientPortal me={client}/>;
- return <div className="workspace" aria-busy={busy}><header><a className="brand" href="/app"><img src={identity.mark} alt=""/><span data-rer-name>{identity.deployment}</span></a><span>{workspaceLabel}</span>{state&&<FirmSearch matters={state.matters} tick={tick} open={item=>{if(item.matterId)setSelected(item.matterId);setSearchCitation(item.citation);setSourceAnchor(item.recordAnchor??'');setTab(item.tab);setError('');setNotice(`Opened ${item.type}: ${item.title}`);}}/>}<a href={signInHref}>Sign in</a></header><div className="layout"><nav ref={navigation} aria-label="Workspace">{visibleTabs.map(t=><button disabled={!state} className={t===tab?'selected':''} key={t} aria-current={t===tab?'page':undefined} onClick={()=>{setTab(t);setNotice('');setError('');}}>{t}</button>)}<p className="boundary">USD bill preparation.<br/>Trust records require officer review.</p></nav><main><div className="page-heading"><div><p className="eyebrow">YOUR FIRM</p><h1>{tab}</h1></div><div className="heading-tools">{actor&&<span className="badge">{actor.name} · {actor.role}</span>}{!state?null:!['Move in','Firm','Team & safety','Trust','Preparations','Reports','Reminders'].includes(tab)&&<label className="matter-picker">Current matter<select aria-label="Current matter" disabled={busy} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Choose a matter</option>{state.matters.map((m:Row)=><option key={m.id} value={m.id}>{m.matter_number} · {m.title}</option>)}</select></label>}</div></div>{error&&<p className="error" role="alert">{error}{error.includes('Sign in')&&<> <a href={signInHref}>Open sign in</a></>}</p>}{notice&&<p className="notice" role="status">{notice}</p>}{!state?<p>Opening your workspace…</p>:<fieldset disabled={busy} className="content">{tab==='Reports'&&actor&&['owner','lawyer'].includes(actor.role)&&<><Reports run={run} tick={tick} choose={setSelected} navigate={()=>setTab('Matters')}/><ReportSchedules state={state} run={run} tick={tick}/></>}{tab==='Trust'&&<Trust state={state} run={run} tick={tick}/>} {tab==='Matters'&&<Matters sourceAnchor={sourceAnchor} state={state} selected={selected} choose={setSelected} run={run} tick={tick} go={setTab}/>} {tab==='Time & bills'&&<><PrebillRuns matters={state.matters} matterId={selected} actor={actor} run={run} tick={tick} choose={setSelected}/>{actor.role!=='billing'&&<Timesheet matterId={selected} actor={actor} run={run} tick={tick}/>}<Billing matterId={selected} actor={actor} firm={state.firm} run={run} tick={tick}/></>} {tab==='Documents'&&<Documents matterId={selected} actor={actor} run={run} tick={tick} citation={searchCitation} closeCitation={()=>setSearchCitation(undefined)}/>} {tab==='Deadlines'&&<Deadlines matterId={selected} actor={actor} firm={state.firm} run={run} tick={tick}/>} {tab==='Tasks'&&<><Tasks matterId={selected} actor={actor} members={state.members} run={run} tick={tick} openPromiseFollowup={openPromiseFollowup}/><Workload actor={actor} state={state} run={run} tick={tick}/></>} {tab==='Reminders'&&<StaffReminders run={run} tick={tick} openPromiseFollowup={openPromiseFollowup} matterOnly={['billing','accountant'].includes(actor.role)} open={(r,tab)=>{setSelected(r.matterId);setTab(tab);}}/>} {tab==='Calendar'&&<><Calendar matterId={selected} actor={actor} firm={state.firm} run={run} tick={tick}/><Agenda matterId={selected} actor={actor} members={state.members} run={run} tick={tick}/></>} {tab==='Preparations'&&<Proposals proposals={state.proposals} run={run}/>} {tab==='Move in'&&<MoveIn actor={actor} run={run} tick={tick}/>} {tab==='Firm'&&<><Firm state={state} run={run} tick={tick}/>{actor.role==='owner'&&<StaffReminderDefaults run={run} tick={tick}/>}</>} {tab==='Team & safety'&&<Team state={state} run={run} tick={tick}/>}</fieldset>}</main></div></div>;
+ return <div className="workspace" aria-busy={busy}><header><a className="brand" href="/app"><img src={identity.mark} alt=""/><span data-rer-name>{identity.deployment}</span></a><span>{workspaceLabel}</span>{state&&<FirmSearch matters={state.matters} tick={tick} open={item=>{if(item.matterId)setSelected(item.matterId);setSearchCitation(item.citation);setSourceAnchor(item.recordAnchor??'');if(item.tab==='Matters')setMatterView(item.recordAnchor?'Client work':item.type==='Contacts'?'Contacts':item.type==='Notes'?'Timeline & evidence':'Register');
+  if(item.tab==='Time & bills')setBillingView('Bills');
+  setTab(item.tab);setError('');setNotice(`Opened ${item.type}: ${item.title}`);}}/>}<a href={signInHref}>Sign in</a></header><div className="layout"><nav ref={navigation} aria-label="Workspace">
+ {groups.map(([label,...items])=>{
+  const links=items.filter(item=>visibleTabs.includes(item));
+  return links.length>0&&<div className="nav-group" role="group" aria-label={label} key={label}>
+   <span aria-hidden="true">{label}</span>
+   {links.map(t=><button disabled={!state} className={t===tab?'selected':''} key={t} aria-current={t===tab?'page':undefined} onClick={()=>{
+    setTab(t);setNotice('');setError('');setSourceAnchor('');setMatterView('Register');setBillingView('');
+   }}>{t}</button>)}
+  </div>;
+ })}
+ <p className="boundary">USD bill preparation.<br/>Trust records require officer review.</p></nav><main><div className="page-heading"><div><p className="eyebrow">YOUR FIRM</p><h1 ref={heading} tabIndex={-1}>{tab}</h1></div><div className="heading-tools">{actor&&<span className="badge">{actor.name} · {actor.role}</span>}{!state?null:!['Move in','Firm','Team & safety','Trust','Preparations','Reports','Reminders'].includes(tab)&&<label className="matter-picker">Current matter<select aria-label="Current matter" disabled={busy} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Choose a matter</option>{state.matters.map((m:Row)=><option key={m.id} value={m.id}>{m.matter_number} · {m.title}</option>)}</select></label>}</div></div>{error&&<p className="error" role="alert">{error}{error.includes('Sign in')&&<> <a href={signInHref}>Open sign in</a></>}</p>}{notice&&<p className="notice" role="status">{notice}</p>}{!state?<p>Opening your workspace…</p>:<fieldset disabled={busy} className="content">{tab==='Reports'&&actor&&['owner','lawyer'].includes(actor.role)&&<><Reports run={run} tick={tick} choose={setSelected} navigate={()=>setTab('Matters')}/><ReportSchedules state={state} run={run} tick={tick}/></>}{tab==='Trust'&&<Trust state={state} run={run} tick={tick}/>} {tab==='Matters'&&<Matters openBills={()=>openBills(selected)} view={matterView} setView={setMatterView} sourceAnchor={sourceAnchor} state={state} selected={selected} choose={setSelected} run={run} tick={tick} go={page=>{setBillingView('');openSection(page);}}/>} {tab==='Time & bills'&&<>
+ <div className="view-switch" role="group" aria-label="Time and billing views">
+  <select className="compact-view" aria-label="Time and billing view" value={billingPage} onChange={e=>setBillingView(e.target.value)}>
+   {billingPages.map(page=><option key={page}>{page}</option>)}
+  </select>
+  {billingPages.map(page=><button key={page} aria-pressed={billingPage===page} onClick={()=>setBillingView(page)}>{page}</button>)}
+ </div>
+ {!billingOnly&&<div hidden={billingPage!=='Time'}><Timesheet matterId={selected} actor={actor} run={run} tick={tick}/></div>}
+ <div hidden={billingPage!=='Prebill runs'}><PrebillRuns matters={state.matters} matterId={selected} actor={actor} run={run} tick={tick} choose={openBills}/></div>
+ {!billingOnly&&<div hidden={billingPage!=='Import'}><BulkWork matterId={selected} actor={actor} run={run} tick={tick}/></div>}
+ <Billing view={billingPage} switchView={setBillingView} matterId={selected} actor={actor} firm={state.firm} run={run} tick={tick}/>
+ </>} {tab==='Documents'&&<Documents matterId={selected} actor={actor} run={run} tick={tick} citation={searchCitation} closeCitation={()=>setSearchCitation(undefined)}/>} {tab==='Deadlines'&&<Deadlines matterId={selected} actor={actor} firm={state.firm} run={run} tick={tick}/>} {tab==='Tasks'&&<><Tasks matterId={selected} actor={actor} members={state.members} run={run} tick={tick} openPromiseFollowup={openPromiseFollowup}/><Workload actor={actor} state={state} run={run} tick={tick}/></>} {tab==='Reminders'&&<StaffReminders run={run} tick={tick} openPromiseFollowup={openPromiseFollowup} matterOnly={['billing','accountant'].includes(actor.role)} open={(r,tab)=>{setSelected(r.matterId);setTab(tab);}}/>} {tab==='Calendar'&&<><Calendar matterId={selected} actor={actor} firm={state.firm} run={run} tick={tick}/><Agenda matterId={selected} actor={actor} members={state.members} run={run} tick={tick}/></>} {tab==='Preparations'&&<Proposals proposals={state.proposals} run={run}/>} {tab==='Move in'&&<MoveIn actor={actor} run={run} tick={tick}/>} {tab==='Firm'&&<><Firm state={state} run={run} tick={tick}/>{actor.role==='owner'&&<StaffReminderDefaults run={run} tick={tick}/>}</>} {tab==='Team & safety'&&<Team state={state} run={run} tick={tick}/>}</fieldset>}</main></div></div>;
 }
