@@ -56,7 +56,23 @@
 .view-switch button:hover, .view-switch button[aria-pressed=true] { color: var(--ink); background: var(--surface-sunk); box-shadow: none; }
 .view-switch button[aria-pressed=true] { box-shadow: inset 0 -3px var(--ink-pill); font-weight: 650; }
 .view-switch .open-matter { margin-left: auto; background: var(--ink-pill); color: var(--ink-pill-text); border-radius: var(--radius-pill); padding-inline: 18px; }
-.compact-view, .case-links .return-register { display: none; }
+.view-label, .workspace .quick-sections { display: none; }
+.sidebar-sections { display: grid; gap: 18px; }
+.workspace dialog#sections {
+ width: min(24rem, 92vw); max-height: 86dvh; padding: 18px; color: var(--ink);
+ background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-panel);
+}
+#sections::backdrop { background: rgb(5 31 38 / 42%); }
+#sections h2 { margin: 0; font-size: 24px; }
+#sections .nav-group {
+ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+ margin-top: 16px; gap: 4px;
+}
+#sections .nav-group > span { grid-column: 1 / -1; margin-left: 10px; }
+#sections .nav-group button { padding-inline: 10px; }
+#sections button { min-height: 44px; border: 0; white-space: normal; width: 100%; border-radius: 8px; }
+#sections .close-sections { width: auto; background: var(--surface-sunk); }
+body:has(#sections[open]) { overflow: hidden; }
 .prepare-bill summary { font-weight: 600; color: var(--ink-pill); font-size: 16px; }
 .workspace h2[tabindex] { scroll-margin: 32px; }
 .opening { max-width: 48rem; }
@@ -94,6 +110,24 @@
 .week-strip [aria-current] { background: var(--cognac-tint); color: var(--cognac-ink); border-color: var(--cognac); }
 .week-strip button:hover { background: var(--surface-sunk); color: var(--ink); border-color: var(--ink-pill); }
 .week-strip small { color: inherit; }
+.week-strip .day-plus {
+ align-self: end; display: grid; place-items: center; width: 20px; height: 20px; line-height: 1;
+ font-size: 18px; color: var(--ink-pill); border-radius: 50%; background: var(--surface-sunk);
+}
+.week-strip button:is(:hover,:focus-visible) .day-plus { background: var(--ink-pill); color: var(--ink-pill-text); }
+.workspace :is(.week-strip button, .time-entry summary, .case-summary, .quick-sections button, #sections button):focus-visible {
+ outline: 3px solid var(--focus); outline-offset: 2px;
+}
+.time-entry { margin: 16px 0; }
+.time-entry summary {
+ display: block; width: fit-content; padding: 10px 22px; min-height: 44px;
+ border-radius: var(--radius-pill); background: var(--ink-pill); color: var(--ink-pill-text);
+}
+.time-entry summary::-webkit-details-marker { display: none; }
+.time-entry summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.time-entry:not([open]) .close-time, .time-entry[open] .add-time { display: none; }
+.time-entry[open] summary { background: var(--surface-sunk); color: var(--ink); }
+.entry-matter { font-size: 15px; }
 .no-time { font-size: 15px; color: var(--muted); margin: 0 0 18px; }
 .suggestions > summary { padding: 0; }
 .work-summary > div { margin-right: auto; }
@@ -105,26 +139,41 @@
 }
 @media(max-width:900px) {
  .case-desk { display: block; }
- .case-links .return-register { display: inline-block; }
- .matter-list { max-height: 350px; }
+ .matter-list { max-height: none; overflow: visible; }
 }
 @media(max-width:700px) {
  .workspace > header { padding-top: 22px; }
- .workspace nav { gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--hairline); }
- .nav-group { display: flex; gap: 4px; }
- .nav-group + .nav-group { border-left: 1px solid var(--hairline); padding-left: 12px; }
- .nav-group > span, .page-heading .eyebrow { display: none; }
- .workspace nav button, .workspace nav button.selected { border-radius: var(--radius-pill); }
+ .workspace nav { display: block; overflow: visible; padding: 0 16px 10px; border-bottom: 1px solid var(--hairline); }
+ .sidebar-sections, .page-heading .eyebrow { display: none; }
+ .workspace .quick-sections { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+ .workspace .quick-sections button, .workspace .quick-sections button.selected {
+  flex: 1 0 auto; width: auto; font-size: 15px; min-height: 44px; padding: 8px 10px;
+  border-radius: var(--radius-pill); text-align: center;
+ }
+ .workspace .quick-sections .all-sections {
+  display: inline-flex; gap: 6px; justify-content: center; align-items: center;
+  background: var(--surface); color: var(--ink-pill); border-color: var(--ink-pill);
+ }
  .workspace .page-heading { position: relative; margin-bottom: 10px; }
  .workspace .heading-tools { margin-top: 8px; }
  .workspace .page-heading .badge { margin: 0; }
- .workspace .view-switch { padding: 4px 0 10px; margin-bottom: 14px; }
- .workspace .view-switch .compact-view { --rer-select-ink: var(--muted); display: block; flex: 1 1 0; min-width: 0; font-size: 16px; font-weight: 600; }
+ .workspace .view-switch { padding: 0 0 10px; margin-bottom: 12px; align-items: end; }
+ .workspace .view-label { display: grid; gap: 3px; flex: 1 1 0; min-width: 0; margin: 0; font-size: 14px; }
+ .workspace .view-switch .compact-view { --rer-select-ink: var(--muted); min-width: 0; font-size: 16px; font-weight: 600; }
  .view-switch button:not(.open-matter) { display: none; }
  .view-switch button { font-size: 14px; padding-inline: 9px; }
- .view-switch .open-matter { margin-left: 4px; padding-inline: 14px; }
+ .view-switch .open-matter { min-height: 44px; margin-left: 4px; padding-inline: 14px; }
  .case-desk .panel, .time-desk .panel, .work-summary { padding: 16px; }
- .week-strip { gap: 2px; }
+ .week-strip { gap: 3px; margin: 12px 0 0; }
+ .week-tools label { margin: 10px 0; gap: 3px; }
+ .time-entry { margin: 12px 0; }
+ .time-entry summary { padding-inline: 18px; }
+ .week-strip button:focus-visible { position: relative; outline-offset: 0; }
+ .workspace main:has(.view-switch) .page-heading:has(.matter-picker) { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+ .workspace main:has(.view-switch) .page-heading:has(.matter-picker) .heading-tools { display: contents; }
+ .workspace main:has(.view-switch) .page-heading .matter-picker { grid-column: 1 / -1; }
+ .workspace main:has(.view-switch) .page-heading .badge { max-width: 40vw; overflow-wrap: anywhere; }
+ .workspace main:has(.view-switch) .page-heading h1 { overflow-wrap: anywhere; }
  .week-strip > * { font-size: 12px; border-radius: 6px; min-width: 0; }
  .week-strip small { font-size: 11px; }
  .week-strip strong, .totals strong { font-size: 17px; }

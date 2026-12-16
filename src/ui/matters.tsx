@@ -35,31 +35,41 @@ export function Matters({state,selected,choose,run,tick,go,sourceAnchor,view,set
  const summary=useRef<HTMLElement>(null);
  const pages=['Register','Stages','Timeline & evidence','Workflows',...(staff?['Client work']:[]),'Contacts',...(state.actor.role!=='trust_officer'?['Intake']:[])];
  const registerSearch=useRef<HTMLInputElement>(null);
+ // A phone can reach the end of the register before the selected detail arrives.
+ useEffect(()=>{
+  const panel=summary.current;
+  if(panel&&document.activeElement===panel&&window.matchMedia('(max-width: 900px)').matches){
+   panel.scrollIntoView({block:'start'});
+  }
+ },[detail]);
  const inspectMatch=(id:string)=>{
   choose(id);
   setView('Register');
   requestAnimationFrame(()=>summary.current?.focus());
  };
- const inspect=(id:string)=>{
-  choose(id);
-  if(window.matchMedia('(max-width: 900px)').matches)summary.current?.focus();
+ const origin=useRef<HTMLButtonElement|null>(null);
+ const backToRegister=()=>{
+  const row=origin.current;
+  if(row?.isConnected&&row.getAttribute('aria-current')==='true')row.focus();
+  else registerSearch.current?.focus();
  };
  return <>
  <div className="view-switch" role="group" aria-label="Matter views">
-  <select className="compact-view" aria-label="Matter view" value={view} onChange={e=>setView(e.target.value)}>
+  <label className="view-label">Matter view
+  <select className="compact-view" value={view} onChange={e=>setView(e.target.value)}>
    {view==='Open'&&<option value="Open">Conflict search</option>}
    {pages.map(page=><option key={page}>{page}</option>)}
-  </select>
+  </select></label>
   {pages.map(page=><button key={page} aria-pressed={view===page} onClick={()=>setView(page)}>{page}</button>)}
   {counsel&&<button className="open-matter" aria-pressed={view==='Open'} onClick={()=>setView('Open')}><span aria-hidden="true">+ </span>Open a matter</button>}
  </div>
  <div hidden={view!=='Register'}>
  <div className="case-desk">
  <section className="panel register">
-  <div className="section-title"><h2>Matter register</h2><span className="badge" aria-live="polite">{matchingMatters.length} of {state.matters.length}</span></div>
+  <div className="section-title"><h2>Matter register</h2><span className="badge" aria-live="polite">{needle?`${matchingMatters.length} of ${state.matters.length} shown`:`${matchingMatters.length} ${matchingMatters.length===1?'matter':'matters'}`}</span></div>
   <label>Find a matter<input ref={registerSearch} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={`Name, matter number or ${practiceAreaLabel.toLowerCase()}`}/></label>
   <div className="matter-list">
-  {matchingMatters.map((m:Row)=><button key={m.id} className={'record '+(selected===m.id?'current':'')} aria-current={selected===m.id?true:undefined} onClick={()=>inspect(m.id)}>
+  {matchingMatters.map((m:Row)=><button key={m.id} className={'record '+(selected===m.id?'current':'')} aria-current={selected===m.id?true:undefined} onClick={event=>{origin.current=event.currentTarget;inspectMatch(m.id);}}>
    <strong><b>{m.matter_number}</b> {m.title}</strong>
    <span>{m.client} · {m.adverse}</span>
    {m.practice_code&&<span>{practiceLabel(m.practice_code)}</span>}
@@ -73,7 +83,7 @@ export function Matters({state,selected,choose,run,tick,go,sourceAnchor,view,set
   {selected&&!detail&&(detailError?<p role="alert">{detailError}</p>:<p aria-live="polite">Opening matter…</p>)}
   {detail&&detail.matter.id===selected&&<div className="detail"><h2>{detail.matter.title}</h2>
   <div className="case-links">
-   <button className="quiet return-register" onClick={()=>registerSearch.current?.focus()}>Back to register</button>
+   <button className="quiet return-register" onClick={backToRegister}>Back to register</button>
    {['Documents','Tasks','Time & bills'].filter(t=>staff||t==='Time & bills'&&state.actor.role==='billing').map(t=>
     <button key={t} className="quiet" onClick={()=>go(t)}>{t}</button>)}
   </div><dl><dt>Matter number</dt><dd>{detail.matter.matter_number}</dd><dt>Client number</dt><dd>{detail.matter.client_number}</dd><dt>{practiceAreaLabel}</dt><dd>{practiceLabel(detail.matter.practice_code)||'—'}</dd><dt>Client</dt><dd>{detail.matter.client}</dd><dt>Adverse party</dt><dd>{detail.matter.adverse}</dd><dt>Conflict conclusion</dt><dd>{detail.matter.review_note}</dd><dt>Reviewed by</dt><dd>{detail.matter.opened_by}</dd></dl><section aria-label="Recorded engagement restrictions">{detail.conflictTerms?.restrictions?.length>0&&<><h4>Engagement restrictions</h4><ul>{detail.conflictTerms.restrictions.map((r:string,i:number)=><li key={i}>{r}</li>)}</ul><p>Acknowledged by {detail.conflictTerms.acknowledged_by}</p></>}{['owner','lawyer'].includes(state.actor.role)&&detail.exclusions?.map((e:Row)=><article className="record" key={e.email}><p>{e.email}: {e.restriction}</p><Form label="Remove exclusion" submit={d=>run(()=>api('/matters/'+selected+'/restrictions/remove',{...d,email:e.email}),'Engagement exclusion removed')}><Field label="Restriction removal reason" name="reason"/></Form></article>)}</section><details><summary>Recorded conflict search</summary><p>{detail.conflict.at}</p><ConflictReview search={detail.conflict} choose={inspectMatch}/></details>{state.actor.role==='owner'&&<details className="access"><summary>Matter access · {detail.access.length}</summary>{detail.access.map((a:Row)=><p key={a.email}>{a.email}{a.email!==state.actor.email&&<button className="quiet" onClick={()=>run(()=>api('/matters/'+selected+'/access',{email:a.email,remove:true}),'Access removed')}>Remove</button>}</p>)}<Form label="Grant access" submit={d=>run(()=>api('/matters/'+selected+'/access',d),'Matter access granted')}><Field label="Firm member" name="email"><select name="email" required>{state.members.filter((m:Row)=>m.active).map((m:Row)=><option key={m.email} value={m.email}>{m.name}</option>)}</select></Field></Form></details>}</div>}

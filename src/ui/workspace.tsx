@@ -72,12 +72,20 @@ export function Workspace(){
  const run:Run=async(job,message='Saved')=>{setError('');setNotice('');setBusy(true);try{await job();await reload();setNotice(message);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
  const actor=state?.actor;
  const visibleTabs=actor&&['owner','lawyer'].includes(actor.role)?[...tabs,'Reports']:actor?.role==='billing'?['Matters','Time & bills','Reminders','Firm']:actor?.role==='accountant'?['Matters','Reminders','Trust']:tabs;
- const navigation=useRef<HTMLElement>(null);
- useEffect(()=>{if(window.matchMedia('(max-width:700px)').matches)navigation.current?.querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'nearest'});},[tab]);
+ const heading=useRef<HTMLHeadingElement>(null);
+ const sections=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{
+  const phone=window.matchMedia('(max-width:700px)');
+  const resize=()=>{if(!phone.matches&&sections.current?.open){
+   sections.current.close();
+   heading.current?.focus();
+  }};
+  phone.addEventListener('change',resize);
+  return ()=>phone.removeEventListener('change',resize);
+ },[]);
  const openPromiseFollowup=(matterId:string,draftId:string)=>{
   setMatterView('Client work');setSelected(matterId);setSourceAnchor('matter-update-'+draftId);setTab('Matters');
  };
- const heading=useRef<HTMLHeadingElement>(null);
  const openSection=(section:string)=>{
   setTab(section);
   requestAnimationFrame(()=>heading.current?.focus());
@@ -95,27 +103,48 @@ export function Workspace(){
   'Rates & rules',...(['owner','lawyer','trust_officer'].includes(actor?.role)?['Settlements']:[]),
   ...(!billingOnly?['Import']:[])
  ];
- if(client)return <ClientPortal me={client}/>;
- return <div className="workspace" aria-busy={busy}><header><a className="brand" href="/app"><img src={identity.mark} alt=""/><span data-rer-name>{identity.deployment}</span></a><span>{workspaceLabel}</span>{state&&<FirmSearch matters={state.matters} tick={tick} open={item=>{if(item.matterId)setSelected(item.matterId);setSearchCitation(item.citation);setSourceAnchor(item.recordAnchor??'');if(item.tab==='Matters')setMatterView(item.recordAnchor?'Client work':item.type==='Contacts'?'Contacts':item.type==='Notes'?'Timeline & evidence':'Register');
-  if(item.tab==='Time & bills')setBillingView('Bills');
-  setTab(item.tab);setError('');setNotice(`Opened ${item.type}: ${item.title}`);}}/>}<a href={signInHref}>Sign in</a></header><div className="layout"><nav ref={navigation} aria-label="Workspace">
- {groups.map(([label,...items])=>{
+ const sectionButton=(name:string)=>
+  <button disabled={!state} className={name===tab?'selected':''} key={name} aria-current={name===tab?'page':undefined} onClick={()=>{
+   setNotice('');setError('');setSourceAnchor('');setMatterView('Register');setBillingView('');
+   if(sections.current?.open){
+    sections.current.close();
+    openSection(name);
+   }else setTab(name);
+  }}>{name}</button>;
+ const sectionGroups=groups.map(([label,...items])=>{
   const links=items.filter(item=>visibleTabs.includes(item));
   return links.length>0&&<div className="nav-group" role="group" aria-label={label} key={label}>
    <span aria-hidden="true">{label}</span>
-   {links.map(t=><button disabled={!state} className={t===tab?'selected':''} key={t} aria-current={t===tab?'page':undefined} onClick={()=>{
-    setTab(t);setNotice('');setError('');setSourceAnchor('');setMatterView('Register');setBillingView('');
-   }}>{t}</button>)}
+   {links.map(sectionButton)}
   </div>;
- })}
+ });
+ if(client)return <ClientPortal me={client}/>;
+ return <div className="workspace" aria-busy={busy}><header><a className="brand" href="/app"><img src={identity.mark} alt=""/><span data-rer-name>{identity.deployment}</span></a><span>{workspaceLabel}</span>{state&&<FirmSearch matters={state.matters} tick={tick} open={item=>{if(item.matterId)setSelected(item.matterId);setSearchCitation(item.citation);setSourceAnchor(item.recordAnchor??'');if(item.tab==='Matters')setMatterView(item.recordAnchor?'Client work':item.type==='Contacts'?'Contacts':item.type==='Notes'?'Timeline & evidence':'Register');
+  if(item.tab==='Time & bills')setBillingView('Bills');
+  setTab(item.tab);setError('');setNotice(`Opened ${item.type}: ${item.title}`);}}/>}<a href={signInHref}>Sign in</a></header><div className="layout"><nav aria-label="Workspace">
+ <div className="quick-sections">
+  {visibleTabs.slice(0,2).map(sectionButton)}
+  <button className="all-sections" disabled={!state} aria-haspopup="dialog" aria-controls="sections" onClick={()=>sections.current?.showModal()}>
+   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6"><path d="M1 3h14M1 8h14M1 13h14"/></svg>
+   All sections
+  </button>
+ </div>
+ <dialog id="sections" ref={sections} aria-labelledby="sections-title">
+  <div className="section-title"><h2 id="sections-title">All sections</h2>
+   <button className="close-sections" onClick={()=>sections.current?.close()}>Close</button>
+  </div>
+  {sectionGroups}
+ </dialog>
+ <div className="sidebar-sections">{sectionGroups}</div>
  <p className="boundary">USD bill preparation.<br/>Trust records require officer review.</p></nav><main><div className="page-heading"><div><p className="eyebrow">YOUR FIRM</p><h1 ref={heading} tabIndex={-1}>{tab}</h1></div><div className="heading-tools">{actor&&<span className="badge">{actor.name} · {actor.role}</span>}{!state?null:!['Move in','Firm','Team & safety','Trust','Preparations','Reports','Reminders'].includes(tab)&&<label className="matter-picker">Current matter<select aria-label="Current matter" disabled={busy} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Choose a matter</option>{state.matters.map((m:Row)=><option key={m.id} value={m.id}>{m.matter_number} · {m.title}</option>)}</select></label>}</div></div>{error&&<p className="error" role="alert">{error}{error.includes('Sign in')&&<> <a href={signInHref}>Open sign in</a></>}</p>}{notice&&<p className="notice" role="status">{notice}</p>}{!state?<p>Opening your workspace…</p>:<fieldset disabled={busy} className="content">{tab==='Reports'&&actor&&['owner','lawyer'].includes(actor.role)&&<><Reports run={run} tick={tick} choose={setSelected} navigate={()=>setTab('Matters')}/><ReportSchedules state={state} run={run} tick={tick}/></>}{tab==='Trust'&&<Trust state={state} run={run} tick={tick}/>} {tab==='Matters'&&<Matters openBills={()=>openBills(selected)} view={matterView} setView={setMatterView} sourceAnchor={sourceAnchor} state={state} selected={selected} choose={setSelected} run={run} tick={tick} go={page=>{setBillingView('');openSection(page);}}/>} {tab==='Time & bills'&&<>
  <div className="view-switch" role="group" aria-label="Time and billing views">
-  <select className="compact-view" aria-label="Time and billing view" value={billingPage} onChange={e=>setBillingView(e.target.value)}>
+  <label className="view-label">Time &amp; bills view
+  <select className="compact-view" value={billingPage} onChange={e=>setBillingView(e.target.value)}>
    {billingPages.map(page=><option key={page}>{page}</option>)}
-  </select>
+  </select></label>
   {billingPages.map(page=><button key={page} aria-pressed={billingPage===page} onClick={()=>setBillingView(page)}>{page}</button>)}
  </div>
- {!billingOnly&&<div hidden={billingPage!=='Time'}><Timesheet matterId={selected} actor={actor} run={run} tick={tick}/></div>}
+ {!billingOnly&&<div hidden={billingPage!=='Time'}><Timesheet matter={state.matters.find((m:Row)=>m.id===selected)} matterId={selected} actor={actor} run={run} tick={tick}/></div>}
  <div hidden={billingPage!=='Prebill runs'}><PrebillRuns matters={state.matters} matterId={selected} actor={actor} run={run} tick={tick} choose={openBills}/></div>
  {!billingOnly&&<div hidden={billingPage!=='Import'}><BulkWork matterId={selected} actor={actor} run={run} tick={tick}/></div>}
  <Billing view={billingPage} switchView={setBillingView} matterId={selected} actor={actor} firm={state.firm} run={run} tick={tick}/>

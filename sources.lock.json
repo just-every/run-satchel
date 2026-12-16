@@ -1080,7 +1080,7 @@
       "executable": false
     },
     "public/satchel.css": {
-      "sha256": "222c6f58b723c2783ad7cd15e68497e617f1803fa01802d10f5a5653232a9dd2",
+      "sha256": "e20c53eb1bc0c986e20251a9b646db24052d9df3114500e470ba231c7b533ce2",
       "executable": false
     },
     "public/site/closing-1152.avif": {
@@ -5240,7 +5240,7 @@
       "executable": false
     },
     "src/ui/matters.tsx": {
-      "sha256": "40a07a2ca72ecea6ee9963e0011ef5ded5c0bc12fb49fbc6a6f8e048a647fd4d",
+      "sha256": "43970874324365743894ae821c4dc2938606397f55ac4d1841e32d016df29a00",
       "executable": false
     },
     "src/ui/migration.tsx": {
@@ -5404,7 +5404,7 @@
       "executable": false
     },
     "src/ui/timesheet.tsx": {
-      "sha256": "7d2311b10acffde52453a03731f37d04029cd81fc4206b2723ff0bed4a725c80",
+      "sha256": "77f676c7498f4b6a6eadac60c2504063119cf20c89cf710c8a984e00c7bc4a1c",
       "executable": false
     },
     "src/ui/trust-check-operating.tsx": {
@@ -5460,7 +5460,7 @@
       "executable": false
     },
     "src/ui/workspace.tsx": {
-      "sha256": "1774c8c5d9bd020be14cf5214aab350afc7620291c62270325f0fb1cd0b0ea78",
+      "sha256": "4efe485f756289b4279049bb5da933bf82007c1fca37485fac849cfbfb3c8056",
       "executable": false
     },
     "src/ui/writeoff-corrections.tsx": {

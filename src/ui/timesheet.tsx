@@ -77,13 +77,15 @@ function ActivityQueue({sheet,run,setSheet}:{sheet:Row;run:Run;setSheet:(sheet:R
  </section>;
 }
 
-export function Timesheet({matterId,actor,run,tick}:{matterId:string;actor:Row;run:Run;tick:number}){
+export function Timesheet({matter,matterId,actor,run,tick}:{matter?:Row;matterId:string;actor:Row;run:Run;tick:number}){
  const [sheet,setSheet]=useState<Row>(),[week,setWeek]=useState(''),[switched,setSwitched]=useState<Row|null>(null),[loaded,setLoaded]=useState('');
  useEffect(()=>{let active=true;api('/time'+(week?'?week='+week:'')).then(s=>{if(active){setSheet(s);setLoaded(week+':'+tick);}}).catch(e=>{if(active)void run(async()=>{throw e;});});return()=>{active=false;};},[week,tick]);
  const timerRun=(path:string,body:Row,message:string)=>run(async()=>{const r=await api(path,body);setSwitched(r.paused);},message);
  const ready=loaded===week+':'+tick;
  const editor=useRef<HTMLDetailsElement>(null);
- const addTime=(date:string)=>{
+ const dayButton=useRef<HTMLButtonElement|null>(null);
+ const addTime=(date:string,button:HTMLButtonElement)=>{
+  dayButton.current=button;
   const form=editor.current;
   if(!form)return;
   form.open=true;
@@ -108,12 +110,25 @@ export function Timesheet({matterId,actor,run,tick}:{matterId:string;actor:Row;r
    {sheet.days.map((day:Row)=>{
     const label=<><span>{new Date(day.date+'T12:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})}</span>
      <strong>{Number(day.date.slice(-2))}</strong>
-     <small>{day.totals.minutes?day.totals.minutes+'m':'—'}</small></>;
+     {(day.totals.minutes>0||!matterId)&&<small>{day.totals.minutes?day.totals.minutes+'m':'—'}</small>}</>;
     return matterId?<button key={day.date} aria-current={localDay===day.date?'date':undefined}
-     aria-label={'Add time on '+day.date+' · '+hours(day.totals.minutes)} onClick={()=>addTime(day.date)}>{label}</button>:<div key={day.date}>{label}</div>;
+     aria-label={'Add time on '+day.date+' · '+hours(day.totals.minutes)} aria-controls="time-entry" onClick={e=>addTime(day.date,e.currentTarget)}>
+      {label}<span className="day-plus" aria-hidden="true">+</span>
+     </button>:<div key={day.date}>{label}</div>;
    })}
   </div>
-  {matterId&&<details ref={editor} className="time-entry"><summary>Add time to the timesheet</summary><Form label="Add to timesheet" submit={d=>run(async()=>setSheet(await api('/time/drafts',{matterId,date:d.date,minutes:Number(d.minutes),description:d.description,billable:d.billable==='on',utbmsTask:d.utbmsTask,utbmsActivity:d.utbmsActivity})),'Time added to the timesheet')}><Field label="Day worked" name="date" type="date" value={defaultDay}/><Field label="Time spent (min)" name="minutes" type="number"/><Field label="Work performed" name="description"/><Field label="UTBMS task code" name="utbmsTask" required={false}/><Field label="UTBMS activity code" name="utbmsActivity" required={false}/><label className="check"><input type="checkbox" name="billable" defaultChecked/>Billable entry</label></Form></details>}
+  {matterId&&<details id="time-entry" ref={editor} className="time-entry" onKeyDown={event=>{
+   if(event.key!=='Escape'||!event.currentTarget.open)return;
+   event.currentTarget.open=false;
+   const target=dayButton.current?.isConnected?dayButton.current:event.currentTarget.querySelector('summary');
+   target?.focus();
+  }}>
+   <summary onClick={()=>{dayButton.current=null;}}>
+    <span className="add-time"><span aria-hidden="true">+ </span>Add time</span>
+    <span className="close-time">Close time entry</span>
+   </summary>
+   {matter&&<p className="entry-matter">For <strong>{matter.matter_number} · {matter.title}</strong></p>}
+   <Form label="Add to timesheet" submit={d=>run(async()=>setSheet(await api('/time/drafts',{matterId,date:d.date,minutes:Number(d.minutes),description:d.description,billable:d.billable==='on',utbmsTask:d.utbmsTask,utbmsActivity:d.utbmsActivity})),'Time added to the timesheet')}><Field label="Day worked" name="date" type="date" value={defaultDay}/><Field label="Time spent (min)" name="minutes" type="number"/><Field label="Work performed" name="description"/><Field label="UTBMS task code" name="utbmsTask" required={false}/><Field label="UTBMS activity code" name="utbmsActivity" required={false}/><label className="check"><input type="checkbox" name="billable" defaultChecked/>Billable entry</label></Form></details>}
   {!sheet.days.some((day:Row)=>day.drafts.length>0)&&<p className="no-time">No time entries this week.{matterId?' Select a day to add time.':''}</p>}
   {sheet.days.filter((day:Row)=>day.drafts.length).map((day:Row)=><div key={day.date} role="group" aria-label={'Day '+day.date}><h3>{day.date} · {hours(day.totals.minutes)} · {dollars(day.totals.billableCents)} billable</h3>
    {day.drafts.map((d:Row)=><article className="record" key={d.id} aria-label={`Draft ${d.matterNumber} ${d.description}`}><strong>{d.matterNumber} · {d.description}</strong><p>{d.minutes} min{d.billedMinutes!==d.minutes?` (billed ${d.billedMinutes})`:''} · {d.billable?'billable':'nonbillable'} · {d.source} · {d.status}{d.utbmsTask?` · ${d.utbmsTask}`:''}{d.utbmsActivity?` · ${d.utbmsActivity}`:''} · {dollars(d.amountCents)}</p>
