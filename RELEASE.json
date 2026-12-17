@@ -1,10 +1,8 @@
 {
-  "version": "0.1.5",
-  "previousVersion": "0.1.4",
-  "publicReleaseNotes": "Business can now verify the active owner of this Satchel installation. When you’re signed in, Open app takes you straight to the practice workspace. Revoking one Business access token leaves other tokens working.",
-  "migrations": [
-    "0139_agent_access_revocations.sql"
-  ],
+  "version": "0.1.6",
+  "previousVersion": "0.1.5",
+  "publicReleaseNotes": "Satchel's staff workspace opens on the work in front of you. Navigation is grouped by Practice, Schedule, Oversight and Administration. Matters starts with a searchable register and the selected matter beside it. Time & bills starts with the week, one-tap days and an Add time button. On a phone, every section is reachable from All sections, the pickers are labelled and the whole register shows in the page.",
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation and rehearse the new migrations on a restored copy before updating the Worker. Preserve local settings and all unexpired access denials. See OPERATIONS.md for recovery."
+  "agentUpdateInstructions": "Back up the installation, then update from 0.1.5 with the normal procedure and frozen dependencies. No migrations or settings changes are required. Preserve local settings and all unexpired access denials. Check Matters and Time & bills with each existing role at desktop and phone widths before switching traffic. To roll back, rebuild 0.1.5 with the same data and settings."
 }
