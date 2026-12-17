@@ -1,10 +1,16 @@
 # Changelog
 
-## 0.1.6 — 2026-12-17
+## 0.1.7 — 2026-12-17
 
 Satchel's staff workspace opens on the work in front of you. Navigation is grouped by Practice, Schedule, Oversight and Administration. Matters starts with a searchable register and the selected matter beside it. Time & bills starts with the week, one-tap days and an Add time button. On a phone, every section is reachable from All sections, the pickers are labelled and the whole register shows in the page.
 
+Version 0.1.6 was tagged but never released, so 0.1.7 is the first release with this workspace and supersedes it. The browser journeys now match the Current matter picker label exactly.
+
 No migrations. It stays on rer 0.2.239. Update from 0.1.5 with the normal procedure and frozen dependencies, and preserve local settings and all unexpired access denials.
+
+## 0.1.6 — 2026-12-17
+
+Tagged but never released. Superseded by 0.1.7, which carries the same product.
 
 ## 0.1.5 — 2026-12-12
 
