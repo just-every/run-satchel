@@ -24,7 +24,7 @@ test('TIME-007 guideline and code set configured at 1440px, a missing activity c
   const shot=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${name}.png`,fullPage:true});}};
   const panel=name=>page.locator('section.panel',{has:page.getByRole('heading',{name,exact:true})});
   const opened=async(scope,summary)=>{const d=scope.locator('details',{has:page.getByText(summary,{exact:true})});if(!await d.evaluate(e=>e.open))await d.locator('summary').click();return d;};
-  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter').selectOption(m.id);await view(page,'Rates & rules');
+  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter',{exact:true}).selectOption(m.id);await view(page,'Rates & rules');
   const ledes=()=>panel('LEDES and UTBMS');await ledes().getByText('No billing guideline for Harbor Mutual Insurance.',{exact:false}).waitFor();
 
   // The principal adds a firm code and records the insurer's guideline.
@@ -66,7 +66,7 @@ test('TIME-007 guideline and code set configured at 1440px, a missing activity c
   // The rejection, the replacement invoice and an unchanged bill total on a phone.
   const phone=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,storageState:await desktop.storageState()});await desktop.close();
   page=await phone.newPage();page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);await page.goto(h.origin+'/app');
-  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter').selectOption(m.id);await view(page,'Bills');
+  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter',{exact:true}).selectOption(m.id);await view(page,'Bills');
   await bill().getByRole('alert').getByText('Rejected line 2: A103 not allowed on L120 analysis; use A104',{exact:true}).waitFor();await bill().getByText('October services · $420.00',{exact:true}).waitFor();
   await revision().getByText(`LEDES 1998B invoice ${invoice}-R1 · replaces ${invoice} · e-billing status: not reported`,{exact:true}).waitFor();await shot('390-ledes-revision');
   const [phoneXmlDownload]=await Promise.all([page.waitForEvent('download'),revision().getByRole('button',{name:'Download LEDES XML 2.1.3'}).click()]);await done('LEDES invoice exported');

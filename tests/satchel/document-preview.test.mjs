@@ -27,7 +27,7 @@ test('DOC-002 authenticated PDF, image and text previews and exact original vers
   const context=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true,acceptDownloads:true}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(20000);
   const shot=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:process.env.SATCHEL_SCREENSHOTS+'/'+width+'-'+name+'.png',fullPage:true});
    if(name==='pdf-preview'||name==='version-comparison')await record.screenshot({path:process.env.SATCHEL_SCREENSHOTS+'/'+width+'-'+name+'-record.png'});}};
-  await signIn(page,h);await section(page,'Documents');await page.getByRole('heading',{name:'Documents',level:1,exact:true}).waitFor();await page.getByLabel('Current matter').selectOption(m.id);
+  await signIn(page,h);await section(page,'Documents');await page.getByRole('heading',{name:'Documents',level:1,exact:true}).waitFor();await page.getByLabel('Current matter',{exact:true}).selectOption(m.id);
   const upload=async bytes=>{await page.getByLabel('Original file',{exact:true}).setInputFiles({name:'Lease-review.pdf',mimeType:'application/pdf',buffer:bytes});await page.getByRole('button',{name:'Save original',exact:true}).click();await page.getByRole('status').getByText('Original saved; version history retained',{exact:true}).waitFor();};
   await upload(original);
   const record=page.locator('article.record').filter({has:page.getByText('Lease-review.pdf',{exact:true})});
@@ -45,14 +45,14 @@ test('DOC-002 authenticated PDF, image and text previews and exact original vers
   const text=await h.json(base+'/documents',{name:'Counsel-notes.txt',mime:'text/plain',contentBase64:Buffer.from('Counsel note: compare the original notice periods. <script>not executable</script>').toString('base64'),visibility:'matter'},h.owner);
   const image=await h.json(base+'/documents',{name:'Receipt.png',mime:'image/png',contentBase64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1sAAAAASUVORK5CYII=',visibility:'matter'},h.owner);
   // Reload obtains real retained originals rather than injecting UI state.
-  await page.reload();await section(page,'Documents');await page.getByLabel('Current matter').selectOption(m.id);
+  await page.reload();await section(page,'Documents');await page.getByLabel('Current matter',{exact:true}).selectOption(m.id);
   const notes=page.locator('article.record').filter({has:page.getByText(text.title,{exact:true})});await notes.getByRole('button',{name:'Preview and compare versions'}).click();await notes.locator('pre').getByText(/<script>not executable<\/script>/).waitFor();
   const receipt=page.locator('article.record').filter({has:page.getByText(image.title,{exact:true})});await receipt.getByRole('button',{name:'Preview and compare versions'}).click();await receipt.getByRole('img',{name:'Original image, version 1'}).waitFor();assert.ok(await receipt.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0));await shot('text-and-image');
   const word=await h.json(base+'/documents',wordUpload('Original Word notice'),h.owner);
   const edits=await Promise.all(['Counsel first Word revision','Counsel second Word revision'].map(t=>h.json(base+'/documents',{...wordUpload(t),documentId:word.id,revision:word.revision},h.owner)));
   assert.deepEqual(edits.map(v=>v.saveOutcome).sort(),['conflict','published']);
   for(const kind of ['xlsx','pptx'])await h.json(base+'/documents',{name:'Hearing.'+kind,mime:'application/octet-stream',visibility:'matter',contentBase64:office(kind).toString('base64')},h.owner);
-  await page.reload();await section(page,'Documents');await page.getByLabel('Current matter').selectOption(m.id);
+  await page.reload();await section(page,'Documents');await page.getByLabel('Current matter',{exact:true}).selectOption(m.id);
   const wordRecord=page.locator('article.record').filter({has:page.getByText(word.title,{exact:true})});await wordRecord.getByRole('button',{name:'Preview and compare versions'}).click();await wordRecord.getByText(/Counsel (first|second) Word revision/).waitFor();
   const review=await h.json('/documents/'+word.id+'/review',undefined,h.owner);await wordRecord.getByLabel('Conflict copy',{exact:true}).selectOption(review.conflicts[0].id);await wordRecord.getByRole('region',{name:'Preview version conflict',exact:true}).getByText(/Counsel (first|second) Word revision/).waitFor();
   if(process.env.SATCHEL_SCREENSHOTS)await wordRecord.screenshot({path:process.env.SATCHEL_SCREENSHOTS+'/'+width+'-word-conflict.png'});

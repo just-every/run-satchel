@@ -61,7 +61,7 @@ async function proveOfflineBalances(h,m,title,paid,due,stage){
   await context.addCookies(h.owner.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:h.origin,secure:true};}));
   const page=await context.newPage();page.setDefaultTimeout(20000);await page.goto(h.origin+'/app');
   if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
-  await section(page,'Time & bills');await page.getByLabel('Current matter').selectOption(m.id);await view(page,'Bills');
+  await section(page,'Time & bills');await page.getByLabel('Current matter',{exact:true}).selectOption(m.id);await view(page,'Bills');
   const card=page.locator('.bill-packages > article.record').filter({has:page.locator('strong').filter({hasText:new RegExp('^'+title+' ·')})});
   const dollars=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
   await card.getByText('Payments: '+dollars(paid),{exact:false}).waitFor();await card.getByText('remaining due '+dollars(due),{exact:false}).waitFor();

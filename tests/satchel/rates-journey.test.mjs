@@ -33,7 +33,7 @@ test('TIME-003 client override and future rate set at 1440px, work recorded eith
   };
   const fees=()=>page.locator('section.panel',{has:page.getByRole('heading',{name:'Fee agreement and budget',exact:true})});
   const opened=async(scope,summary)=>{const d=scope.locator('details',{has:page.getByText(summary,{exact:true})});if(!await d.evaluate(e=>e.open))await d.locator('summary').click();return d;};
-  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter').selectOption(a.id);await view(page,'Rates & rules');
+  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter',{exact:true}).selectOption(a.id);await view(page,'Rates & rules');
   await fees().getByText('Firm default $300.00 per hour · 6-minute increment.',{exact:false}).waitFor();
 
   // A client override from October and a future rate change from November.
@@ -60,7 +60,7 @@ test('TIME-003 client override and future rate set at 1440px, work recorded eith
   // The same agreement, charges and alert on a phone.
   const phone=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,storageState:await desktop.storageState()});await desktop.close();
   page=await phone.newPage();page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);await page.goto(h.origin+'/app');
-  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter').selectOption(a.id);await view(page,'Rates & rules');
+  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter',{exact:true}).selectOption(a.id);await view(page,'Rates & rules');
   await fees().getByRole('alert').filter({hasText:alert}).waitFor();await fees().getByRole('article',{name:'Rate Client Harper family from 2026-10-01'}).waitFor();
   await view(page,'Bills');await page.locator('section.panel',{has:page.getByRole('heading',{name:'Unbilled work',exact:true})}).getByRole('cell',{name:'$247.50'}).waitFor();await shot('390-rates-alert');await inspectAlerts(390);
   const entries=(await h.json('/matters/'+a.id+'/billing',undefined,h.owner)).entries;assert.deepEqual(entries.map(e=>[e.date,e.minutes,e.billedMinutes,e.rateCents,e.amountCents,e.rateSource]),[['2026-10-30',50,54,25000,22500,'rule'],['2026-11-01',50,54,27500,24750,'rule']]);

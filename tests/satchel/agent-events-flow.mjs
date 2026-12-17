@@ -61,7 +61,7 @@ async function editMilestone(page,h,matterId){
  }
  const nav=page.getByRole('navigation',{name:'Workspace'});
  await nav.getByRole('button',{name:'Matters',exact:true}).click();
- await page.getByLabel('Current matter').selectOption(matterId);await view(page,'Stages');
+ await page.getByLabel('Current matter',{exact:true}).selectOption(matterId);await view(page,'Stages');
  const form=page.locator('form',{has:page.getByRole('button',{name:'Save matter milestones'})});
  await form.getByLabel('Next milestone',{exact:true}).fill('Counsel-only evidence review');
  return form.getByRole('button',{name:'Save matter milestones'});

@@ -8,7 +8,7 @@ export async function collectionsBrowser(h,m,bill){
   const context=await browser.newContext({viewport:{width,height:1000},timezoneId:'UTC',ignoreHTTPSErrors:true});await context.addCookies(h.owner.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:h.origin,secure:true};}));
   const page=await context.newPage();page.setDefaultTimeout(20000);await page.goto(h.origin+'/app');
   if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
-  await section(page,'Time & bills');await page.getByLabel('Current matter').selectOption(m.id);await view(page,'Bills');
+  await section(page,'Time & bills');await page.getByLabel('Current matter',{exact:true}).selectOption(m.id);await view(page,'Bills');
   const panel=page.getByRole('region',{name:'Collections',exact:true});await panel.getByText('Retainer replenishment · Balance requires review',{exact:true}).waitFor();
   assert.match(await panel.innerText(),/void/);assert.match(await panel.innerText(),/\$100.00 remaining/);assert.match(await panel.innerText(),/Responsible owner/);
   await panel.getByText('Schedule and collection history',{exact:true}).first().click();await panel.getByRole('heading',{name:'Contact attempts'}).first().waitFor();assert.match(await panel.innerText(),/Step 2/);

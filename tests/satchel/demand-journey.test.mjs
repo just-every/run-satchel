@@ -96,7 +96,7 @@ test('AGENT-004 an agent drafts a cited demand that counsel can revise and appro
   await page.getByRole('button',{name:'Finish setup'}).click();
   await page.waitForURL(/\/app/);
   await section(page,'Documents');
-  await page.getByLabel('Current matter').selectOption(m.id);
+  await page.getByLabel('Current matter',{exact:true}).selectOption(m.id);
   const panel=page.getByRole('region',{name:'Settlement demands'});
   await panel.getByText(/propose settling Remodel dispute for \$18,500.00/).waitFor();
   await panel.getByText(/Missing legal authority/,{exact:false}).filter({hasText:/Counsel must review/}).waitFor();

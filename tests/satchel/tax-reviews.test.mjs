@@ -120,7 +120,7 @@ for(const width of [390])test(`BILL-004 reviewed tax setup, calculation, refusal
   const context=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);
   await page.goto(h.origin+'/signin');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.at(-1),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
-  const navigate=async()=>{await section(page,'Time & bills');await page.getByRole('heading',{level:1,name:'Time & bills',exact:true}).waitFor();await page.getByLabel('Current matter').selectOption(m.id);};
+  const navigate=async()=>{await section(page,'Time & bills');await page.getByRole('heading',{level:1,name:'Time & bills',exact:true}).waitFor();await page.getByLabel('Current matter',{exact:true}).selectOption(m.id);};
   await navigate();await view(page,'Rates & rules');
   const tax=page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Reviewed tax rules',exact:true})});
   await tax.getByText('Save a reviewed tax rule',{exact:true}).click();

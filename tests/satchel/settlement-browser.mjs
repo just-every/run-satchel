@@ -57,7 +57,7 @@ export async function settlementExecutionJourney({h,page,f,done}){
  await settings.getByText(enabled.reason,{exact:true}).waitFor();await settings.getByText(enabled.scope,{exact:true}).waitFor();await settings.getByText(enabled.actor,{exact:true}).waitFor();await settings.getByText(enabled.effectiveAt,{exact:true}).waitFor();
  await settlementScreens(page,settings,'settlement-settings-enabled');
 
- await navigate('Time & bills');await page.getByLabel('Current matter').selectOption(f.m.id);await view(page,'Settlements');
+ await navigate('Time & bills');await page.getByLabel('Current matter',{exact:true}).selectOption(f.m.id);await view(page,'Settlements');
  await record.getByLabel('Approval capacity').selectOption('counsel');
  await record.getByLabel('Settlement approval evidence').fill('Counsel reapproved this exact statement under the recorded sole-practitioner setting');
  await record.getByRole('button',{name:'Approve settlement revision',exact:true}).click();await done('Settlement approval recorded');
@@ -106,7 +106,7 @@ export async function settlementExecutionJourney({h,page,f,done}){
  const erasedStatement=await h.json(erasedPath+'/statements',{previousVersion:0,termsId:erasedTerms.id,outcome:'Recovery',grossCents:10000,reference:'Expired recovery source',earnedConfirmed:true,earningEvidence:'Source release completed',allocations:[],referrals:[]},h.owner);
  await h.json('/retention',{matterId:f.other.id,disposeAfter:'2020-01-01',basis:'Counsel records expired settlement retention'},h.owner);
  await h.json(erasedPath+'/dispose',{confirm:f.other.title,reason:'Principal approves disposal after retention expiry'},h.owner);
- await page.getByLabel('Current matter').selectOption(f.other.id);await view(page,'Settlements');
+ await page.getByLabel('Current matter',{exact:true}).selectOption(f.other.id);await view(page,'Settlements');
  await panel.getByRole('heading',{name:'Agreement version 1 · evidence erased',exact:true}).waitFor();
  await panel.getByRole('heading',{name:'Settlement version 1 · evidence erased',exact:true}).waitFor();
  assert.equal(await panel.getByRole('button',{name:'Approve settlement revision',exact:true}).count(),0);

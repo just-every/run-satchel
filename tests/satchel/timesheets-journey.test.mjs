@@ -18,7 +18,7 @@ test('TIME-001 timer started on a 390px phone, resumed and switched at 1440px, d
   const done=async text=>page.getByRole('status').getByText(text,{exact:true}).waitFor();
   const shot=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${name}.png`,fullPage:true});}};
   const timers=()=>page.locator('section.panel',{has:page.getByRole('heading',{name:'Timers',exact:true})});
-  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter').selectOption(a.id);
+  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter',{exact:true}).selectOption(a.id);
   await form(page,'Start timer').getByLabel('What you are working on').fill('Draft complaint');await form(page,'Start timer').getByRole('button',{name:'Start timer'}).click();await done('Timer started');
   await timers().getByRole('article',{name:'Timer '+a.matter_number}).getByText(/^Running since/).waitFor();await shot('390-timer-running');
   await timers().getByRole('article',{name:'Timer '+a.matter_number}).getByRole('button',{name:'Pause'}).click();await done('Timer paused; interval drafted');
@@ -28,7 +28,7 @@ test('TIME-001 timer started on a 390px phone, resumed and switched at 1440px, d
   page=await desktop.newPage();page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);await page.goto(h.origin+'/app');
   await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');
   const timerA=timers().getByRole('article',{name:'Timer '+a.matter_number});await timerA.getByText(/^Paused/).waitFor();await timerA.getByRole('button',{name:'Resume'}).click();await done('Timer resumed');await timerA.getByText(/^Running since/).waitFor();
-  await page.getByLabel('Current matter').selectOption(b.id);const start=form(page,'Start timer');await start.getByLabel('What you are working on').fill('Estate inventory');await start.getByLabel('Billable work').uncheck();await start.getByRole('button',{name:'Start timer'}).click();await done('Timer started');
+  await page.getByLabel('Current matter',{exact:true}).selectOption(b.id);const start=form(page,'Start timer');await start.getByLabel('What you are working on').fill('Estate inventory');await start.getByLabel('Billable work').uncheck();await start.getByRole('button',{name:'Start timer'}).click();await done('Timer started');
   await timers().getByText(`Paused ${a.matter_number} · Draft complaint so timers never overlap.`,{exact:true}).waitFor();await timerA.getByText(/^Paused/).waitFor();
   await timers().getByRole('article',{name:'Timer '+b.matter_number}).getByRole('button',{name:'Stop'}).click();await done('Timer stopped');
 
@@ -46,9 +46,9 @@ test('TIME-001 timer started on a 390px phone, resumed and switched at 1440px, d
   await sheet.getByRole('article',{name:`Draft ${b.matter_number} Estate inventory`}).getByText(/nonbillable · timer · posted/).waitFor();
   await drafts.nth(1).getByText(/· rejected ·/).waitFor();assert.equal(await dayGroup.getByRole('button',{name:'Post day '+today}).count(),0);
   await sheet.getByRole('button',{name:'Submit week'}).click();await done('Week submitted');
-  await page.getByLabel('Current matter').selectOption(a.id);await view(page,'Bills');const unbilled=page.locator('section.panel',{has:page.getByRole('heading',{name:'Unbilled work',exact:true})});
+  await page.getByLabel('Current matter',{exact:true}).selectOption(a.id);await view(page,'Bills');const unbilled=page.locator('section.panel',{has:page.getByRole('heading',{name:'Unbilled work',exact:true})});
   await unbilled.getByRole('cell',{name:'$240.00'}).waitFor();assert.equal(await unbilled.getByRole('row').count(),2);await shot('1440-posted');
-  await page.getByLabel('Current matter').selectOption(b.id);await unbilled.getByText('Nonbillable time recorded, never billed: 1 entry',{exact:true}).waitFor();
+  await page.getByLabel('Current matter',{exact:true}).selectOption(b.id);await unbilled.getByText('Nonbillable time recorded, never billed: 1 entry',{exact:true}).waitFor();
   const entries=(await h.json('/matters/'+a.id+'/billing',undefined,h.owner)).entries;assert.deepEqual(entries.map(e=>[e.minutes,e.amountCents,e.utbmsTask,e.utbmsActivity,e.createdBy]),[[45,24000,'L110','A101','owner@example.test']]);
   await bulkRevenueJourney(h,page);
   assert.deepEqual(errors,[]);
@@ -137,7 +137,7 @@ test('TIME-002 reviews filed activity on a phone and bills only the accepted ove
   await draft.getByText('20 min · billable · activity · posted · $100.00',{exact:true}).waitFor();
   await scan();await queue.getByText('No activity to review for this week.').waitFor();
   await sheet.getByRole('button',{name:'Submit week'}).click();await done('Week submitted');
-  await page.getByLabel('Current matter').selectOption(matter.id);await view(page,'Bills');
+  await page.getByLabel('Current matter',{exact:true}).selectOption(matter.id);await view(page,'Bills');
   const unbilled=page.locator('section.panel',{has:page.getByRole('heading',{name:'Unbilled work',exact:true})});
   await unbilled.getByRole('cell',{name:'$100.00'}).waitFor();
   assert.deepEqual((await billing()).entries.map(e=>[e.description,e.minutes,e.amountCents]),[['Reviewed discovery work',20,10000]]);

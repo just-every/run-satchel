@@ -14,7 +14,7 @@ for(const width of [390])test(`TIME-006 record a receipt-backed expense and reco
   const mail=h.mails.at(-1),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm',exact:true}).click();await page.waitForURL(/\/setup|\/app/);
   if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
   const tab=async name=>section(page,name);
-  await tab('Documents');await page.getByLabel('Current matter').selectOption(m.id);
+  await tab('Documents');await page.getByLabel('Current matter',{exact:true}).selectOption(m.id);
   const receipt=Buffer.from('County Court receipt 8841: estate filing fee USD 125.00');
   await page.getByLabel('Original file').setInputFiles({name:'court-filing-8841.txt',mimeType:'text/plain',buffer:receipt});await page.getByRole('button',{name:'Save original',exact:true}).click();await page.getByRole('status').getByText('Original saved; version history retained',{exact:true}).waitFor();
   await tab('Time & bills');await view(page,'Entries & expenses');

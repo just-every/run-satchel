@@ -79,7 +79,7 @@ test(`CAL-008 view overlapping hearings and an unconfirmed limitation date, assi
   const trial=await h.json('/matters/'+m.id+'/deadlines',{kind:'hearing',title:'Trial',date:'2027-03-20',timezone:'America/New_York',source:'Scheduling order paragraph 1'},h.owner);
   await h.json('/deadlines/'+trial.id+'/confirm',{revision:trial.revision},h.owner);
   await section(page,'Deadlines');
-  await page.getByLabel('Current matter').selectOption(m.id);
+  await page.getByLabel('Current matter',{exact:true}).selectOption(m.id);
   const proposal=form(page,'Propose deadline');
   await proposal.getByLabel('Deadline title').fill('File witness list');
   await proposal.getByLabel('Link to trial hearing (optional)').selectOption(trial.id);

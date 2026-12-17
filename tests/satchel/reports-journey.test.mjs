@@ -26,7 +26,7 @@ test(`REPORT-001 an attorney filters Litigation, drills an overdue source, downl
   await page.getByRole('button',{name:'Show overdue Deadlines',exact:true}).click();await page.getByRole('heading',{name:'Overdue Deadlines details',exact:true}).waitFor();
   const rows=page.getByRole('region',{name:'Overdue Deadlines report rows'});await rows.getByText('Discovery response due',{exact:true}).waitFor();await rows.getByRole('cell',{name:'Overdue',exact:true}).waitFor();assert.equal(await rows.locator('tbody tr').count(),1);await shot(rows,'reports-overdue');
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export overdue Deadlines',exact:true}).click()]);const chunks=[];for await(const c of await download.createReadStream())chunks.push(c);const csv=csvRows(Buffer.concat(chunks).toString('utf8'));assert.deepEqual(csv.map(r=>[r.id,r.title]),[[f.deadline.id,'Discovery response due']]);
-  await rows.getByRole('button',{name:'Open matter '+f.active.matter_number,exact:true}).click();await page.getByRole('heading',{name:'Matters',level:1,exact:true}).waitFor();assert.equal(await page.getByLabel('Current matter').inputValue(),f.active.id);
+  await rows.getByRole('button',{name:'Open matter '+f.active.matter_number,exact:true}).click();await page.getByRole('heading',{name:'Matters',level:1,exact:true}).waitFor();assert.equal(await page.getByLabel('Current matter',{exact:true}).inputValue(),f.active.id);
   const register=page.locator('section.panel',{has:page.getByRole('heading',{name:'Matter register',exact:true})});
   const findMatter=register.getByRole('searchbox',{name:'Find a matter'});
   for(const query of ['Litigation','LIT']){

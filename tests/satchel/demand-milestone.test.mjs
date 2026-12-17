@@ -74,7 +74,7 @@ test('AGENT-008 demand workflow requires reviewed evidence, prepares one native 
   }
   const selectMatter=async()=>{
    await section(page,'Matters');
-   await page.getByLabel('Current matter').selectOption(m.id);
+   await page.getByLabel('Current matter',{exact:true}).selectOption(m.id);
    await view(page,'Workflows');
   };
   await selectMatter();

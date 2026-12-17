@@ -89,7 +89,7 @@ test('AGENT-005 scheduled review ranks cited recommendations and preserves couns
    await page.waitForURL(h.origin+'/app');
   }
   const panel=await agenda();
-  await page.getByLabel('Current matter').selectOption(clinical.id);
+  await page.getByLabel('Current matter',{exact:true}).selectOption(clinical.id);
   await panel.getByText('Review settings for current matter',{exact:true}).click();
   await panel.getByLabel('Treatment record gap (days)').fill('20');
   await panel.getByLabel('Billing record gap (days)').fill('30');

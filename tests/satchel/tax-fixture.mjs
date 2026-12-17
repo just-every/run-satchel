@@ -39,7 +39,7 @@ export async function selectExemptTax(h,page,card){
  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();
  await section(page,'Time & bills');
  await page.getByRole('heading',{level:1,name:'Time & bills',exact:true}).waitFor();
- await page.getByLabel('Current matter').selectOption(selected.matterId);
+ await page.getByLabel('Current matter',{exact:true}).selectOption(selected.matterId);
  await view(page,'Bills');
  await card.getByLabel('Reviewed tax calculation',{exact:true}).selectOption(reviewId);
 }
