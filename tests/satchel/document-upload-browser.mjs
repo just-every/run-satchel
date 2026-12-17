@@ -3,6 +3,7 @@ import {mkdir,mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {uploadOriginals} from './document-upload-fixtures.mjs';
 import {join} from 'node:path';
+import {section} from './workspace-nav.mjs';
 export async function exerciseDocumentUploads(page,h,width){
  const panel=page.getByRole('region',{name:'Resumable uploads'}),bytes=Buffer.alloc(16*1024*1024,65);bytes.write('%PDF-1.7\nsynthetic-satchel-8\n');
  const original={name:'Resumable-record.pdf',mimeType:'application/pdf',buffer:bytes};
@@ -16,7 +17,7 @@ export async function exerciseDocumentUploads(page,h,width){
   await panel.getByRole('button',{name:'Resume Resumable-record.pdf',exact:true}).waitFor();
  }catch(error){if(process.env.SATCHEL_UPLOAD_PROOF)await page.screenshot({path:join(process.env.SATCHEL_UPLOAD_PROOF,'upload-failure-'+width+'.png'),fullPage:true});throw error;}finally{release();await page.unrouteAll({behavior:'wait'});}
  // A fresh page must recover its durable manifest, with no browser storage copy.
- await page.reload();await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Documents',exact:true}).click();
+ await page.reload();await section(page,'Documents');
  await panel.getByRole('button',{name:'Resume Resumable-record.pdf',exact:true}).waitFor();
  await panel.getByLabel('Files to transfer').setInputFiles(original);
  await panel.getByRole('button',{name:'Resume Resumable-record.pdf',exact:true}).click();
@@ -56,7 +57,7 @@ export async function exerciseDocumentUploads(page,h,width){
    await review.getByLabel('Reason for retaining this transferred version').fill('Reviewed the intervening saved original; keep this transfer next.');
    await review.getByRole('checkbox').check();await review.getByRole('button').click();
    await panel.getByText('Current document revision reviewed. Resume to retain this original in quarantine.').waitFor();
-   await page.reload();await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Documents',exact:true}).click();
+   await page.reload();await section(page,'Documents');
    await panel.getByRole('button',{name:'Resume Notice-large.pdf',exact:true}).waitFor();
    let retransfers=0;const count=request=>{if(request.url().includes('/parts/'))retransfers++;};page.on('request',count);
    try{await panel.getByRole('button',{name:'Resume Notice-large.pdf',exact:true}).click();await legacy.getByText('Version 3 · '+bytes.length+' bytes · Quarantined',{exact:false}).waitFor();assert.equal(retransfers,0,'Reviewed completion reuses verified parts');}finally{page.off('request',count);}

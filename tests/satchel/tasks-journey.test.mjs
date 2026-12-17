@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
+import {section} from './workspace-nav.mjs';
 const form=(page,name)=>page.locator('form',{has:page.getByRole('button',{name,exact:true})});
 async function notice(page,text){await page.getByRole('status').getByText(text).waitFor();}
 const width=390,height=844;
@@ -25,7 +26,7 @@ test(`MATTER-003 assign dependent discovery tasks, reassign an absent assistant,
   await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
   await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Tasks',exact:true}).click();await page.getByRole('heading',{level:1,name:'Tasks',exact:true}).waitFor();
+  await section(page,'Tasks');await page.getByRole('heading',{level:1,name:'Tasks',exact:true}).waitFor();
   const add=page.getByRole('form',{name:'Add task'});
   async function task(title,owner,priority,prerequisites=[]){await add.getByLabel('Task title').fill(title);await add.getByLabel('Owner').selectOption({label:owner});await add.getByLabel('Priority').selectOption(priority);for(const p of prerequisites)await add.getByRole('checkbox',{name:p,exact:true}).check();await add.getByRole('button',{name:'Add task'}).click();await notice(page,'Task added');}
   await task('Draft interrogatories','Dana Ortiz','high');await task('Serve interrogatories','Avery Barton','urgent',['Draft interrogatories']);await task('Review responses','Eli Brooks','normal',['Draft interrogatories','Serve interrogatories']);

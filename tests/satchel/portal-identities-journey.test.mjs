@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 import {scheme,draft,reviewed} from './invoice-numbering-fixture.mjs';
+import {section,view} from './workspace-nav.mjs';
 async function signIn(page,h,email,name){
  await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill(email);await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
  const mail=h.mails.toReversed().find(m=>m.to.includes(email)),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
@@ -21,7 +22,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`CLIENT-001 the princip
   const errors=[],owner=await(await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true})).newPage();owner.setDefaultTimeout(15000);owner.on('pageerror',e=>errors.push(String(e)));
   await signIn(owner,h,'owner@example.test','Avery Barton');
   // Principal: four identities through the portal-sharing form.
-  await owner.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Team & safety',exact:true}).click();const sharing=owner.getByLabel('Client portal sharing');await sharing.getByText('Joint access can affect privilege.',{exact:false}).waitFor();await sharing.getByLabel('Matter to share').selectOption(m.id);
+  await section(owner,'Team & safety');const sharing=owner.getByLabel('Client portal sharing');await sharing.getByText('Joint access can affect privilege.',{exact:false}).waitFor();await sharing.getByLabel('Matter to share').selectOption(m.id);
   const invite=async(person,kind,actsFor)=>{const form=sharing.locator('form',{has:owner.getByRole('button',{name:'Share with client',exact:true})});await form.getByLabel('Client',{exact:true}).selectOption({label:person});await form.getByLabel('Kind of access').selectOption(kind);if(actsFor)await form.getByLabel('Delegate acts for (client email)').fill(actsFor);await form.getByLabel('Reason for sharing').fill('Follows the lease review');await form.getByRole('button',{name:'Share with client',exact:true}).click();await owner.getByRole('status').getByText('Matter shared with the client').waitFor();};
   if(process.env.SATCHEL_SCREENSHOTS)await sharing.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/portal-grant-warning-${width}.png`});
   await invite('Casey Client · client@example.test','client');await invite('Jordan Co-client · cocl@example.test','co_client');await invite('Sam Co-client · second@example.test','co_client');await invite('Pat Payer · payer@example.test','payer');await invite('Dana Delegate · deleg@example.test','delegate','client@example.test');
@@ -30,7 +31,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`CLIENT-001 the princip
   await sharing.getByRole('button',{name:'Preview what cocl@example.test sees'}).click();await sharing.getByLabel('Preview for cocl@example.test').getByText(/Co-client view: 0 shared updates · nothing shared · 1 invoices · 0 message threads · 0 document requests/).waitFor();
   if(process.env.SATCHEL_SCREENSHOTS)await sharing.getByLabel('Preview for cocl@example.test').screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/portal-preview-${width}.png`});
   // Principal shares the release from the matter.
-  await owner.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();const shares=owner.locator('section.client-shares');await shares.getByRole('heading',{name:'Shared with the client'}).waitFor();
+  await section(owner,'Matters');await view(owner,'Client work');const shares=owner.locator('section.client-shares');await shares.getByRole('heading',{name:'Shared with the client'}).waitFor();
   const form=shares.locator('form',{has:owner.getByRole('button',{name:'Share with client',exact:true})});await form.getByLabel('Share a').selectOption('document');await form.getByLabel('Record to share').selectOption({label:'Settlement release.txt'});await form.getByLabel('Instructions for the client').fill('Review and tell us if you agree.');await form.getByRole('button',{name:'Share with client',exact:true}).click();await shares.getByRole('article',{name:'Shared Settlement release.txt'}).waitFor();
   assert.deepEqual(await iconOnly(owner),[]);assert.equal(await owner.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
   if(process.env.SATCHEL_SCREENSHOTS)await owner.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/portal-identities-staff-${width}.png`});
@@ -50,7 +51,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`CLIENT-001 the princip
   for(const page of [coclient,second,payer,delegate]){assert.deepEqual(await iconOnly(page),[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);}
   if(process.env.SATCHEL_SCREENSHOTS){await payer.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/portal-payer-${width}.png`});await coclient.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/portal-coclient-${width}.png`});}
   // The principal records and reviews the replacement before changing the delegate's access.
-  await owner.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Team & safety',exact:true}).click();await sharing.getByLabel('Matter to share').selectOption(m.id);
+  await section(owner,'Team & safety');await sharing.getByLabel('Matter to share').selectOption(m.id);
   const delegateGrant=sharing.getByRole('article').filter({hasText:'deleg@example.test · Delegate'});
   await delegateGrant.getByText('Replace delegate access',{exact:true}).click();
   await delegateGrant.getByLabel('Client the delegate will act for').selectOption('cocl@example.test');

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
+import {section,view,expand} from './workspace-nav.mjs';
 const form=(p,name)=>p.locator('form',{has:p.getByRole('button',{name,exact:true})});
 test('TIME-001 timer started on a 390px phone, resumed and switched at 1440px, day reviewed with UTBMS codes and posted once',async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
@@ -13,7 +14,7 @@ test('TIME-001 timer started on a 390px phone, resumed and switched at 1440px, d
   const phone=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true}),errors=[];let page=await phone.newPage();page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);
   await page.goto(h.origin+'/signin');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.at(-1),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
-  const tab=async name=>{await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{name,level:1,exact:true}).waitFor();};
+  const tab=async name=>{await section(page,name);await page.getByRole('heading',{name,level:1,exact:true}).waitFor();};
   const done=async text=>page.getByRole('status').getByText(text,{exact:true}).waitFor();
   const shot=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${name}.png`,fullPage:true});}};
   const timers=()=>page.locator('section.panel',{has:page.getByRole('heading',{name:'Timers',exact:true})});
@@ -45,7 +46,7 @@ test('TIME-001 timer started on a 390px phone, resumed and switched at 1440px, d
   await sheet.getByRole('article',{name:`Draft ${b.matter_number} Estate inventory`}).getByText(/nonbillable · timer · posted/).waitFor();
   await drafts.nth(1).getByText(/· rejected ·/).waitFor();assert.equal(await dayGroup.getByRole('button',{name:'Post day '+today}).count(),0);
   await sheet.getByRole('button',{name:'Submit week'}).click();await done('Week submitted');
-  await page.getByLabel('Current matter').selectOption(a.id);const unbilled=page.locator('section.panel',{has:page.getByRole('heading',{name:'Unbilled work',exact:true})});
+  await page.getByLabel('Current matter').selectOption(a.id);await view(page,'Bills');const unbilled=page.locator('section.panel',{has:page.getByRole('heading',{name:'Unbilled work',exact:true})});
   await unbilled.getByRole('cell',{name:'$240.00'}).waitFor();assert.equal(await unbilled.getByRole('row').count(),2);await shot('1440-posted');
   await page.getByLabel('Current matter').selectOption(b.id);await unbilled.getByText('Nonbillable time recorded, never billed: 1 entry',{exact:true}).waitFor();
   const entries=(await h.json('/matters/'+a.id+'/billing',undefined,h.owner)).entries;assert.deepEqual(entries.map(e=>[e.minutes,e.amountCents,e.utbmsTask,e.utbmsActivity,e.createdBy]),[[45,24000,'L110','A101','owner@example.test']]);
@@ -84,9 +85,9 @@ test('TIME-002 reviews filed activity on a phone and bills only the accepted ove
    await page.getByRole('checkbox').check();
    await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);
   }
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Time & bills',exact:true}).click();
+  await section(page,'Time & bills');
   const sheet=page.locator('section.panel',{has:page.getByRole('heading',{name:'Weekly timesheet',exact:true})});
-  const queue=sheet.getByRole('region',{name:'Activity suggestions'});
+  const queue=page.getByRole('region',{name:'Activity suggestions'});await expand(page,'Activity suggestions');
   const done=text=>page.getByRole('status').getByText(text,{exact:true}).waitFor();
   assert.equal(await queue.getByRole('button',{name:'Check for activity'}).count(),0);
   await queue.getByRole('button',{name:'Turn on activity suggestions'}).click();await done('Activity suggestions turned on');
@@ -136,7 +137,7 @@ test('TIME-002 reviews filed activity on a phone and bills only the accepted ove
   await draft.getByText('20 min · billable · activity · posted · $100.00',{exact:true}).waitFor();
   await scan();await queue.getByText('No activity to review for this week.').waitFor();
   await sheet.getByRole('button',{name:'Submit week'}).click();await done('Week submitted');
-  await page.getByLabel('Current matter').selectOption(matter.id);
+  await page.getByLabel('Current matter').selectOption(matter.id);await view(page,'Bills');
   const unbilled=page.locator('section.panel',{has:page.getByRole('heading',{name:'Unbilled work',exact:true})});
   await unbilled.getByRole('cell',{name:'$100.00'}).waitFor();
   assert.deepEqual((await billing()).entries.map(e=>[e.description,e.minutes,e.amountCents]),[['Reviewed discovery work',20,10000]]);

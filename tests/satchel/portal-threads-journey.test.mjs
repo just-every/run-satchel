@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
+import {section,view} from './workspace-nav.mjs';
 async function signIn(page,h,email){
  await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill(email);await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
  const mail=h.mails.toReversed().find(m=>m.to.includes(email)&&/auth\/confirm/.test(m.text??m.html)),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
@@ -17,7 +18,7 @@ test(`CLIENT-002 staff send a confidential attachment, the client reads and repl
   for(const [email,role,name] of [['lawyer@example.test','lawyer','Marcus Lee'],['client@example.test','client','Casey Client']]){await h.json('/team',{email,name,role},h.owner);await h.json('/team/invite',{email},h.owner);await h.login(email);}
   await h.json(base+'/access',{email:'lawyer@example.test'},h.owner);await h.json(base+'/portal',{email:'client@example.test',reason:'Client follows the lease review'},h.owner);await h.json('/providers/mail/review',{termsUrl:'https://resend.com/legal/terms-of-service',confirmed:true},h.owner);
   const errors=[],lawyer=await(await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true})).newPage();lawyer.setDefaultTimeout(15000);lawyer.on('pageerror',e=>errors.push(String(e)));
-  await signIn(lawyer,h,'lawyer@example.test');await lawyer.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();
+  await signIn(lawyer,h,'lawyer@example.test');await section(lawyer,'Matters');await view(lawyer,'Client work');
   const panel=lawyer.locator('section.portal-threads');await panel.getByRole('heading',{name:'Client messages'}).waitFor();await panel.getByText('Start a message to the client').click();
   const form=panel.locator('form',{has:lawyer.getByRole('button',{name:'Send message',exact:true})});await form.getByLabel('Subject').fill('Confidential: settlement analysis');await form.getByLabel('Message',{exact:true}).fill('Settle at 40k; the privileged analysis is attached.');await form.getByLabel('Attachment',{exact:true}).setInputFiles({name:'Analysis.txt',mimeType:'text/plain',buffer:Buffer.from('Privileged settlement analysis.')});
   await form.getByRole('button',{name:'Send message',exact:true}).click();const thread=panel.getByRole('article',{name:'Thread Confidential: settlement analysis'});await thread.getByText('Notification to client@example.test: accepted').waitFor();await thread.getByRole('link',{name:'Download Analysis.txt'}).waitFor();await thread.getByText('Not yet read by the client').waitFor();
@@ -32,7 +33,7 @@ test(`CLIENT-002 staff send a confidential attachment, the client reads and repl
   assert.deepEqual(await iconOnly(client),[]);await assertViewportFits(client);
   if(process.env.SATCHEL_SCREENSHOTS)await messages.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/portal-threads-${width}.png`});
   // Staff see the reply as unread, read it, and the read state is recorded.
-  await lawyer.reload();await lawyer.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();await thread.getByText('Confidential: settlement analysis · 1 unread').waitFor();
+  await lawyer.reload();await section(lawyer,'Matters');await view(lawyer,'Client work');await thread.getByText('Confidential: settlement analysis · 1 unread').waitFor();
   if(process.env.SATCHEL_SCREENSHOTS)await thread.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/staff-threads-${width}.png`});
   await thread.getByRole('button',{name:'Mark Confidential: settlement analysis read'}).click();await lawyer.getByRole('status').getByText('Marked read').waitFor();await thread.getByText('Read by lawyer@example.test').waitFor();
   assert.deepEqual(errors,[]);

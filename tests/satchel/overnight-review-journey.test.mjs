@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {PDFDocument} from 'pdf-lib';
 import {harness,open} from './harness.mjs';
+import {section} from './workspace-nav.mjs';
 
 const DAY=86400000;
 const date=t=>new Date(t).toISOString().slice(0,10);
@@ -77,7 +78,7 @@ test('AGENT-005 scheduled review ranks cited recommendations and preserves couns
   }));
   const page=await context.newPage();page.setDefaultTimeout(15000);
   const agenda=async()=>{
-   await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Calendar',exact:true}).click();
+   await section(page,'Calendar');
    return page.getByRole('region',{name:'Overnight matter review'});
   };
   await page.goto(h.origin+'/app');

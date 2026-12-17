@@ -4,8 +4,9 @@ import {readFile} from 'node:fs/promises';
 import {setupMove,csvRows,clioTrustControls} from './migration-fixture.mjs';
 import {designate} from './trust-fixture.mjs';
 import {invoiceTemplate,setupInvoicePayers} from './invoice-delivery-fixture.mjs';
+import {section,view} from './workspace-nav.mjs';
 const form=(scope,name)=>scope.locator('form',{has:(typeof scope.page==='function'?scope.page():scope).getByRole('button',{name,exact:true})});
-const tab=async(page,name)=>{await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{level:1,name,exact:true}).waitFor();};
+const tab=async(page,name)=>{await section(page,name);await page.getByRole('heading',{level:1,name,exact:true}).waitFor();};
 
 export async function provePracticePantherMoveInUi(h, page, shot) {
   await tab(page, 'Move in');
@@ -94,13 +95,13 @@ export async function proveWholeFirmMoveInUi(h,page,shot){
  await trust.getByRole('cell',{name:/^Corrected Clio trust report page 1\s+CSV line 2$/}).waitFor();
  assert.equal(await reconciliation.getByRole('alert').count(),0);
  const sign=form(panel,'Sign reconciled cutover');await sign.getByLabel('Signed reconciliation declaration',{exact:true}).fill('Principal signs the reviewed final source inventory, originals and cent balances.');await sign.getByLabel('Source counts, originals and balances match after the final delta.',{exact:true}).check();await sign.getByRole('button',{name:'Sign reconciled cutover',exact:true}).click();await panel.getByText(/^Cutover signed ·/).waitFor();await shot('migration-cutover');
- await tab(page,'Matters');await page.getByLabel('Find a matter').fill('2020-C1');await page.getByRole('button',{name:/2020-C1 · Source active advice/}).click();
+ await tab(page,'Matters');await page.getByLabel('Find a matter').fill('2020-C1');await page.getByRole('button',{name:/2020-C1 Source active advice/}).click();await view(page,'Timeline & evidence');
  const history=page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Imported source history',exact:true})});await history.getByText('Historic invoice CLIO-2020-81 · $120.00',{exact:true}).waitFor();
  const [download]=await Promise.all([page.waitForEvent('download'),history.getByRole('link',{name:'Open original invoice PDF',exact:true}).click()]);assert.equal((await readFile(await download.path())).toString('base64'),p.files.find(f=>f.id==='pdf-1').contentBase64);await shot('migration-matter-history');
  const m=(await h.json('/state',undefined,h.owner)).matters.find(m=>m.matter_number==='2020-C1');await setupInvoicePayers(h,m);
  const templates=await h.json('/invoice-templates',undefined,h.owner);await h.json('/invoice-templates',invoiceTemplate(templates.templates.at(-1)?.id??null,{includeTrustBalance:false}),h.owner);
  const recipient=(await h.json('/contacts',undefined,h.owner)).contacts.find(c=>c.name===m.client).emails[0];
- await tab(page,'Time & bills');await page.getByText('Clio invoice CLIO-2020-81 · $120.00',{exact:true}).waitFor();
+ await tab(page,'Time & bills');await view(page,'Bills');await page.getByText('Clio invoice CLIO-2020-81 · $120.00',{exact:true}).waitFor();
  const bill=page.locator('section.bill-packages article.record').filter({has:page.getByText('Clio invoice CLIO-2020-81 · $120.00',{exact:true})});await bill.getByText('Invoice delivery',{exact:true}).click();
  const deliver=form(bill,'Deliver invoice to portal');await deliver.getByLabel('Payer portal email',{exact:true}).fill(recipient);await deliver.getByLabel('Invoice payer name',{exact:true}).fill(m.client);await deliver.getByRole('button',{name:'Deliver invoice to portal',exact:true}).click();await page.getByRole('status').getByText('Branded invoice delivered inside the authenticated portal',{exact:true}).waitFor();const deliveryDetails=bill.locator('details').filter({has:page.getByText('Invoice delivery',{exact:true})});await deliveryDetails.waitFor();if(await deliveryDetails.getAttribute('open')===null)await bill.getByText('Invoice delivery',{exact:true}).click();await bill.getByRole('link',{name:'Download delivered PDF',exact:true}).waitFor();
  const [delivered]=await Promise.all([page.waitForEvent('download'),bill.getByRole('link',{name:'Download delivered PDF',exact:true}).click()]);assert.equal((await readFile(await delivered.path())).toString('base64'),p.files.find(f=>f.id==='pdf-1').contentBase64);await shot('migration-original-delivery');
@@ -127,7 +128,7 @@ export async function proveMyCaseMoveInUi(h,page,shot){
  }
  await panel.getByRole('button',{name:'Review retained MyCase source',exact:true}).click();const [sourceDownload]=await Promise.all([page.waitForEvent('download'),panel.getByRole('link',{name:'Download MyCase-Full-Backup.zip',exact:true}).click()]);assert.equal((await readFile(await sourceDownload.path())).toString('base64'),p.backup.contentBase64);await shot('mycase-retained-source');
  await panel.getByRole('button',{name:'Reconcile whole firm move',exact:true}).click();await panel.getByRole('alert').filter({hasText:'MyCase unsupported: financial activity'}).waitFor();assert.equal(await panel.getByRole('button',{name:'Sign reconciled cutover',exact:true}).count(),0);await shot('mycase-incomplete-reconciliation');
- await tab(page,'Matters');await page.getByLabel('Find a matter').fill('MC-2020-1');await page.getByRole('button',{name:/MC-2020-1 · MyCase active advice/}).click();const history=page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Imported source history',exact:true})});await history.getByText('matters · matter-1 · imported',{exact:true}).waitFor();await shot('mycase-case-provenance');
+ await tab(page,'Matters');await page.getByLabel('Find a matter').fill('MC-2020-1');await page.getByRole('button',{name:/MC-2020-1 MyCase active advice/}).click();await view(page,'Timeline & evidence');const history=page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Imported source history',exact:true})});await history.getByText('matters · matter-1 · imported',{exact:true}).waitFor();await shot('mycase-case-provenance');
  await tab(page,'Documents');await page.getByText('MyCase-advice.txt',{exact:true}).first().waitFor();await shot('mycase-original');
  await proveMyCaseHistoryInUi(h,page,shot);
 }
@@ -145,9 +146,9 @@ export async function proveSmokeballMoveInUi(h,page,shot){
  await panel.getByRole('button',{name:'Search conflicts for next matter',exact:true}).click();const review=form(panel,'Import reviewed source matter');await review.getByLabel('Conflict conclusion and clearance',{exact:true}).fill('Principal reviewed all Smokeball source relationships and cleared the matter.');await review.getByLabel('I reviewed the source matter, every match and my authority to open it.',{exact:true}).check();await review.getByRole('button',{name:'Import reviewed source matter',exact:true}).click();await panel.getByText('applying · 2 of 4 records',{exact:true}).waitFor();
  for(const count of [3,4]){await panel.getByRole('button',{name:'Apply next source record',exact:true}).click();await panel.getByText(`${count===4?'completed':'applying'} · ${count} of 4 records`,{exact:true}).waitFor();}
  await panel.getByRole('button',{name:'Reconcile whole firm move',exact:true}).click();await panel.getByRole('heading',{name:'Source and native balances',exact:true}).waitFor();assert.ok((await panel.getByRole('alert').allTextContents()).some(t=>t.includes('invoices')));assert.equal(await panel.getByRole('button',{name:'Sign reconciled cutover',exact:true}).count(),0);await shot('smokeball-incomplete-reconciliation');
- await tab(page,'Matters');await page.getByLabel('Find a matter').fill('SB-2020-1');await page.getByRole('button',{name:/SB-2020-1 · Smokeball source matter/}).click();
+ await tab(page,'Matters');await page.getByLabel('Find a matter').fill('SB-2020-1');await page.getByRole('button',{name:/SB-2020-1 Smokeball source matter/}).click();await view(page,'Timeline & evidence');
  const history=page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Imported source history',exact:true})});await history.getByText('time · work-1 · imported',{exact:true}).click();await history.getByText('AutoTime source review',{exact:true}).first().waitFor();assert.ok((await history.innerText()).includes('review-1'));await shot('smokeball-provenance');
- await tab(page,'Time & bills');await page.getByRole('row').filter({hasText:'AutoTime source review'}).getByRole('cell',{name:'$11.67',exact:true}).waitFor();await shot('smokeball-native-work');
+ await tab(page,'Time & bills');await view(page,'Bills');await page.getByRole('row').filter({hasText:'AutoTime source review'}).getByRole('cell',{name:'$11.67',exact:true}).waitFor();await shot('smokeball-native-work');
 }
 
 async function proveMyCaseHistoryInUi(h,page,shot){
@@ -172,9 +173,9 @@ async function proveMyCaseHistoryInUi(h,page,shot){
  }
  await panel.getByRole('button',{name:'Review retained MyCase source',exact:true}).click();await panel.getByText(/^Supplemental export authority:/).waitFor();const [supplemental]=await Promise.all([page.waitForEvent('download'),panel.getByRole('link',{name:'Download Full Backup/portal.csv',exact:true}).click()]);assert.equal((await readFile(await supplemental.path())).toString('base64'),p.supplements[0].file.contentBase64);await shot('mycase-supplemental-authority');
  await panel.getByRole('button',{name:'Reconcile whole firm move',exact:true}).click();await panel.getByText('AR · invoice-1: source $130.00 · activity $130.00 · 2 records',{exact:true}).waitFor();await panel.getByText('TRUST · trust-1: source $1,500.01 · activity $1,500.01 · 2 records',{exact:true}).waitFor();assert.equal(await panel.getByRole('button',{name:'Sign reconciled cutover',exact:true}).count(),0);await shot('mycase-activity-reconciliation');
- await tab(page,'Matters');await page.getByLabel('Find a matter').fill('MCH-2020-1');await page.getByRole('button',{name:/MCH-2020-1 · MyCase active advice/}).click();
+ await tab(page,'Matters');await page.getByLabel('Find a matter').fill('MCH-2020-1');await page.getByRole('button',{name:/MCH-2020-1 MyCase active advice/}).click();await view(page,'Timeline & evidence');
  const history=page.locator('section.panel').filter({has:page.getByRole('heading',{name:'Imported source history',exact:true})});await history.getByText('Historic invoice MYCASE-2020-81 · $150.00',{exact:true}).waitFor();
  const [download]=await Promise.all([page.waitForEvent('download'),history.getByRole('link',{name:'Open original invoice PDF',exact:true}).click()]);assert.equal((await readFile(await download.path())).toString('base64'),Buffer.from((await import('fflate')).unzipSync(Buffer.from(p.binaryArchive.file.contentBase64,'base64'))['originals/MyCase-2020-81.pdf']).toString('base64'));await shot('mycase-historic-invoice');
  await history.getByText('portal · portal-1 · imported',{exact:true}).click();await history.getByText('Source portal body retained without sending.',{exact:true}).waitFor();await history.getByText('sms · sms-1 · imported',{exact:true}).click();await history.getByText('Source SMS body retained without sending.',{exact:true}).waitFor();await shot('mycase-message-history');
- await tab(page,'Time & bills');await page.getByRole('row').filter({hasText:'MyCase billed advice'}).getByRole('cell',{name:'$100.00',exact:true}).waitFor();await shot('mycase-native-billed-work');
+ await tab(page,'Time & bills');await view(page,'Bills');await page.getByRole('row').filter({hasText:'MyCase billed advice'}).getByRole('cell',{name:'$100.00',exact:true}).waitFor();await shot('mycase-native-billed-work');
 }

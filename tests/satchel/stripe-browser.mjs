@@ -8,10 +8,11 @@ import {promisify} from 'node:util';
 import assert from 'node:assert/strict';
 import {paymentFixture} from './stripe-fixture.mjs';
 import {capturePanel} from './browser-shots.mjs';
+import {section} from './workspace-nav.mjs';
 export async function stripeBrowser({page,browser,h,edge,deliveryEdge,width}){
  const s=await paymentFixture(h);
  await page.reload();await page.getByRole('navigation',{name:'Workspace'}).waitFor();
- await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Team & safety',exact:true}).click();
+ await section(page,'Team & safety');
  const settings=page.getByRole('region',{name:'Stripe collection settings'});await settings.getByText('Operating arrangement',{exact:true}).waitFor();
  await settings.getByText('Protected trust arrangement',{exact:true}).click();
  if(process.env.SATCHEL_SCREENSHOTS)await capturePanel(page,settings,process.env.SATCHEL_SCREENSHOTS,'stripe-settings-'+width);

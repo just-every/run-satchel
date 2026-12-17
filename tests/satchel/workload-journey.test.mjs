@@ -4,6 +4,7 @@ import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 import {assertViewportFits} from './browser-shots.mjs';
+import {section} from './workspace-nav.mjs';
 async function notice(page,text){await page.getByRole('status').getByText(text).waitFor();}
 const width=1440,height=1000;
 test(`MATTER-006 hand off an absent lawyer's matters, acknowledge it and confirm imminent work is owned at ${width}px`,async()=>{
@@ -19,7 +20,7 @@ test(`MATTER-006 hand off an absent lawyer's matters, acknowledge it and confirm
   async function signIn(email){const context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true}),page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill(email);await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
    const mail=h.mails.toReversed().find(x=>x.to.includes(email)),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
    await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
-   await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Tasks',exact:true}).click();await page.getByRole('heading',{level:1,name:'Tasks',exact:true}).waitFor();return page;}
+   await section(page,'Tasks');await page.getByRole('heading',{level:1,name:'Tasks',exact:true}).waitFor();return page;}
   async function shot(page,name){await assertViewportFits(page);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}}
   const owner=await signIn('owner@example.test'),panel=owner.locator('section',{has:owner.getByRole('heading',{name:'Workload and coverage',exact:true})});
   const marcusCard=panel.locator('article',{has:owner.getByText('Marcus Lee',{exact:true})});
@@ -28,7 +29,7 @@ test(`MATTER-006 hand off an absent lawyer's matters, acknowledge it and confirm
   await panel.locator('article',{has:owner.getByText('Priya Shah',{exact:true})}).getByText(/1 handoff awaiting acknowledgment/).waitFor();await shot(owner,'workload');
   const priya=await signIn('priya@example.test');const handed=priya.locator('section',{has:priya.getByRole('heading',{name:'Handoffs to you',exact:true})});await handed.getByText('task · Serve interrogatories',{exact:true}).waitFor();await handed.getByText('Marcus on leave',{exact:true}).waitFor();
   await priya.getByRole('button',{name:'Acknowledge handoff from lawyer@example.test'}).click();await notice(priya,'Handoff acknowledged');await shot(priya,'handoff-acknowledged');
-  await owner.reload();await owner.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Tasks',exact:true}).click();
+  await owner.reload();await section(owner,'Tasks');
   await panel.getByText('Every imminent task and deadline has an active owner.').waitFor();await panel.getByText('Marcus Lee to Priya Shah · 1 items · acknowledged').waitFor();
   const priyaCard=panel.locator('article',{has:owner.getByText('Priya Shah',{exact:true})});await priyaCard.getByText(`${day(3)} · task · Matter ${m.matter_number} · Serve interrogatories`).waitFor();
   assert.deepEqual(await h.json('/matters/'+m.id+'/billing',undefined,h.owner),billing,'Historic time entries are unchanged');

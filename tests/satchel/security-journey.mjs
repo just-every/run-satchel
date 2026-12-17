@@ -5,6 +5,7 @@ import {harness} from './harness.mjs';
 import {microsoftFixture} from './microsoft-security-flow.mjs';
 import {authenticatorCode} from './security-flow.mjs';
 import {capturePanel} from './browser-shots.mjs';
+import {section} from './workspace-nav.mjs';
 export async function secureConnectionJourney(browser,width,height){
  const passphrase='synthetic-satchel-4',edge=microsoftFixture(),h=await harness(edge),context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true});
  try{
@@ -12,7 +13,7 @@ export async function secureConnectionJourney(browser,width,height){
   const page=await context.newPage();page.setDefaultTimeout(15000);
   await page.goto(h.origin+'/signin');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm',exact:true}).click();await page.waitForURL(/\/setup/);await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Team & safety',exact:true}).click();
+  await section(page,'Team & safety');
   const panel=page.getByRole('region',{name:'Security settings'});await panel.getByText('Authenticator and devices',{exact:true}).click();
   await panel.getByLabel('New security passphrase',{exact:true}).fill(passphrase);await panel.getByRole('button',{name:'Set up authenticator',exact:true}).click();const secret=await panel.getByLabel('Authenticator setup key',{exact:true}).inputValue();if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await panel.scrollIntoViewIfNeeded();await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-security-enrollment.png`,mask:[panel.getByLabel('Authenticator setup key',{exact:true})]});}await panel.getByLabel('Security passphrase',{exact:true}).fill(passphrase);await panel.getByLabel('Authenticator code',{exact:true}).fill(authenticatorCode(secret));await panel.getByRole('button',{name:'Enable authenticator',exact:true}).click();await panel.getByText('Authenticator required on every new device.',{exact:true}).waitFor();
   // Never photograph the enrollment key. All recorded states are after it is hidden.

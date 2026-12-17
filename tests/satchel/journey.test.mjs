@@ -5,6 +5,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {harness} from './harness.mjs';
+import {section,view,expand} from './workspace-nav.mjs';
 const form=(page,button)=>page.locator('form',{has:page.getByRole('button',{name:button,exact:true})});
 async function signIn(page,h,email){
  if(!page.url().endsWith('/signin'))await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill(email);await page.getByRole('button',{name:'Email a sign-in link'}).click();
@@ -13,7 +14,7 @@ async function signIn(page,h,email){
  await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();
 }
 async function tab(page,name){
- await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name,exact:true}).click();
+ await section(page,name);
  await page.getByRole('heading',{level:1,name,exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0,`${name} fits without horizontal scrolling`);
 }
@@ -32,7 +33,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`SAT-013 sign-in, setup
   for(const [label,value] of [['Firm name','Barton & Lee LLP'],['Firm email','office@bartonlee.example'],['Firm phone','212 555 0100'],['Office phone','212 555 0100'],['Code (2–6 letters or digits)','LIT'],['Practice area','Litigation']])await firm.getByLabel(label,{exact:true}).fill(value);
   for(const address of await firm.locator('fieldset.address').all())for(const [label,value] of [['Street address','200 Park Avenue'],['City','New York'],['State (two letters)','NY'],['ZIP code','10166']])await address.getByLabel(label).fill(value);
   await firm.getByRole('button',{name:'Save firm settings'}).click();await done(page,'Firm settings saved');
-  await tab(page,'Matters');await page.getByText('No matters yet').waitFor();
+  await tab(page,'Matters');await page.getByText('No matters yet').waitFor();await view(page,'Open a matter');
   const search=form(page,'Run conflict search');await search.getByLabel('Client name').fill('Harper Bakery LLC');await search.getByLabel('Adverse party name').fill('Main Street Holdings');await search.getByRole('button',{name:'Run conflict search'}).click();
   await done(page,'Search recorded');const opening=form(page,'Open reviewed matter');await opening.getByLabel('Matter title').fill('Harper lease dispute');await opening.getByLabel('Review conclusion and any conflict clearance').fill('No matches in firm records; cleared.');await opening.getByRole('checkbox').check();
   const [opened]=await Promise.all([
@@ -43,9 +44,9 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`SAT-013 sign-in, setup
   await done(page,'Matter opened with recorded conflict review');await page.getByRole('button',{name:/Harper lease dispute/}).waitFor();
   await tab(page,'Team & safety');const member=form(page,'Save member');await member.getByLabel('Full name').fill('Case assistant');await member.getByLabel('Email').fill('assistant@example.test');await member.getByLabel('Firm role').selectOption('assistant');await member.getByRole('button',{name:'Save member'}).click();
   await done(page,'Firm member saved');await page.getByRole('button',{name:'Send invitation'}).click();await done(page,'Invitation sent');
-  await tab(page,'Matters');await form(page,'Grant access').getByRole('button',{name:'Grant access'}).click();await done(page,'Matter access granted');
-  await tab(page,'Time & bills');const work=form(page,'Record entry');assert.equal(await work.getByLabel('Hourly rate (USD cents)').inputValue(),'30000','Time entries start at the firm rate');
-  await work.getByLabel('Description').fill('Review lease and notice');await work.getByLabel('Minutes').fill('90');await work.getByRole('button',{name:'Record entry'}).click();await done(page,'Entry recorded');await page.getByRole('cell',{name:'$450.00'}).waitFor();
+  await tab(page,'Matters');await expand(page,'Matter access');await form(page,'Grant access').getByRole('button',{name:'Grant access'}).click();await done(page,'Matter access granted');
+  await tab(page,'Time & bills');await view(page,'Entries & expenses');const work=form(page,'Record entry');assert.equal(await work.getByLabel('Hourly rate (USD cents)').inputValue(),'30000','Time entries start at the firm rate');
+  await work.getByLabel('Description').fill('Review lease and notice');await work.getByLabel('Minutes').fill('90');await work.getByRole('button',{name:'Record entry'}).click();await done(page,'Entry recorded');await view(page,'Bills');await page.getByRole('cell',{name:'$450.00'}).waitFor();
   await tab(page,'Documents');await page.getByLabel('Original file').setInputFiles({name:'Notice.txt',mimeType:'text/plain',buffer:Buffer.from('Notice to cure, served 2026-10-01.')});await form(page,'Save original').getByRole('button',{name:'Save original'}).click();
   await done(page,'Original saved');await page.getByRole('link',{name:/Download version 1/}).waitFor();await page.getByRole('heading',{name:'Legal holds & retention'}).waitFor();
   await exerciseDocumentUploads(page,h,width);

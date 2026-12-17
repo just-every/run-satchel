@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness} from './harness.mjs';
+import {view} from './workspace-nav.mjs';
 const form=(p,name)=>p.locator('form',{has:p.getByRole('button',{name,exact:true})});
 const width=1440,height=1000;
 test(`MATTER-001 litigation template, typed matter fields and docket citation at ${width}px`,async()=>{
@@ -18,7 +19,7 @@ test(`MATTER-001 litigation template, typed matter fields and docket citation at
   const mail=h.mails.at(-1),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
   const done=async text=>page.getByRole('status').getByText(text).waitFor();
   const shot=async name=>{await assertViewportFits(page);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}};
-  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await page.getByLabel('Current matter').selectOption(m.id);
+  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await page.getByLabel('Current matter').selectOption(m.id);await view(page,'Stages');
   const panel=page.locator('section.panel',{has:page.getByRole('heading',{name:'Matter type and fields',exact:true})});await panel.getByText('Matter type: None',{exact:true}).waitFor();
   await panel.getByText('Configure matter types').click();const create=form(page,'Create matter type');
   await create.getByLabel('Matter type name').fill('Civil litigation');await create.getByLabel('Practice area').selectOption('LIT');await create.getByLabel('Case number').check();await create.getByLabel('Court',{exact:true}).check();

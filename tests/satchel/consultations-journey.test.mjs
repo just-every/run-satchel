@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {harness} from './harness.mjs';
 import {assertViewportFits,capturePanel} from './browser-shots.mjs';
+import {section,view} from './workspace-nav.mjs';
 const weekday=(n)=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short'}).format(new Date(Date.now()+n*86400000)))+1;
 const iconOnly=page=>page.evaluate(()=>[...document.querySelectorAll('button,a[href],[role=button]')].filter(e=>!e.textContent.trim()&&!e.querySelector('input,img[alt]')).map(e=>e.outerHTML.slice(0,160)));
 const width=390,height=844;
@@ -29,7 +30,7 @@ test(`INTAKE-003 / INTAKE-008 prospect books, moves and opts out; staff see the 
   const page=await(await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true})).newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));
   await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup/);await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();
+  await section(page,'Matters');await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await view(page,'Intake');
   const panel=page.locator('section.consultations');await panel.getByRole('heading',{name:'Consultations',exact:true}).waitFor();await panel.getByRole('article',{name:'Consultation Elena Rivera'}).getByText(/fee \$150\.00 due at the consultation/).waitFor();await panel.getByRole('article',{name:'Availability Initial consultation'}).getByText(/\/book\//).waitFor();
   await page.locator('section.followup-settings').getByRole('heading',{name:'Consented follow-ups'}).waitFor();
   const lead=page.getByRole('article',{name:'Lead Elena Rivera'});await lead.getByText('Consent and follow-ups for Elena Rivera').click();await lead.getByText(/Email consent: Consultation booking form/).waitFor();

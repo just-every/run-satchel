@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 import {assertViewportFits} from './browser-shots.mjs';
+import {section,view} from './workspace-nav.mjs';
 async function signIn(page,h,email){
  await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill(email);await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
  const mail=h.mails.toReversed().find(m=>m.to.includes(email)),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
@@ -19,7 +20,7 @@ test(`MATTER-005 a lawyer records private and shared notes, files an email and r
   await h.json(base+'/documents',{name:'Landlord reply.eml',mime:'message/rfc822',visibility:'matter',contentBase64:Buffer.from('From: landlord@example.test\r\nSubject: Reply\r\n\r\nWe received the notice.').toString('base64')},h.owner);
   const errors=[],page=await(await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true})).newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));
   await signIn(page,h,'lawyer@example.test');
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();const panel=page.locator('section.timeline');await panel.getByRole('heading',{name:'Matter timeline'}).waitFor();
+  await section(page,'Matters');await view(page,'Timeline & evidence');const panel=page.locator('section.timeline');await panel.getByRole('heading',{name:'Matter timeline'}).waitFor();
   const add=async(type,title,text,who,share,mention,corrects='')=>{const form=panel.locator('form');if(!(await form.isVisible()))await panel.getByText('Add a note, call or client commitment').click();await form.getByLabel('Entry type').selectOption(type);if(corrects)await form.getByLabel('Correct an earlier entry (optional)').selectOption({label:corrects});await form.getByLabel('Title',{exact:true}).fill(title);await form.getByLabel('Text',{exact:true}).fill(text);await form.getByLabel('Who can read it').selectOption(who);if(share)await form.getByLabel('Share with the client').check();if(mention)await form.getByLabel(/Case assistant/).check();if(corrects&&process.env.SATCHEL_SCREENSHOTS)await form.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/timeline-correction-form-${width}.png`});await form.getByRole('button',{name:'Add entry'}).click();await page.getByRole('status').getByText('Entry added').waitFor();};
   await add('note','Strategy: settle below $40k','Counsel only: reserve the adverse-possession argument.','private',false,false);
   await add('note','Progress: notice served','The landlord was served on Monday.','team',true,false);
@@ -30,12 +31,12 @@ test(`MATTER-005 a lawyer records private and shared notes, files an email and r
   for(const title of ['Strategy: settle below $40k','Progress: notice served','Call with landlord counsel'])await panel.getByText(title,{exact:false}).first().waitFor();
   await panel.getByLabel('Show').selectOption('call');await panel.locator('ol.entries > li').filter({hasText:'Landlord reply'}).waitFor({state:'detached'});assert.equal(await panel.locator('ol.entries > li').count(),1);await panel.getByLabel('Show').selectOption('');
   await panel.getByRole('listitem').filter({hasText:'Email · Landlord reply.eml'}).getByRole('button',{name:/Open Documents for Landlord reply.eml/}).click();await page.getByRole('heading',{level:1,name:'Documents',exact:true}).waitFor();
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();await panel.waitFor();
+  await section(page,'Matters');await view(page,'Timeline & evidence');await panel.waitFor();
   assert.deepEqual(await iconOnly(page),[]);await assertViewportFits(page);
   if(process.env.SATCHEL_SCREENSHOTS){await panel.locator('ol.entries').waitFor();await panel.getByRole('heading',{name:'Matter timeline'}).scrollIntoViewIfNeeded();await panel.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/timeline-${width}.png`});}
   // The assistant reads the team entries but never the private note; the client sees only the shared update.
   const assistant=await(await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true})).newPage();assistant.setDefaultTimeout(15000);await signIn(assistant,h,'assistant@example.test');
-  await assistant.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();const theirs=assistant.locator('section.timeline');await theirs.getByText('Call with landlord counsel',{exact:false}).first().waitFor();assert.equal(await theirs.getByText('Strategy: settle below $40k').count(),0);assert.ok(!(await assistant.locator('body').innerText()).includes('adverse-possession'));
+  await section(assistant,'Matters');await view(assistant,'Timeline & evidence');const theirs=assistant.locator('section.timeline');await theirs.getByText('Call with landlord counsel',{exact:false}).first().waitFor();assert.equal(await theirs.getByText('Strategy: settle below $40k').count(),0);assert.ok(!(await assistant.locator('body').innerText()).includes('adverse-possession'));
   await theirs.getByLabel('Mentions of me').check();await theirs.locator('ol.entries > li').filter({hasText:'Landlord reply'}).waitFor({state:'detached'});assert.equal(await theirs.locator('ol.entries > li').count(),1);
   const client=await(await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true})).newPage();client.setDefaultTimeout(15000);
   await client.goto(h.origin+'/signin');await client.getByLabel('Email').fill('client@example.test');await client.getByRole('button',{name:'Email a sign-in link'}).click();await client.getByText('a sign-in link is on its way').waitFor();

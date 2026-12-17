@@ -3,6 +3,7 @@ import {chromium} from '@playwright/test';
 import {harness} from './harness.mjs';
 import {capturePanel} from './browser-shots.mjs';
 import {updateFixture,updateTick,updateWording} from './matter-update-fixture.mjs';
+import {section,view} from './workspace-nav.mjs';
 
 async function signIn(page,h,email){
  await page.goto(h.origin+'/signin');await page.getByLabel('Email',{exact:true}).fill(email);await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
@@ -11,7 +12,7 @@ async function signIn(page,h,email){
  if(new URL(page.url()).pathname==='/setup'){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
 }
 async function staffPanel(page){
- await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();
+ await section(page,'Matters');await view(page,'Client work');
  const panel=page.getByRole('region',{name:'Client updates',exact:true});await panel.getByText(/^Review client updates/).click();return panel;
 }
 async function shot(page,panel,name,width){
@@ -44,7 +45,7 @@ export async function matterUpdateBrowser(){
    const client=cp.getByRole('article',{name:'Matter update Reviewed trial update',exact:true});await client.getByText(updateWording,{exact:true}).waitFor();await client.getByText(/Previous confirmed date: 2027-01-10/).waitFor();await client.getByText(/New confirmed date: 2027-02-12/).waitFor();assert.doesNotMatch(await client.innerText(),/Counsel-private strategy/);
    await h.json(f.base+'/tasks/bulk',{taskIds:[task.id],shiftDays:4,reason:'Checklist review needs more time'},h.owner);
    await f.upload('Trial-order-supplement.txt','A later version of the trial order.',{documentId:f.order.id,revision:f.order.revision});
-   await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Tasks',exact:true}).click();
+   await section(page,'Tasks');
    await page.getByRole('button',{name:'Open promise follow-up',exact:true}).click();
    const followup=panel.getByRole('article',{name:'Draft update Client promise schedule update',exact:true});
    await followup.getByRole('paragraph').filter({hasText:/Check the hearing preparation checklist moved from 2026-11-05 to 2026-11-09/}).waitFor();

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
+import {section,view} from './workspace-nav.mjs';
 const day=n=>{const d=new Date();d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
 test('INTAKE-002 assign two prospects, merge a duplicate with its source kept, miss a follow-up and inspect the owner’s due queue and conversion report at 1440px and 390px',async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
@@ -12,7 +13,7 @@ test('INTAKE-002 assign two prospects, merge a duplicate with its source kept, m
   const desktop=await browser.newContext({viewport:{width:1440,height:1000},ignoreHTTPSErrors:true}),errors=[];let page=await desktop.newPage();page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);
   await page.goto(h.origin+'/signin');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.at(-1),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();
+  await section(page,'Matters');await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await view(page,'Intake');
   const done=async text=>page.getByRole('status').getByText(text,{exact:true}).waitFor();
   const shot=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await panel().screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${name}.png`});}};
   const panel=()=>page.locator('section.panel',{has:page.getByRole('heading',{name:'Lead pipeline',exact:true})});
@@ -38,7 +39,7 @@ test('INTAKE-002 assign two prospects, merge a duplicate with its source kept, m
 
   const phone=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,storageState:await desktop.storageState()});await desktop.close();
   page=await phone.newPage();page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);await page.goto(h.origin+'/app');
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();
+  await section(page,'Matters');await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await view(page,'Intake');
   await panel().getByText('2 leads · 1 converted (50%) · 0 lost · merged duplicates not counted',{exact:true}).waitFor();await panel().getByRole('article',{name:'Lead James Chen',exact:true}).waitFor();await shot('390-leads-report');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await h.close();}

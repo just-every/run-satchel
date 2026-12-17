@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 import {readablePdf} from './document-text-fixture.mjs';
+import {section,view} from './workspace-nav.mjs';
 
 test('AGENT-001 missing claim evidence stays open until counsel accepts an exact, readable page',async()=>{
  const h=await harness();
@@ -134,7 +135,7 @@ test('AGENT-001 counsel can add, review and close an evidence item from the matt
    await page.getByRole('button',{name:'Finish setup'}).click();
    await page.waitForURL(/\/app$/);
   }
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();
+  await section(page,'Matters');await view(page,'Timeline & evidence');
   const plan=page.getByRole('region',{name:'Claim evidence plan'});
   await plan.getByText('Add claim element',{exact:true}).click();
   await plan.getByLabel('Claim element',{exact:true}).fill('Delivery of equipment');

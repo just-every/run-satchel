@@ -5,6 +5,7 @@ import {invoiceTemplate} from './invoice-delivery-fixture.mjs';
 import {exemptTaxReview} from './tax-fixture.mjs';
 import {writeFile} from 'node:fs/promises';
 import {capturePanel} from './browser-shots.mjs';
+import {section,view} from './workspace-nav.mjs';
 
 export async function prebillJourney({page,browser,h,width}){
  const f=await foundation(h),third=await open(h,'Additional narrative review','Willow Design LLC','Cedar Estates'),matters=[f.m,f.other,third],title='October counsel prebill run';
@@ -13,8 +14,8 @@ export async function prebillJourney({page,browser,h,width}){
  const template=await h.json('/invoice-templates',invoiceTemplate(),h.owner);
  for(const [i,m] of matters.entries())await h.json('/matters/'+m.id+'/entries',{kind:'time',date:'2026-10-02',description:['Supplier agreement advice','Lease renewal advice','Further client instructions'][i],minutes:90,rateCents:25000},h.owner);
  await h.json('/matters/'+f.m.id+'/entries',{kind:'disbursement',date:'2026-10-02',description:'Couriered contract',amountCents:2500},h.owner);
- const nav=page.getByRole('navigation',{name:'Workspace'}),panel=page.getByRole('region',{name:'Prebill runs'}),batch=panel.locator('details').filter({has:page.locator('summary').getByText(title+' · 3 matters',{exact:true})});
- const selectBilling=async()=>{await nav.getByRole('button',{name:'Time & bills',exact:true}).click();await panel.waitFor();};
+ const panel=page.getByRole('region',{name:'Prebill runs'}),batch=panel.locator('details').filter({has:page.locator('summary').getByText(title+' · 3 matters',{exact:true})});
+ const selectBilling=async()=>{await section(page,'Time & bills');await view(page,'Prebill runs');await panel.waitFor();};
  const openBatch=async()=>{await batch.waitFor();if(!await batch.evaluate(e=>e.open))await batch.locator(':scope > summary').click();};
  const refresh=async()=>{await page.reload();await selectBilling();await openBatch();};
  const shot=async(stem,card=panel)=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS)await capturePanel(page,card,process.env.SATCHEL_SCREENSHOTS,stem+'-'+width);};
@@ -35,7 +36,7 @@ export async function prebillJourney({page,browser,h,width}){
  const cookie=await h.login(email),context=await browser.newContext({viewport:{width,height:1000},ignoreHTTPSErrors:true});await context.addCookies(cookie.split('; ').map(c=>{const i=c.indexOf('=');return {name:c.slice(0,i),value:c.slice(i+1),url:h.origin,secure:true};}));
  try{
   const billing=await context.newPage();billing.on('pageerror',e=>console.log('Prebill browser error',String(e)));billing.on('response',async r=>{if(r.status()>=400)console.log('Prebill request failed',new URL(r.url()).pathname,r.status(),await r.text());});billing.setDefaultTimeout(20000);await billing.goto(h.origin+'/app');if(billing.url().includes('/setup')){await billing.getByLabel('Your name').fill('Morgan Billing');await billing.getByRole('checkbox').check();await billing.getByRole('button',{name:'Finish setup'}).click();}
-  await billing.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Time & bills',exact:true}).click();const billingPanel=billing.getByRole('region',{name:'Prebill runs'}),billingBatch=billingPanel.locator('details').filter({has:billing.locator('summary').getByText(title+' · 3 matters',{exact:true})});await billingBatch.locator(':scope > summary').click();const card=billingPanel.getByRole('article',{name:'Prebill '+run.bills[0].snapshot.title,exact:true});
+  await section(billing,'Time & bills');await view(billing,'Prebill runs');const billingPanel=billing.getByRole('region',{name:'Prebill runs'}),billingBatch=billingPanel.locator('details').filter({has:billing.locator('summary').getByText(title+' · 3 matters',{exact:true})});await billingBatch.locator(':scope > summary').click();const card=billingPanel.getByRole('article',{name:'Prebill '+run.bills[0].snapshot.title,exact:true});
   await card.getByText('Request a trust application',{exact:true}).click();await card.getByLabel('Available client trust ledger',{exact:true}).selectOption(f.ledger.id);await card.getByLabel('Operating destination',{exact:true}).selectOption(f.operating.id);await card.getByLabel('Reviewed allocation authority',{exact:true}).fill('Client instructions and counsel approval permit these exact earned fees.');await card.getByRole('button',{name:'Request reviewed trust application',exact:true}).click();try{await billing.getByRole('status').getByText('Trust application requested for officer review',{exact:true}).waitFor();}catch(e){throw new Error(JSON.stringify({status:await billing.getByRole('status').allTextContents(),alerts:await billing.getByRole('alert').allTextContents()}));}
   await card.getByText('Trust request · $350.00 · pending',{exact:true}).waitFor();if(process.env.SATCHEL_SCREENSHOTS)await capturePanel(billing,card,process.env.SATCHEL_SCREENSHOTS,'prebill-trust-pending-'+width);
   const transfer=(await h.json('/trust/transfers',undefined,h.owner)).find(t=>t.bill_id===run.bills[0].id);assert.equal(transfer.cents,35000);await h.json('/trust/transfers/'+transfer.id+'/decide',{revision:transfer.revision,decision:'approved',reviewNote:'Officer approves exact earned fees and available client funds'},h.owner);

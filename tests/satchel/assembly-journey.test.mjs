@@ -5,6 +5,7 @@ import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 import {assemblyFoundation} from './assembly-fixture.mjs';
 import {assertViewportFits,capturePanel} from './browser-shots.mjs';
+import {section} from './workspace-nav.mjs';
 const form=(p,n)=>p.locator('form',{has:p.page().getByRole('button',{name:n,exact:true})});
 const notice=(p,text)=>p.getByRole('status').getByText(text).waitFor();
 const width=1440,height=1000;
@@ -16,7 +17,7 @@ test(`DOC-006 staff assemble a two-party engagement and court form, review chang
   async function shot(name,target){await assertViewportFits(page);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await capturePanel(page,target??page.getByRole('heading',{name:'Assemble a document'}),process.env.SATCHEL_SCREENSHOTS,`${width}-assembly-${name}`);}}
   await page.goto(h.origin+'/signin');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm',exact:true}).click();await page.waitForURL(/\/setup/);await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Documents',exact:true}).click();const panel=page.getByRole('region',{name:'Document assembly'});await panel.getByRole('heading',{name:'Assemble a document'}).waitFor();
+  await section(page,'Documents');const panel=page.getByRole('region',{name:'Document assembly'});await panel.getByRole('heading',{name:'Assemble a document'}).waitFor();
   const manage=panel.locator('details',{has:page.getByText('Manage document templates',{exact:true})});await manage.locator('summary').first().click();
   let editor=form(panel,'Create template');await editor.getByLabel('Template name',{exact:true}).fill('Hourly engagement');await editor.getByLabel('Jurisdiction',{exact:true}).fill('New York');await editor.getByLabel('Court form version',{exact:true}).fill('Hourly engagement 2026-10');
   await editor.getByRole('button',{name:'Add question',exact:true}).click();let q=editor.getByRole('group',{name:'Question 1',exact:true});await q.getByLabel('Question wording').fill('Scope of work');await q.getByLabel('Answer reference').fill('scope');await q.getByLabel('Required before approval').check();

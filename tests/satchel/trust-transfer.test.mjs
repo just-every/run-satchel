@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {harness} from './harness.mjs';
 import {foundation,earnedBill} from './trust-fixture.mjs';
+import {section,view} from './workspace-nav.mjs';
 test('TRUST-004 BILL-016 native payment/void guards / TRUST-005 inherited reconciliation: exact partial earned-fee reservations, distinct dual officers, interrupted bank reconciliation paired invoice payments and exact reviewed reversal post once',async()=>{
  const h=await harness();try{
   const f=await foundation(h),o=await h.json('/trust/openings',{accountId:f.account.id,ledgerId:f.ledger.id,cents:150000,statementDate:'2026-10-01',documentId:f.source.id,note:'Opening client funds'},h.owner);await h.json('/trust/openings/'+o.id+'/approve',{revision:o.revision,reviewNote:'Reviewed exact statement'},h.owner);
@@ -60,14 +61,14 @@ async function proveOfflineBalances(h,m,title,paid,due,stage){
   await context.addCookies(h.owner.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:h.origin,secure:true};}));
   const page=await context.newPage();page.setDefaultTimeout(20000);await page.goto(h.origin+'/app');
   if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Time & bills',exact:true}).click();await page.getByLabel('Current matter').selectOption(m.id);
+  await section(page,'Time & bills');await page.getByLabel('Current matter').selectOption(m.id);await view(page,'Bills');
   const card=page.locator('.bill-packages > article.record').filter({has:page.locator('strong').filter({hasText:new RegExp('^'+title+' ·')})});
   const dollars=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
   await card.getByText('Payments: '+dollars(paid),{exact:false}).waitFor();await card.getByText('remaining due '+dollars(due),{exact:false}).waitFor();
   if(stage==='returned')await page.getByRole('region',{name:'Invoice void notice'}).getByText('Invoice voided',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
   if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await card.scrollIntoViewIfNeeded();await page.screenshot({path:process.env.SATCHEL_SCREENSHOTS+'/'+width+'-offline-'+stage+'.png'});}
-  if(stage==='retained-components'){const revenue=page.getByRole('region',{name:'Collected revenue and commissions',exact:true});await revenue.getByText('Collected $100.00 · allocated fees $100.00 · commissions $12.50',{exact:true}).waitFor();await revenue.getByText('Allocation history and reversals (1)',{exact:true}).click();await revenue.getByText('Collected fees $100.00 · expenses $0.00 · tax $0.00',{exact:true}).first().waitFor();if(process.env.SATCHEL_SCREENSHOTS)await revenue.screenshot({path:process.env.SATCHEL_SCREENSHOTS+'/'+width+'-retained-bank-components.png'});}
+  if(stage==='retained-components'){await view(page,'Settlements');const revenue=page.getByRole('region',{name:'Collected revenue and commissions',exact:true});await revenue.getByText('Collected $100.00 · allocated fees $100.00 · commissions $12.50',{exact:true}).waitFor();await revenue.getByText('Allocation history and reversals (1)',{exact:true}).click();await revenue.getByText('Collected fees $100.00 · expenses $0.00 · tax $0.00',{exact:true}).first().waitFor();if(process.env.SATCHEL_SCREENSHOTS)await revenue.screenshot({path:process.env.SATCHEL_SCREENSHOTS+'/'+width+'-retained-bank-components.png'});}
   await context.close();
  }}finally{await browser.close();}
 }

@@ -5,6 +5,7 @@ import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {readXml,xmlProfile} from './ledes-xml-reader.mjs';
 import {harness,open} from './harness.mjs';
+import {section,view,expand} from './workspace-nav.mjs';
 test('TIME-007 guideline and code set configured at 1440px, a missing activity code refused, the coded insurer bill exported as LEDES 1998B and official-XSD-valid XML 2.1.3, a rejection imported and corrected by a reviewed revision, inspected at 1440px and 390px',async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
@@ -18,12 +19,12 @@ test('TIME-007 guideline and code set configured at 1440px, a missing activity c
   const desktop=await browser.newContext({viewport:{width:1440,height:1000},ignoreHTTPSErrors:true,acceptDownloads:true}),errors=[];let page=await desktop.newPage();page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);
   await page.goto(h.origin+'/signin');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.at(-1),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
-  const tab=async name=>{await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{name,level:1,exact:true}).waitFor();};
+  const tab=async name=>{await section(page,name);await page.getByRole('heading',{name,level:1,exact:true}).waitFor();};
   const done=async text=>page.getByRole('status').getByText(text,{exact:true}).waitFor();
   const shot=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${name}.png`,fullPage:true});}};
   const panel=name=>page.locator('section.panel',{has:page.getByRole('heading',{name,exact:true})});
   const opened=async(scope,summary)=>{const d=scope.locator('details',{has:page.getByText(summary,{exact:true})});if(!await d.evaluate(e=>e.open))await d.locator('summary').click();return d;};
-  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter').selectOption(m.id);
+  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter').selectOption(m.id);await view(page,'Rates & rules');
   const ledes=()=>panel('LEDES and UTBMS');await ledes().getByText('No billing guideline for Harbor Mutual Insurance.',{exact:false}).waitFor();
 
   // The principal adds a firm code and records the insurer's guideline.
@@ -35,7 +36,7 @@ test('TIME-007 guideline and code set configured at 1440px, a missing activity c
   await ledes().getByRole('article',{name:'Guideline version 1'}).getByText('LEDES 1998B · client ID HARBOR01 · law firm ID 13-1234567',{exact:true}).waitFor();await shot('1440-ledes-guideline');
 
   // Preparing without an activity code on the analysis line is refused with the reason.
-  const unbilled=panel('Unbilled work');await unbilled.getByLabel('Bill title').fill('October services');await unbilled.getByLabel('Bill date').fill('2026-10-31');
+  await view(page,'Bills');const unbilled=panel('Unbilled work');await expand(unbilled,'Prepare bill from all unbilled work');await unbilled.getByLabel('Bill title').fill('October services');await unbilled.getByLabel('Bill date').fill('2026-10-31');
   await unbilled.getByRole('button',{name:'Prepare bill from all unbilled work'}).click();
   await page.getByRole('alert').getByText(/Line 2 \(Analyze coverage position letter\): UTBMS activity code is required by the Harbor Mutual Insurance guideline/).waitFor();await shot('1440-ledes-refused');
   await unbilled.getByLabel('Activity · Analyze coverage position letter').fill('A103');await unbilled.getByRole('button',{name:'Prepare bill from all unbilled work'}).click();await done('Bill prepared. Review the exact lines below.');
@@ -65,7 +66,7 @@ test('TIME-007 guideline and code set configured at 1440px, a missing activity c
   // The rejection, the replacement invoice and an unchanged bill total on a phone.
   const phone=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,storageState:await desktop.storageState()});await desktop.close();
   page=await phone.newPage();page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);await page.goto(h.origin+'/app');
-  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter').selectOption(m.id);
+  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await tab('Time & bills');await page.getByLabel('Current matter').selectOption(m.id);await view(page,'Bills');
   await bill().getByRole('alert').getByText('Rejected line 2: A103 not allowed on L120 analysis; use A104',{exact:true}).waitFor();await bill().getByText('October services · $420.00',{exact:true}).waitFor();
   await revision().getByText(`LEDES 1998B invoice ${invoice}-R1 · replaces ${invoice} · e-billing status: not reported`,{exact:true}).waitFor();await shot('390-ledes-revision');
   const [phoneXmlDownload]=await Promise.all([page.waitForEvent('download'),revision().getByRole('button',{name:'Download LEDES XML 2.1.3'}).click()]);await done('LEDES invoice exported');
@@ -73,7 +74,7 @@ test('TIME-007 guideline and code set configured at 1440px, a missing activity c
   const phoneXml=readXml(Buffer.concat(phoneChunks).toString('utf8'));
   assert.equal(phoneXml.invoice.inv_id,invoice+'-R1');assert.equal(phoneXml.invoice.inv_total_net_due,'420.00');assert.equal(phoneXml.fees[1].task_activity,'A104');
   assert.equal(await(await h.request('/api/satchel/bills/'+(await h.json('/matters/'+m.id+'/billing',undefined,h.owner)).bills[0].id+'/ledes-xml',undefined,h.owner)).text(),xmlFile);
-  const phoneForm=await opened(ledes(),'Record a new guideline version');
+  await view(page,'Rates & rules');const phoneForm=await opened(ledes(),'Record a new guideline version');
   assert.equal(await phoneForm.getByLabel('XML client matter ID',{exact:true}).inputValue(),xmlProfile.clientMatterId);
   assert.equal(await phoneForm.getByLabel('Enable LEDES XML 2.1.3 for future bill preparations and revisions').isChecked(),true);
   await shot('390-ledes-xml-profile');await phoneForm.locator('summary').click();await shot('390-ledes-xml-invoice');

@@ -6,6 +6,7 @@ import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 import {authorizeAgent} from './agent-fixture.mjs';
 import {autonomousPolicy,heldPolicy} from '../../src/modules/agent-door/conformance/crypto.mjs';
+import {view} from './workspace-nav.mjs';
 
 const uri=id=>'satchel://matters/'+id;
 const rpc=(method,params)=>({jsonrpc:'2.0',id:1,method,params});
@@ -60,7 +61,7 @@ async function editMilestone(page,h,matterId){
  }
  const nav=page.getByRole('navigation',{name:'Workspace'});
  await nav.getByRole('button',{name:'Matters',exact:true}).click();
- await page.getByLabel('Current matter').selectOption(matterId);
+ await page.getByLabel('Current matter').selectOption(matterId);await view(page,'Stages');
  const form=page.locator('form',{has:page.getByRole('button',{name:'Save matter milestones'})});
  await form.getByLabel('Next milestone',{exact:true}).fill('Counsel-only evidence review');
  return form.getByRole('button',{name:'Save matter milestones'});

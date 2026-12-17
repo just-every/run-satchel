@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
+import {section} from './workspace-nav.mjs';
 const form=(p,n)=>p.locator('form',{has:p.getByRole('button',{name:n,exact:true})});
 const notice=(p,text)=>p.getByRole('status').getByText(text).waitFor();
 for(const [width,height] of [[1440,1000],[390,844]])test(`DOC-004 file mixed originals in two folders, detect and retag duplicates with exact preview at ${width}px`,async()=>{
@@ -15,7 +16,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`DOC-004 file mixed ori
   async function shot(name){assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0,`${name} fits ${width}px`);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-document-sets-${name}.png`,fullPage:true});}}
   await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup/);await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);await page.getByRole('heading',{level:1,name:'Firm',exact:true}).waitFor();
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Documents',exact:true}).click();await page.getByRole('heading',{name:'Document folders & views'}).waitFor();
+  await section(page,'Documents');await page.getByRole('heading',{name:'Document folders & views'}).waitFor();
   for(const name of ['Medical records','Correspondence']){const f=form(page,'Create folder');await f.getByLabel('Folder name').fill(name);await f.getByRole('button',{name:'Create folder',exact:true}).click();await notice(page,'Folder created');}
   const files=[{name:'Medical-production.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7\nMedical production original')},{name:'Cover-letter.txt',mimeType:'text/plain',buffer:Buffer.from('Cover letter original')},{name:'Medical-copy.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7\nMedical production original')}];
   await page.getByLabel('Original file',{exact:true}).setInputFiles(files);await page.getByRole('button',{name:'Save original',exact:true}).click();await notice(page,'Original saved');await page.getByText(/Duplicate content:/).first().waitFor();await shot('before-filing');
@@ -48,7 +49,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`controlled evidence pr
   const context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true,acceptDownloads:true}),page=await context.newPage(),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));
   await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm',exact:true}).click();await page.waitForURL(/\/setup/);await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);await page.getByRole('heading',{level:1,name:'Firm',exact:true}).waitFor();
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Documents',exact:true}).click();await page.getByLabel('Current matter').selectOption(m.id);
+  await section(page,'Documents');await page.getByLabel('Current matter').selectOption(m.id);
   const panel=page.getByRole('region',{name:'Evidence productions',exact:true}),prepare=form(page,'Prepare production');
   await prepare.getByLabel('Intended recipient name',{exact:true}).fill('Opposing counsel');await prepare.getByLabel('Intended recipient email',{exact:true}).fill('counsel@example.test');await prepare.getByLabel('Bates prefix',{exact:true}).fill('SYN-');
   await prepare.locator('summary').filter({hasText:'Evidence.pdf'}).click();await prepare.getByLabel('Production choice for Evidence.pdf',{exact:true}).selectOption('produce');
@@ -100,7 +101,7 @@ for(const [width,height] of [[1440,1000],[390,844]])test(`medical chronology set
   const context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true}),page=await context.newPage(),errors=[];page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(String(e)));
   await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm',exact:true}).click();await page.waitForURL(/\/setup/);await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);await page.getByRole('heading',{level:1,name:'Firm',exact:true}).waitFor();
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Documents',exact:true}).click();await page.getByLabel('Current matter').selectOption(m.id);
+  await section(page,'Documents');await page.getByLabel('Current matter').selectOption(m.id);
   const panel=page.getByRole('region',{name:'Medical and bill chronologies',exact:true}),setup=form(page,'Record health-data setup');
   const shot=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await panel.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-chronology-${name}.png`});}};
   assert.equal(await panel.getByRole('button',{name:'Import chronology records',exact:true}).count(),0);

@@ -4,6 +4,7 @@ import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 import {authorizeAgent} from './agent-fixture.mjs';
+import {section} from './workspace-nav.mjs';
 
 const payment='The owner paid the contractor $18,500 on March 3.';
 const inspection='The inspector recorded failed framing on July 9.';
@@ -94,7 +95,7 @@ test('AGENT-004 an agent drafts a cited demand that counsel can revise and appro
   await page.getByRole('checkbox').check();
   await page.getByRole('button',{name:'Finish setup'}).click();
   await page.waitForURL(/\/app/);
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Documents',exact:true}).click();
+  await section(page,'Documents');
   await page.getByLabel('Current matter').selectOption(m.id);
   const panel=page.getByRole('region',{name:'Settlement demands'});
   await panel.getByText(/propose settling Remodel dispute for \$18,500.00/).waitFor();

@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
+import {section,view} from './workspace-nav.mjs';
 async function signIn(page,h,email){
  await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill(email);await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
  const mail=h.mails.toReversed().find(m=>m.to.includes(email)),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
@@ -20,7 +21,7 @@ test(`CLIENT-004 a lawyer shares a task, hearing and deadline; the client comple
   await h.json(base+'/appointments',{title:'Hearing: motion to dismiss',date:'2054-11-18',time:'09:30',timezone:'America/New_York',durationMinutes:60,location:'Courtroom 4B',attendees:[]},h.owner);
   const proposed=await h.json(base+'/deadlines',{title:'Serve response',date:'2054-11-12',timezone:'America/New_York',source:'Order, paragraph 3'},h.owner);await h.json('/deadlines/'+proposed.id+'/confirm',{revision:proposed.revision,note:'Checked against the order'},h.owner);
   const errors=[],lawyer=await(await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true})).newPage();lawyer.setDefaultTimeout(15000);lawyer.on('pageerror',e=>errors.push(String(e)));
-  await signIn(lawyer,h,'lawyer@example.test');await lawyer.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();
+  await signIn(lawyer,h,'lawyer@example.test');await section(lawyer,'Matters');await view(lawyer,'Client work');
   const panel=lawyer.locator('section.client-shares');await panel.getByRole('heading',{name:'Shared with the client'}).waitFor();
   const share=async(kind,title,instructions)=>{const form=panel.locator('form',{has:lawyer.getByRole('button',{name:'Share with client',exact:true})});await form.getByLabel('Share a').selectOption(kind);await form.getByLabel('Record to share').selectOption({label:title});await form.getByLabel('Instructions for the client').fill(instructions);await form.getByRole('button',{name:'Share with client',exact:true}).click();await lawyer.getByRole('status').getByText('Shared with the client').waitFor();await panel.getByRole('article',{name:'Shared '+title}).waitFor();};
   await share('task','Gather your lease and rent receipts','Upload clear copies by the due date, then mark this done.');await share('event','Hearing: motion to dismiss','Arrive 30 minutes early with photo ID.');await share('deadline','Serve response','The firm will file; no action from you.');
@@ -37,7 +38,7 @@ test(`CLIENT-004 a lawyer shares a task, hearing and deadline; the client comple
   assert.deepEqual(await iconOnly(client),[]);await assertViewportFits(client);
   if(process.env.SATCHEL_SCREENSHOTS)await client.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/client-shares-${width}.png`});
   // The firm sees the client's acknowledgment and completion, and the task stays the firm's own.
-  await lawyer.reload();await lawyer.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();await panel.getByRole('article',{name:'Shared Gather your lease and rent receipts'}).getByText(/Marked done by client@example.test/).waitFor();await panel.getByRole('article',{name:'Shared Hearing: motion to dismiss'}).getByText(/Acknowledged by client@example.test/).waitFor();
+  await lawyer.reload();await section(lawyer,'Matters');await view(lawyer,'Client work');await panel.getByRole('article',{name:'Shared Gather your lease and rent receipts'}).getByText(/Marked done by client@example.test/).waitFor();await panel.getByRole('article',{name:'Shared Hearing: motion to dismiss'}).getByText(/Acknowledged by client@example.test/).waitFor();
   assert.equal((await h.json(base+'/tasks',undefined,h.owner)).find(t=>t.title==='Gather your lease and rent receipts').status,'open');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await h.close();}

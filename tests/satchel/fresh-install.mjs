@@ -5,6 +5,7 @@ import {spawn} from 'node:child_process';
 import {writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {chromium} from '@playwright/test';
+import {section} from './workspace-nav.mjs';
 const [dir,repository,receipt]=process.argv.slice(2);
 assert.ok(dir&&repository&&receipt,'usage: fresh-install.mjs <dir> <repository> <receipt>');
 const forbidden=/upgrade|subscribe|free trial|license key|choose a plan|pricing|payment required/i;
@@ -25,7 +26,7 @@ try{
   for(const [label,value] of [['Firm name','Barton & Lee LLP'],['Firm email','office@bartonlee.example'],['Firm phone','212 555 0100'],['Office phone','212 555 0100'],['Code (2–6 letters or digits)','LIT'],['Practice area','Litigation']])await firm.getByLabel(label,{exact:true}).fill(value);
   for(const address of await firm.locator('fieldset.address').all())for(const [label,value] of [['Street address','200 Park Avenue'],['City','New York'],['State (two letters)','NY'],['ZIP code','10166']])await address.getByLabel(label).fill(value);
   await firm.getByRole('button',{name:'Save firm settings'}).click();await done('Firm settings saved');await check('firm settings');
-  const tab=async name=>{await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{level:1,name,exact:true}).waitFor();};
+  const tab=async name=>{await section(page,name);await page.getByRole('heading',{level:1,name,exact:true}).waitFor();};
   await tab('Matters');const search=form('Run conflict search');await search.getByLabel('Client name').fill('Harper Bakery LLC');await search.getByLabel('Adverse party name').fill('Main Street Holdings');await search.getByRole('button',{name:'Run conflict search'}).click();await done('Search recorded');
   const opening=form('Open reviewed matter');await opening.getByLabel('Matter title').fill('Harper lease dispute');await opening.getByLabel('Review conclusion and any conflict clearance').fill('No matches in firm records; cleared.');await opening.getByRole('checkbox').check();await opening.getByRole('button',{name:'Open reviewed matter'}).click();await done('Matter opened');await check('matter');
   await tab('Time & bills');const work=form('Record entry');await work.getByLabel('Description').fill('Review lease and notice');await work.getByLabel('Minutes').fill('90');await work.getByRole('button',{name:'Record entry'}).click();await done('Entry recorded');await page.getByRole('cell',{name:'$450.00'}).waitFor();await check('time entry');

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {section,view} from './workspace-nav.mjs';
 // BILL-004: existing financial journeys explicitly review synthetic exemptions
 // through the same public doors as a person. No harness interception or defaults.
 export async function fixtureBill(h,path){
@@ -34,12 +35,12 @@ export async function selectExemptTax(h,page,card){
  for(const m of (await h.json('/state',undefined,h.owner)).matters){const b=(await h.json('/matters/'+m.id+'/billing',undefined,h.owner)).bills.find(b=>b.status==='draft'&&b.snapshot.title===title);if(b){selected=b;break;}}
  assert.ok(selected,'Visible draft to review');
  const reviewId=await exemptTaxReview(h,'/bills/'+selected.id+'/approve');
- const nav=page.getByRole('navigation',{name:'Workspace'});
- await nav.getByRole('button',{name:'Matters',exact:true}).click();
+ await section(page,'Matters');
  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();
- await nav.getByRole('button',{name:'Time & bills',exact:true}).click();
+ await section(page,'Time & bills');
  await page.getByRole('heading',{level:1,name:'Time & bills',exact:true}).waitFor();
  await page.getByLabel('Current matter').selectOption(selected.matterId);
+ await view(page,'Bills');
  await card.getByLabel('Reviewed tax calculation',{exact:true}).selectOption(reviewId);
 }
 

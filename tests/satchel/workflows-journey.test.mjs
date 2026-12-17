@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
+import {view} from './workspace-nav.mjs';
 test('MATTER-004 litigation workflow previewed on an existing matter, selected steps approved, stopped and restarted once at 1440px, template edited without changing history and inspected at 390px',async()=>{
  const h=await harness(),browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']});
  try{
@@ -15,7 +16,7 @@ test('MATTER-004 litigation workflow previewed on an existing matter, selected s
   const shot=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${name}.png`,fullPage:true});}};
   const panel=()=>page.locator('section.panel',{has:page.getByRole('heading',{name:'Workflows',exact:true})});
   const opened=async(summary)=>{const d=panel().locator('details',{has:page.getByText(summary,{exact:true})});if(!await d.evaluate(e=>e.open))await d.locator('summary').click();return d;};
-  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await panel().getByText('No workflow runs on this matter.').waitFor();
+  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await view(page,'Workflows');await panel().getByText('No workflow runs on this matter.').waitFor();
 
   const create=await opened('New workflow');await create.getByLabel('Workflow name').fill('Litigation');
   await create.getByLabel('Steps').fill(['answer | task | File answer | 20 | high','kickoff | appointment | Litigation kickoff | 3 | 10:00/60','records | document_request | Client medical records | 7','engagement | draft_document | Engagement letter | 0 | Engagement for {{client}} in {{matter}}.'].join('\n'));
@@ -46,7 +47,7 @@ test('MATTER-004 litigation workflow previewed on an existing matter, selected s
 
   const phone=await browser.newContext({viewport:{width:390,height:844},ignoreHTTPSErrors:true,storageState:await desktop.storageState()});await desktop.close();
   page=await phone.newPage();page.on('pageerror',e=>errors.push(String(e)));page.setDefaultTimeout(15000);await page.goto(h.origin+'/app');
-  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await runCard('active').getByText('Task: Serve initial disclosures · created',{exact:true}).waitFor();await shot('390-workflow-run');
+  await page.getByRole('heading',{level:1,name:'Matters',exact:true}).waitFor();await view(page,'Workflows');await runCard('active').getByText('Task: Serve initial disclosures · created',{exact:true}).waitFor();await shot('390-workflow-run');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await h.close();}
 });

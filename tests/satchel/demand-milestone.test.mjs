@@ -6,6 +6,7 @@ import {foundation} from './trust-fixture.mjs';
 import {invoiceTemplate} from './invoice-delivery-fixture.mjs';
 import {scheme} from './invoice-numbering-fixture.mjs';
 import {exemptTaxReview} from './tax-fixture.mjs';
+import {section,view} from './workspace-nav.mjs';
 
 test('AGENT-008 demand workflow requires reviewed evidence, prepares one native prebill and reopens collection after a returned check',async()=>{
  const h=await harness();
@@ -72,8 +73,9 @@ test('AGENT-008 demand workflow requires reviewed evidence, prepares one native 
    await page.waitForURL(/\/app/);
   }
   const selectMatter=async()=>{
-   await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Matters',exact:true}).click();
+   await section(page,'Matters');
    await page.getByLabel('Current matter').selectOption(m.id);
+   await view(page,'Workflows');
   };
   await selectMatter();
   const card=page.getByRole('region',{name:'Demand milestone'});

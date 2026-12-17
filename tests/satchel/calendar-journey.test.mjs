@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
+import {section} from './workspace-nav.mjs';
 async function notice(page,text){await page.getByRole('status').getByText(text).waitFor();}
 // The seed-wide phone workspace smoke lives in journey.test.mjs.
 const width=1440,height=1000;
@@ -18,7 +19,7 @@ test(`CAL-001 book a recurring conference across daylight saving, invite two sta
   await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];
   await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup|\/app/);if(page.url().includes('/setup')){await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);}
-  await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:'Calendar',exact:true}).click();await page.getByRole('heading',{level:1,name:'Calendar',exact:true}).waitFor();
+  await section(page,'Calendar');await page.getByRole('heading',{level:1,name:'Calendar',exact:true}).waitFor();
   const book=page.getByRole('form',{name:'Book appointment'});
   await book.getByLabel('Appointment title').fill('Weekly status conference');await book.getByLabel('First date').fill('2026-10-26');await book.getByLabel('Start time').fill('10:00');await book.getByLabel('Duration in minutes').fill('45');await book.getByLabel('Number of occurrences').fill('3');
   await book.getByLabel('Video link').fill('https://meet.example.test/barton-status');await book.getByLabel('Marcus Lee').check();await book.getByLabel('Dana Ortiz').check();

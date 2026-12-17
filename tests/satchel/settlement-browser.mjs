@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {capturePanel} from './browser-shots.mjs';
+import {section,view} from './workspace-nav.mjs';
 
 export async function settlementScreens(page,target,stem){
  for(const width of [1440,390]){
@@ -19,7 +20,7 @@ export async function settlementExecutionJourney({h,page,f,done}){
  const panel=page.locator('section.settlement-panel');
  const record=panel.locator('article.record').first();
  const spending=panel.locator('details.settlement-spending');
- const navigate=async tab=>page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name:tab,exact:true}).click();
+ const navigate=async tab=>section(page,tab);
  const submitRefused=async(button,path)=>{
   const response=page.waitForResponse(value=>value.url().includes('/api/satchel/')&&new URL(value.url()).pathname.endsWith(path)&&value.request().method()==='POST');
   await button.click();assert.equal((await response).status(),409);await page.getByRole('alert').waitFor();
@@ -56,7 +57,7 @@ export async function settlementExecutionJourney({h,page,f,done}){
  await settings.getByText(enabled.reason,{exact:true}).waitFor();await settings.getByText(enabled.scope,{exact:true}).waitFor();await settings.getByText(enabled.actor,{exact:true}).waitFor();await settings.getByText(enabled.effectiveAt,{exact:true}).waitFor();
  await settlementScreens(page,settings,'settlement-settings-enabled');
 
- await navigate('Time & bills');await page.getByLabel('Current matter').selectOption(f.m.id);
+ await navigate('Time & bills');await page.getByLabel('Current matter').selectOption(f.m.id);await view(page,'Settlements');
  await record.getByLabel('Approval capacity').selectOption('counsel');
  await record.getByLabel('Settlement approval evidence').fill('Counsel reapproved this exact statement under the recorded sole-practitioner setting');
  await record.getByRole('button',{name:'Approve settlement revision',exact:true}).click();await done('Settlement approval recorded');
@@ -97,7 +98,7 @@ export async function settlementExecutionJourney({h,page,f,done}){
  await billing.getByRole('button',{name:'Prepare settlement fee bill'}).click();await done('Settlement fee bill prepared for review');
  const feeBill=(await h.json('/matters/'+f.m.id+'/billing',undefined,h.owner)).bills.find(value=>value.snapshot.feePlan?.settlementStatementId===current.id);
  assert.ok(feeBill);assert.equal(feeBill.snapshot.totalCents,current.snapshot.feeCents);assert.equal(feeBill.status,'draft');
- const feeRecord=page.locator('section.bill-packages article.record').filter({hasText:'Settlement counsel fee'});await feeRecord.waitFor();
+ await view(page,'Bills');const feeRecord=page.locator('section.bill-packages article.record').filter({hasText:'Settlement counsel fee'});await feeRecord.waitFor();
  await settlementScreens(page,feeRecord,'settlement-fee-draft');
  // The erased state retains attributable identities and offers no approval control.
  const erasedPath='/matters/'+f.other.id+'/settlements';
@@ -105,7 +106,7 @@ export async function settlementExecutionJourney({h,page,f,done}){
  const erasedStatement=await h.json(erasedPath+'/statements',{previousVersion:0,termsId:erasedTerms.id,outcome:'Recovery',grossCents:10000,reference:'Expired recovery source',earnedConfirmed:true,earningEvidence:'Source release completed',allocations:[],referrals:[]},h.owner);
  await h.json('/retention',{matterId:f.other.id,disposeAfter:'2020-01-01',basis:'Counsel records expired settlement retention'},h.owner);
  await h.json(erasedPath+'/dispose',{confirm:f.other.title,reason:'Principal approves disposal after retention expiry'},h.owner);
- await page.getByLabel('Current matter').selectOption(f.other.id);
+ await page.getByLabel('Current matter').selectOption(f.other.id);await view(page,'Settlements');
  await panel.getByRole('heading',{name:'Agreement version 1 · evidence erased',exact:true}).waitFor();
  await panel.getByRole('heading',{name:'Settlement version 1 · evidence erased',exact:true}).waitFor();
  assert.equal(await panel.getByRole('button',{name:'Approve settlement revision',exact:true}).count(),0);

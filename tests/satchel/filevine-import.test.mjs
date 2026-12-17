@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { harness } from './harness.mjs';
+import {section} from './workspace-nav.mjs';
 
 const filename = 'filevine-list-of-projects.csv';
 const fixture = await readFile(new URL('../../fixtures/' + filename, import.meta.url), 'utf8');
@@ -163,7 +164,7 @@ test('the Move in screen uploads, reviews and downloads a Filevine report', asyn
     await page.getByLabel('Your name').fill('Test Principal');
     await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Finish setup' }).click();
-    await page.getByRole('button', { name: 'Move in', exact: true }).click();
+    await section(page, 'Move in');
 
     const csv = valid.split('\r\n').slice(0, 2).join('\r\n') + '\r\n';
     await page.getByLabel('Filevine List of Projects CSV').setInputFiles({ name: filename, mimeType: 'text/csv', buffer: Buffer.from(csv) });

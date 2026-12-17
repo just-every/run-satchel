@@ -4,6 +4,7 @@ import {mkdir} from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {harness,open} from './harness.mjs';
 import {statement} from './trust-fixture.mjs';
+import {section} from './workspace-nav.mjs';
 const form=(p,n)=>p.locator('form',{has:p.getByRole('button',{name:n,exact:true})});
 const width=Number(process.env.SATCHEL_BROWSER_WIDTH??1440),height=width===390?844:1000;
 test(`TRUST-001 TRUST-002 designate officer, review source openings and inspect bank/client registers at ${width}px`,async()=>{
@@ -11,7 +12,7 @@ test(`TRUST-001 TRUST-002 designate officer, review source openings and inspect 
   const m=await open(h),other=await open(h,'Pine estate advice','Pine Studio','Cedar Property');const source=await statement(h,m);await statement(h,other,'Pine September statement.txt');
   const context=await browser.newContext({viewport:{width,height},ignoreHTTPSErrors:true}),page=await context.newPage();page.setDefaultTimeout(15000);
   const shot=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);if(process.env.SATCHEL_SCREENSHOTS){await mkdir(process.env.SATCHEL_SCREENSHOTS,{recursive:true});await page.screenshot({path:`${process.env.SATCHEL_SCREENSHOTS}/${width}-${name}.png`,fullPage:true});}};
-  const tab=async name=>{await page.getByRole('navigation',{name:'Workspace'}).getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{level:1,name,exact:true}).waitFor();};
+  const tab=async name=>{await section(page,name);await page.getByRole('heading',{level:1,name,exact:true}).waitFor();};
   const notice=async text=>page.getByRole('status').getByText(text).waitFor();
   await page.goto(h.origin+'/signin');await page.getByLabel('Email').fill('owner@example.test');await page.getByRole('button',{name:'Email a sign-in link'}).click();await page.getByText('a sign-in link is on its way').waitFor();
   const mail=h.mails.toReversed().find(m=>m.to.includes('owner@example.test')),link=(mail.text??mail.html).match(/https:\/\/[^\s"<]+\/auth\/confirm\?token=[^\s"&<]+/)[0];await page.goto(link);await page.getByRole('button',{name:'Confirm'}).click();await page.waitForURL(/\/setup/);await page.getByLabel('Your name').fill('Avery Barton');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click();await page.waitForURL(/\/app/);await page.getByRole('heading',{level:1,name:'Firm',exact:true}).waitFor();
