@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.8 — 2026-12-27
+
+Time corrections retain recorded minutes. Pre-bill previews show selected, reserved, excluded and available minutes by project, including what would change if a returned draft were revised.
+
+Keep rer 0.2.239 and existing installation settings. No new migrations.
+
+To go back, serve v0.1.7 again on the same data and settings. Time entries, corrections, drafts and invoices stay. The preview's selected, reserved, excluded and available minutes go away until you return.
+
 ## 0.1.7 — 2026-12-17
 
 Satchel's staff workspace opens on the work in front of you. Navigation is grouped by Practice, Schedule, Oversight and Administration. Matters starts with a searchable register and the selected matter beside it. Time & bills starts with the week, one-tap days and an Add time button. On a phone, every section is reachable from All sections, the pickers are labelled and the whole register shows in the page.
