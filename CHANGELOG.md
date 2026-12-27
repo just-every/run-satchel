@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.9 — 2026-12-27
+
+Imported source history now stays with the matter you selected. In 0.1.8 and earlier, switching matters quickly could show the previous matter’s historic invoice and PDF link in that panel, or leave the panel blank. Saved records and invoices were not changed.
+
+Keep rer 0.2.239 and existing installation settings. No new migrations. Reload tabs left open across the update.
+
+To go back, serve v0.1.8 again on the same data and settings. Matters, imported history, invoices and PDFs stay, but the fault returns. There, reopen the intended matter and check the invoice against the original source before you use the imported history or its PDF.
+
 ## 0.1.8 — 2026-12-27
 
 Time corrections retain recorded minutes. Pre-bill previews show selected, reserved, excluded and available minutes by project, including what would change if a returned draft were revised.

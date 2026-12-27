@@ -1,11 +1,11 @@
 {
-  "version": "0.1.8",
-  "previousVersion": "0.1.7",
+  "version": "0.1.9",
+  "previousVersion": "0.1.8",
   "date": "2026-12-27",
-  "publicReleaseNotes": "Time corrections retain recorded minutes. Pre-bill previews show selected, reserved, excluded and available minutes by project, including what would change if a returned draft were revised.",
+  "publicReleaseNotes": "Imported source history now stays with the matter you selected. In 0.1.8 and earlier, switching matters quickly could show the previous matter’s historic invoice and PDF link in that panel, or leave the panel blank. Saved records and invoices were not changed.",
   "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Retain a recoverable v0.1.7 snapshot, local settings and installation changes. Keep rer 0.2.239 and the existing migration ledger. Check a corrected time entry and a returned draft. In a preview with one exclusion, reconcile selected minutes to the recorded sources and compare current availability with the projected availability. Unsaved choices end on a page reload. To go back, serve v0.1.7 again on the same data and settings. Time entries, corrections, drafts and invoices stay. The preview's selected, reserved, excluded and available minutes go away until you return."
+  "agentUpdateInstructions": "Retain a recoverable v0.1.8 snapshot, local settings and installation changes. Keep rer 0.2.239 and the existing migration ledger. Reload tabs left open across the update. On a test installation with two imported matters, switch between them in Matters, Timeline & evidence, and check that Imported source history shows the selected matter’s invoice and that its PDF matches the original. If an invoice PDF was taken from this panel on 0.1.8 or earlier, check that it belongs to the intended matter. To go back, serve v0.1.8 again on the same data and settings. Matters, imported history, invoices and PDFs stay, but the fault returns. There, reopen the intended matter and check the invoice against the original source before you use the imported history or its PDF."
 }
