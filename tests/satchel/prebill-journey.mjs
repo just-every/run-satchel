@@ -24,10 +24,28 @@ export async function prebillJourney({page,browser,h,width}){
  await panel.getByText('Assigned invoice template for the current matter',{exact:true}).click();await shot('prebill-template-assignment');
  await panel.getByText('Prepare a prebill run',{exact:true}).click();await panel.getByLabel('Prebill run title',{exact:true}).fill(title);await panel.getByLabel('Prebill date',{exact:true}).fill('2026-10-03');await panel.getByLabel('Period starts',{exact:true}).fill('2026-10-01');await panel.getByLabel('Period ends',{exact:true}).fill('2026-10-31');
  for(const [i,m] of matters.entries()){await panel.getByRole('checkbox',{name:m.matter_number+' · '+m.title,exact:true}).check();await panel.getByLabel('Payer for '+m.matter_number,{exact:true}).waitFor();if(i===0)await panel.getByLabel('Payer for '+m.matter_number,{exact:true}).fill('Barton Workshop finance team');}
+ // Changing one matter's selection leaves the other preview alone. Restore the choice before continuing.
+ const work=m=>panel.getByRole('group',{name:m.matter_number+' · '+m.title,exact:true});
+ const selection=work(third),timeRow=selection.getByRole('checkbox',{name:/90 min worked/});
+ const preview=selection.getByText('Preview hours · 1 h 30 min selected · 0 h 0 min left available',{exact:true});
+ await preview.click();await timeRow.uncheck();
+ await selection.getByText('Left available · 1 h 30 min',{exact:true}).waitFor();
+ await work(matters[1]).getByText('Preview hours · 1 h 30 min selected · 0 h 0 min left available',{exact:true}).waitFor();
+ await timeRow.check();await preview.click();
  await shot('prebill-prepare');await panel.getByRole('button',{name:'Prepare selected matters',exact:true}).click();await page.getByRole('status').getByText('Prebill run prepared; sources reserved for exact review',{exact:true}).waitFor();await openBatch();
  let run=(await h.json('/prebill-runs',undefined,h.owner)).runs.find(r=>r.title===title);assert.equal(run.bills.length,3);assert.equal(run.bills[0].prebill.payer,'Barton Workshop finance team');
  const cards=run.bills.map(b=>panel.getByRole('article',{name:'Prebill '+b.snapshot.title,exact:true}));
  await cards[2].getByText('Return this prebill',{exact:true}).click();await cards[2].getByLabel('Reason for returning prebill',{exact:true}).fill('Please record the additional client instructions before approval.');await cards[2].getByRole('button',{name:'Return prebill for revision',exact:true}).click();await page.getByRole('status').getByText('Prebill returned; source reservations retained',{exact:true}).waitFor();await cards[2].locator('p').filter({hasText:'Returned for revision · $375.00'}).waitFor();await shot('prebill-returned',cards[2]);
+ const returnedHours=cards[2].getByText('Preview hours · 1 h 30 min reserved · 1 h 30 min selected',{exact:true});
+ await returnedHours.click();
+ await cards[2].getByRole('heading',{name:third.matter_number+' · '+third.title,exact:true}).waitFor();
+ await cards[2].getByText('Selected · 1 h 30 min',{exact:true}).waitFor();
+ const keep=cards[2].getByRole('checkbox',{name:/^Keep .*90 min worked/});
+ await keep.uncheck();
+ await cards[2].getByText(/Keep at least one source in the draft/).waitFor();
+ assert.ok(await cards[2].getByLabel('Exclude this source and release its reservation',{exact:true}).isChecked());
+ await keep.check();await returnedHours.click();await returnedHours.click();
+ await cards[2].getByText('Selected · 1 h 30 min',{exact:true}).waitFor();
  await cards[0].getByText('Review narratives and write-downs',{exact:true}).click();const lineForms=cards[0].locator('form').filter({has:page.getByRole('button',{name:'Save reviewed prebill lines',exact:true})});
  await lineForms.getByLabel('Reviewed narrative',{exact:true}).first().fill('Reviewed supplier agreement advice');await lineForms.getByLabel('Reviewed amount (USD cents)',{exact:true}).first().fill('35000');await lineForms.getByLabel('Exclude this source and release its reservation',{exact:true}).nth(1).check();await lineForms.getByLabel('Counsel line review reason',{exact:true}).fill('Counsel reviewed the narrative, courtesy write-down and excluded courier cost.');await shot('prebill-reviewed-lines',cards[0]);await lineForms.getByRole('button',{name:'Save reviewed prebill lines',exact:true}).click();await page.getByRole('status').getByText('Reviewed lines saved; review tax again before approval',{exact:true}).waitFor();
  for(const index of [0,1]){run=await h.json('/prebill-runs/'+run.id,undefined,h.owner);const bill=run.bills[index],reviewId=await exemptTaxReview(h,'/bills/'+bill.id+'/approve');await refresh();await cards[index].getByLabel('Reviewed tax calculation',{exact:true}).selectOption(reviewId);await cards[index].getByLabel('Review note',{exact:true}).fill('Counsel approves this exact reviewed narrative, amount and tax calculation.');await cards[index].getByRole('button',{name:'Approve exact bill',exact:true}).click();await page.getByRole('status').getByText('Bill approved. The reviewed package is ready to export.',{exact:true}).waitFor();}

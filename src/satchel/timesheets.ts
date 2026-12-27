@@ -1,4 +1,5 @@
 import {matterScope} from './matter-scope';
+import {timeHistory} from './time-history';
 // TIME-001: weekly timesheets of draft entries. A timekeeper edits durations,
 // billability and UTBMS codes, rejects drafts, and posts a day or week once.
 import {atomic,audit,date,id,insist,integer,matter,now,rows,stmt,text,type Actor,type Data} from './model';
@@ -14,7 +15,7 @@ const task=utbmsTask,activity=utbmsActivity;
 const draftPrice=(p:Pricing,d:Data)=>price(p,{matterId:d.matter_id,client:d.client,date:d.date,timekeeper:d.owner_email,task:d.utbms_task,minutes:d.minutes,billable:!!d.billable,rateCents:d.rate_source==='entry'?d.rate_cents:undefined});
 function monday(day:string) {const d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10);}
 function addDays(day:string,n:number) {const d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
-const draftJson=(p:Pricing,d:Data,sources:Data[]|undefined)=>{const q=d.status==='posted'&&d.entry_minutes!=null?{rateCents:d.entry_rate,billedMinutes:d.entry_billed??d.minutes,amountCents:d.entry_amount,billable:!!d.entry_billable,rateSource:d.entry_source??'entry'}:draftPrice(p,d);return {id:d.id,matterId:d.matter_id,matterNumber:d.matter_number,date:d.date,minutes:d.minutes,billedMinutes:q.billedMinutes,rateCents:q.rateCents,rateSource:q.rateSource,amountCents:q.amountCents,description:d.description,billable:q.billable,utbmsTask:d.utbms_task,utbmsActivity:d.utbms_activity,source:sources?'activity':d.source,...(sources?{sources}:{}),status:d.status,entryId:d.entry_id,revision:d.revision};};
+const draftJson=(p:Pricing,d:Data,sources:Data[]|undefined)=>{const q=d.status==='posted'&&d.entry_minutes!=null?{rateCents:d.entry_rate,billedMinutes:d.entry_billed??d.minutes,amountCents:d.entry_amount,billable:!!d.entry_billable,rateSource:d.entry_source??'entry'}:draftPrice(p,d);return {id:d.id,matterId:d.matter_id,matterNumber:d.matter_number,matterTitle:d.matter_title,date:d.date,minutes:d.minutes,billedMinutes:q.billedMinutes,rateCents:q.rateCents,rateSource:q.rateSource,amountCents:q.amountCents,description:d.description,billable:q.billable,utbmsTask:d.utbms_task,utbmsActivity:d.utbms_activity,source:sources?'activity':d.source,...(sources?{sources}:{}),status:d.status,entryId:d.entry_id,revision:d.revision};};
 // Daily totals count every non-rejected draft; USD totals are billable work only.
 function totals(list:Data[]) {
  const live=list.filter(d=>d.status!=='rejected'),billable=live.filter(d=>d.billable),posted=live.filter(d=>d.status==='posted');
@@ -31,8 +32,9 @@ export async function timesheet(db:D1Database,actor:Actor,week?:string) {
  const {clock,start,end}=await weekWindow(db,week);
  const {draftSources,...activity}=await activityState(db,actor,start,end);
  const pricing=await loadPricing(db);
- const drafts=(await rows(db,`SELECT d.*,m.matter_number,m.client,e.minutes AS entry_minutes,e.rate_cents AS entry_rate,e.billed_minutes AS entry_billed,e.amount_cents AS entry_amount,e.billable AS entry_billable,e.rate_source AS entry_source FROM s_time_drafts d JOIN s_matters m ON m.id=d.matter_id LEFT JOIN s_entries e ON e.id=d.entry_id WHERE d.owner_email=? AND d.date BETWEEN ? AND ? AND (${matterScope('d.matter_id', actor.channel === 'agent' ? "'agent'" : "'person'")}) ORDER BY d.date,d.created_at,d.id`,actor.email,start,end,actor.role,actor.email)).map(d=>draftJson(pricing,d,draftSources.get(d.id)));
- const days=Array.from({length:7},(_,i)=>{const day=addDays(start,i),own=drafts.filter(d=>d.date===day);return {date:day,drafts:own,totals:totals(own)};});
+ const drafts=(await rows(db,`SELECT d.*,m.matter_number,m.title AS matter_title,m.client,e.minutes AS entry_minutes,e.rate_cents AS entry_rate,e.billed_minutes AS entry_billed,e.amount_cents AS entry_amount,e.billable AS entry_billable,e.rate_source AS entry_source FROM s_time_drafts d JOIN s_matters m ON m.id=d.matter_id LEFT JOIN s_entries e ON e.id=d.entry_id WHERE d.owner_email=? AND d.date BETWEEN ? AND ? AND (${matterScope('d.matter_id', actor.channel === 'agent' ? "'agent'" : "'person'")}) ORDER BY d.date,d.created_at,d.id`,actor.email,start,end,actor.role,actor.email)).map(d=>draftJson(pricing,d,draftSources.get(d.id)));
+ const history=await timeHistory(db,'id',drafts);
+ const days=Array.from({length:7},(_,i)=>{const day=addDays(start,i),own=drafts.filter(d=>d.date===day).map(d=>({...d,...history.get(d.id)}));return {date:day,drafts:own,totals:totals(own)};});
  return {timezone:clock.timezone,defaultRateCents:clock.rateCents,week:{start,end,totals:totals(drafts)},days,activity,timers:await timers(db,actor)};
 }
 

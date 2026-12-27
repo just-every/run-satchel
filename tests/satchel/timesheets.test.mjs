@@ -39,6 +39,8 @@ test('TIME-001 cross-device timers never overlap, intervals draft one entry each
   await h.json('/time/drafts/'+outline.id,{revision:'stale',minutes:120},h.owner,409);
   await h.json('/time/drafts/'+outline.id,{revision:outline.revision,utbmsActivity:'B1'},h.owner,400);
   state=await h.json('/time/drafts/'+outline.id,{revision:outline.revision,minutes:120,utbmsTask:'L120'},h.owner);
+  const edited=state.days.find(d=>d.date===day).drafts.find(d=>d.id===outline.id);
+  assert.deepEqual([edited.originalMinutes,edited.minutes],[90,120]);
   const rejectedDraft=state.days.find(d=>d.date===today).drafts[2];
   state=await h.json('/time/drafts/'+rejectedDraft.id,{revision:rejectedDraft.revision,reject:true},h.owner);
   assert.deepEqual(state.days.find(d=>d.date===day).totals,{minutes:150,billableMinutes:120,billableCents:60000,postedMinutes:0,postedBillableCents:0});
@@ -51,6 +53,8 @@ test('TIME-001 cross-device timers never overlap, intervals draft one entry each
   await h.json('/time/drafts/'+outline.id,{revision:outline.revision,minutes:30},h.owner,409);
   let billing=await h.json('/matters/'+a.id+'/billing',undefined,h.owner);
   const entry=billing.entries.find(e=>e.id===outline.entryId);
+  assert.deepEqual([outline.originalMinutes,outline.minutes,outline.reserved],[90,120,false]);
+  assert.deepEqual([entry.originalMinutes,entry.minutes],[90,120]);
   assert.deepEqual([entry.minutes,entry.rateCents,entry.amountCents,entry.createdBy,entry.billable,entry.utbmsTask,entry.utbmsActivity,entry.date],[120,30000,60000,'owner@example.test',true,'L120','A101',day]);
 
   // Submit week: remaining timer intervals post; the rejected one never does.

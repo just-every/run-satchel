@@ -1,3 +1,4 @@
+import {elapsedMinutes} from './time-history';
 import {matterScope} from './matter-scope';
 // TIME-001: server-side timers, so a timer started on one device resumes on another.
 // One running timer per person; starting or resuming another pauses it visibly.
@@ -17,7 +18,7 @@ export const localDate=(iso:string,timezone:string)=>new Intl.DateTimeFormat('en
 async function closeInterval(db:D1Database,actor:Actor,timer:Data,reason:string,at:string) {
  const open=await stmt(db,'SELECT * FROM s_timer_intervals WHERE timer_id=? AND ended_at IS NULL',timer.id).first<Data>();
  if(!open)return [];
- const clock=await firmClock(db),elapsed=Math.max(1,Math.ceil((Date.parse(at)-Date.parse(open.started_at))/60000));
+ const clock=await firmClock(db),elapsed=elapsedMinutes(open.started_at,at);
  const description=elapsed>1440?`${timer.description} (interval exceeded 24 hours; review)`:timer.description;
  return [stmt(db,'UPDATE s_timer_intervals SET ended_at=?,ended_reason=? WHERE id=? AND ended_at IS NULL',at,reason,open.id),
   stmt(db,"INSERT INTO s_time_drafts(id,owner_email,matter_id,date,minutes,rate_cents,description,billable,source,interval_id,status,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,'timer',?,'draft',?,?,?)",id(),actor.email,timer.matter_id,localDate(open.started_at,clock.timezone),Math.min(elapsed,1440),clock.rateCents,description,timer.billable,open.id,id(),at,at)];

@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {api,dollars,Empty,Field,Form,type Row,type Run} from './common';
-const hours=(m:number)=>`${Math.floor(m/60)} h ${m%60} min`;
+import {DraftTimeDetail,hours,WeekByMatter} from './time-review';
 const time=(iso:string,timeZone:string)=>new Date(iso).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone,timeZoneName:'short'});
 const sourceLabels:Record<string,string>={email:'Filed email',document:'Document',appointment:'Appointment'};
 const inputTime=(iso:string,timeZone:string)=>new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone}).format(new Date(iso));
@@ -77,6 +77,33 @@ function ActivityQueue({sheet,run,setSheet}:{sheet:Row;run:Run;setSheet:(sheet:R
  </section>;
 }
 
+// Posting uses saved durations. Keep an in-progress correction on this revision
+// from being silently posted at its old length, without blocking other days.
+export function DraftDays({sheet,run,setSheet}:{sheet:Row;run:Run;setSheet:(sheet:Row)=>void}){
+ const [edits,setEdits]=useState(new Set<string>());
+ const unsaved=(draft:Row)=>draft.status==='draft'&&edits.has(draft.revision);
+ const mark=(revision:string,changed:boolean)=>setEdits(current=>{
+  const next=new Set(current);
+  if(changed)next.add(revision);else next.delete(revision);
+  return next;
+ });
+ return <>
+  {sheet.days.filter((day:Row)=>day.drafts.length).map((day:Row)=><div key={day.date} role="group" aria-label={'Day '+day.date}><h3>{day.date} · {hours(day.totals.minutes)} · {dollars(day.totals.billableCents)} billable</h3>
+   {day.drafts.map((d:Row)=><article className="record" key={d.id} aria-label={`Draft ${d.matterNumber} ${d.description}`}><strong>{d.matterNumber} · {d.description}</strong><p>{d.minutes} min{d.billedMinutes!==d.minutes?` (billed ${d.billedMinutes})`:''} · {d.billable?'billable':'nonbillable'} · {d.source} · {d.status}{d.utbmsTask?` · ${d.utbmsTask}`:''}{d.utbmsActivity?` · ${d.utbmsActivity}`:''} · {dollars(d.amountCents)}</p>
+    <DraftTimeDetail draft={d}/>
+    {d.sources&&<ActivitySources sources={d.sources} matterId={d.matterId}/>}
+    {d.status==='draft'&&<><Form key={d.revision} label="Save draft" submit={b=>run(async()=>setSheet(await api('/time/drafts/'+d.id,{revision:d.revision,minutes:Number(b.minutes),utbmsTask:b.utbmsTask,utbmsActivity:b.utbmsActivity,billable:b.billable==='on'})),'Draft saved')}><div className="inline"><label>Time spent (min)<input type="number" name="minutes" min={1} max={1440} step={1} required defaultValue={d.minutes}
+     onChange={event=>mark(d.revision,event.currentTarget.valueAsNumber!==d.minutes)}/></label><Field label="UTBMS task" name="utbmsTask" value={d.utbmsTask??''} required={false}/><Field label="UTBMS activity" name="utbmsActivity" value={d.utbmsActivity??''} required={false}/></div>
+     {unsaved(d)&&<p aria-live="polite">Save draft before posting this day or week, or restore {d.minutes} min to undo the edit.</p>}
+     <label className="check"><input type="checkbox" name="billable" defaultChecked={d.billable}/>Billable work</label></Form><button type="button" className="quiet" onClick={()=>run(async()=>setSheet(await api('/time/drafts/'+d.id,{revision:d.revision,reject:true})),'Draft rejected')}>Reject draft</button></>}
+    {d.status==='rejected'&&<button type="button" className="quiet" onClick={()=>run(async()=>setSheet(await api('/time/drafts/'+d.id,{revision:d.revision,restore:true})),'Draft restored')}>Restore draft</button>}</article>)}
+   {day.drafts.some((d:Row)=>d.status==='draft')&&<button type="button" disabled={day.drafts.some(unsaved)} onClick={()=>run(async()=>setSheet(await api('/time/post',{from:day.date,to:day.date})),'Day posted')}>Post day {day.date}</button>}</div>)}
+
+  <button className="quiet" type="button" disabled={sheet.days.some((day:Row)=>day.drafts.some(unsaved))} onClick={()=>run(async()=>setSheet(await api('/time/post',{from:sheet.week.start,to:sheet.week.end})),'Week submitted')}>Submit week</button>
+
+ </>;
+}
+
 export function Timesheet({matter,matterId,actor,run,tick}:{matter?:Row;matterId:string;actor:Row;run:Run;tick:number}){
  const [sheet,setSheet]=useState<Row>(),[week,setWeek]=useState(''),[switched,setSwitched]=useState<Row|null>(null),[loaded,setLoaded]=useState('');
  useEffect(()=>{let active=true;api('/time'+(week?'?week='+week:'')).then(s=>{if(active){setSheet(s);setLoaded(week+':'+tick);}}).catch(e=>{if(active)void run(async()=>{throw e;});});return()=>{active=false;};},[week,tick]);
@@ -106,6 +133,7 @@ export function Timesheet({matter,matterId,actor,run,tick}:{matter?:Row;matterId
    <div>Billable<strong>{dollars(sheet.week.totals.billableCents)}</strong></div>
    <div>Posted<strong>{hours(sheet.week.totals.postedMinutes)}</strong></div>
   </div>
+  <WeekByMatter days={sheet.days}/>
   <div className="week-strip">
    {sheet.days.map((day:Row)=>{
     const label=<><span>{new Date(day.date+'T12:00Z').toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})}</span>
@@ -130,15 +158,7 @@ export function Timesheet({matter,matterId,actor,run,tick}:{matter?:Row;matterId
    {matter&&<p className="entry-matter">For <strong>{matter.matter_number} · {matter.title}</strong></p>}
    <Form label="Add to timesheet" submit={d=>run(async()=>setSheet(await api('/time/drafts',{matterId,date:d.date,minutes:Number(d.minutes),description:d.description,billable:d.billable==='on',utbmsTask:d.utbmsTask,utbmsActivity:d.utbmsActivity})),'Time added to the timesheet')}><Field label="Day worked" name="date" type="date" value={defaultDay}/><Field label="Time spent (min)" name="minutes" type="number"/><Field label="Work performed" name="description"/><Field label="UTBMS task code" name="utbmsTask" required={false}/><Field label="UTBMS activity code" name="utbmsActivity" required={false}/><label className="check"><input type="checkbox" name="billable" defaultChecked/>Billable entry</label></Form></details>}
   {!sheet.days.some((day:Row)=>day.drafts.length>0)&&<p className="no-time">No time entries this week.{matterId?' Select a day to add time.':''}</p>}
-  {sheet.days.filter((day:Row)=>day.drafts.length).map((day:Row)=><div key={day.date} role="group" aria-label={'Day '+day.date}><h3>{day.date} · {hours(day.totals.minutes)} · {dollars(day.totals.billableCents)} billable</h3>
-   {day.drafts.map((d:Row)=><article className="record" key={d.id} aria-label={`Draft ${d.matterNumber} ${d.description}`}><strong>{d.matterNumber} · {d.description}</strong><p>{d.minutes} min{d.billedMinutes!==d.minutes?` (billed ${d.billedMinutes})`:''} · {d.billable?'billable':'nonbillable'} · {d.source} · {d.status}{d.utbmsTask?` · ${d.utbmsTask}`:''}{d.utbmsActivity?` · ${d.utbmsActivity}`:''} · {dollars(d.amountCents)}</p>
-    {d.sources&&<ActivitySources sources={d.sources} matterId={d.matterId}/>}
-    {d.status==='draft'&&<><Form key={d.revision} label="Save draft" submit={b=>run(async()=>setSheet(await api('/time/drafts/'+d.id,{revision:d.revision,minutes:Number(b.minutes),utbmsTask:b.utbmsTask,utbmsActivity:b.utbmsActivity,billable:b.billable==='on'})),'Draft saved')}><div className="inline"><Field label="Time spent (min)" name="minutes" type="number" value={d.minutes}/><Field label="UTBMS task" name="utbmsTask" value={d.utbmsTask??''} required={false}/><Field label="UTBMS activity" name="utbmsActivity" value={d.utbmsActivity??''} required={false}/></div><label className="check"><input type="checkbox" name="billable" defaultChecked={d.billable}/>Billable work</label></Form><button type="button" className="quiet" onClick={()=>run(async()=>setSheet(await api('/time/drafts/'+d.id,{revision:d.revision,reject:true})),'Draft rejected')}>Reject draft</button></>}
-    {d.status==='rejected'&&<button type="button" className="quiet" onClick={()=>run(async()=>setSheet(await api('/time/drafts/'+d.id,{revision:d.revision,restore:true})),'Draft restored')}>Restore draft</button>}</article>)}
-   {day.drafts.some((d:Row)=>d.status==='draft')&&<button type="button" onClick={()=>run(async()=>setSheet(await api('/time/post',{from:day.date,to:day.date})),'Day posted')}>Post day {day.date}</button>}</div>)}
-
-  <button className="quiet" type="button" onClick={()=>run(async()=>setSheet(await api('/time/post',{from:sheet.week.start,to:sheet.week.end})),'Week submitted')}>Submit week</button>
-
+  <DraftDays key={sheet.week.start} sheet={sheet} run={run} setSheet={setSheet}/>
  </>}</fieldset></section>
  <div>
  <section className="panel"><h2>Timers</h2><fieldset className="content" disabled={!ready} aria-busy={!ready}>
