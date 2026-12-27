@@ -5248,7 +5248,7 @@
       "executable": false
     },
     "src/ui/migration.tsx": {
-      "sha256": "c6bb3424bff09df68c2e3b1b366887a53f298e48f60c4c964ad032dfe38d70ba",
+      "sha256": "481ea3bc56b85b4f8b3f5b4ec89560dfcc361b728e5a9af36b2b6e1e9b384eb0",
       "executable": false
     },
     "src/ui/move-in.tsx": {

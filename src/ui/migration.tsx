@@ -61,7 +61,8 @@ export function MigrationPackage({run,tick}:{run:Run;tick:number}){
 
 export function ImportedMatterHistory({matterId,run,tick}:{matterId:string;run:Run;tick:number}){
  const [history,setHistory]=useState<Row>();
- useEffect(()=>{setHistory(undefined);if(matterId)api('/matters/'+matterId+'/migration').then(setHistory).catch(e=>run(async()=>{throw e;}));},[matterId,tick]);
+ // A late response for an earlier matter must never replace the current one.
+ useEffect(()=>{let active=true;setHistory(undefined);if(matterId)api('/matters/'+matterId+'/migration').then(h=>{if(active)setHistory(h);}).catch(e=>{if(active)void run(async()=>{throw e;});});return()=>{active=false;};},[matterId,tick]);
  if(!history?.sources.length)return null;
  return <section className="panel" style={{overflowWrap:'anywhere'}}><h2>Imported source history</h2><p>Source identities and dates are retained from the reviewed export. Originals remain unchanged.</p>{history.invoices.map((i:Row)=><article className="record" key={i.id}><strong>Historic invoice {i.number} · {dollars(i.total_cents)}</strong><p><a href={'/api/satchel/bills/'+i.id+'/invoice.pdf'}>Open original invoice PDF</a></p><p>Re-send the original through its invoice delivery controls in Time &amp; bills.</p></article>)}{history.sources.map((s:Row)=>{const v=JSON.parse(s.source_json);return <details key={s.kind+s.source_id}><summary>{s.kind} · {s.source_id} · {s.disposition}</summary><dl>{Object.entries(v).map(([key,value])=><div key={key}><dt>{key.replaceAll('_',' ')}</dt><dd>{String(value)}</dd></div>)}</dl></details>;})}</section>;
 }
