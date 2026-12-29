@@ -959,6 +959,10 @@
       "sha256": "7f2df3cef0a5fe965b88a53c9a89787152f42ae1895d057062c9ef5b939674fe",
       "executable": false
     },
+    "migrations/core/0140_agent_decision_bindings.sql": {
+      "sha256": "1be81b23c6eeb5d9a8ecffcd6c91822813fee5aff3adc1c2192ec6205493dc70",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "4a20f80411dee903c6e94ee422603d1c7e077991c4f887a0730c4c6f8d913511",
       "executable": false
@@ -3940,7 +3944,7 @@
       "executable": false
     },
     "src/satchel/archive-policy.mjs": {
-      "sha256": "c645de1fd101a3a4c6eafae2904017787356761d24ebd7c7896956eb94a90e04",
+      "sha256": "576f146a9dbdf05531aef76c9df9343cc44ad5b58f3176f7c27c1de113e7409f",
       "executable": false
     },
     "src/satchel/archive-transport.ts": {
@@ -4136,7 +4140,7 @@
       "executable": false
     },
     "src/satchel/door/events.ts": {
-      "sha256": "4d764352a312cb28a7039581068aee2656ff202b4600652ce1e4777fbf938565",
+      "sha256": "da699e61d8b3c64c6a1c3e61dcea4d49662cb6529d37dc3b5f1a06e1f71ce3dc",
       "executable": false
     },
     "src/satchel/door/index.ts": {
@@ -5512,7 +5516,7 @@
       "executable": false
     },
     "tests/satchel/agent-events-flow.mjs": {
-      "sha256": "e9d1d83cabf9515aa6c38ba527e62fb956ce38e9f78f3487b84d12edea6b981c",
+      "sha256": "a8aedcc04267ee0ad7e3931e4f750902c97011f53870cef2079ba2f4cd3bcb39",
       "executable": false
     },
     "tests/satchel/agent-execution-browser.mjs": {
@@ -5600,7 +5604,7 @@
       "executable": false
     },
     "tests/satchel/connector-journal.test.mjs": {
-      "sha256": "5d8344207b8d7e125bbf9c9ea9f24e3e5141a3d43d56141ea0c56a7f8331cffb",
+      "sha256": "0ea8efeea3d0792d99a2059ce722c06ee0238a1810110d01125385adb67827d2",
       "executable": false
     },
     "tests/satchel/consolidated-statement-fixture.mjs": {
@@ -5708,7 +5712,7 @@
       "executable": false
     },
     "tests/satchel/harness.mjs": {
-      "sha256": "c1a19f4f13f7cf0520002ae9e6f301a33fd55d0e4a57bd5a76cd37724c25de1c",
+      "sha256": "b7ae07afd94381b2b40f8ecda3962b25e5ee38ade235b09cb9a73ffcb9b11d2a",
       "executable": false
     },
     "tests/satchel/intake-fixture.mjs": {

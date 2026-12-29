@@ -27,9 +27,9 @@ const migrationRunner={
   }
  };`,
 };
-async function migrate(mf,fixtureSql){
+async function migrate(mf,fixtureSql,include){
  const migrations=[];
- for(const file of (await readdir('migrations/core')).filter(f=>f.endsWith('.sql')).sort()){
+ for(const file of (await readdir('migrations/core')).filter(f=>f.endsWith('.sql')&&include(f)).sort()){
   migrations.push({file,statements:splitSql(await readFile(join('migrations/core',file),'utf8'))});
  }
  // Run D1 transactions from workerd to avoid a Node-to-workerd RPC for every migration.
@@ -90,12 +90,15 @@ export async function harness(options={}){
    const result=await request('/auth/confirm',{token});assert.equal(result.status,303);
    return result.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');
   }
-  await migrate(mf,options.fixtureSql);
+  await migrate(mf,options.fixtureSql,file=>!options.beforeMigration||file<options.beforeMigration);
   assert.equal((await request('/health')).status,200);
   const boot=await request('/auth/bootstrap',{token:vars.SETUP_TOKEN,displayName:'Principal'});assert.equal(boot.status,303,await boot.text());
   const owner=await login(vars.OWNER_EMAIL);
   const raw=async(path,init={},cookie='')=>{const request=new Request(origin+path,{...init,headers:{origin,host:new URL(origin).host,'CF-Connecting-IP':'192.0.2.1',...(cookie?{cookie}:{}),...init.headers}});return mf.dispatchFetch(request.url,{redirect:'manual',method:request.method,headers:Object.fromEntries(request.headers),...(request.body?{body:await request.arrayBuffer()}: {})});};
-  return {origin,owner,request,raw,json,login,mails,scheduled:async at=>(await mf.getWorker()).scheduled({scheduledTime:typeof at==='number'?at:Date.parse(at),cron:'*/15 * * * *'}),restart:async(bindings={})=>{await mf.dispose();Object.assign(vars,bindings);({mf}=await startRuntime(build,port));},close:async()=>{await mf.dispose();await rm(directory,{recursive:true,force:true});}};
+  return {origin,owner,request,raw,json,login,mails,
+   db:()=>mf.getD1Database('DB'),
+   upgrade:()=>migrate(mf,undefined,file=>file>=options.beforeMigration),
+   scheduled:async at=>(await mf.getWorker()).scheduled({scheduledTime:typeof at==='number'?at:Date.parse(at),cron:'*/15 * * * *'}),restart:async(bindings={})=>{await mf.dispose();Object.assign(vars,bindings);({mf}=await startRuntime(build,port));},close:async()=>{await mf.dispose();await rm(directory,{recursive:true,force:true});}};
  }catch(e){await mf?.dispose();await rm(directory,{recursive:true,force:true});throw e;}
 }
 export async function open(h,title='Barton lease review',client='Barton Workshop LLC',adverse='Riverbend Holdings LLC'){
